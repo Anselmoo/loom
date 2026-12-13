@@ -1,6 +1,6 @@
 [project]
 name = "loom"
-version = "0.1.0"
+version = "0.1.1"
 description = "Claude Code plugin: decide before you build, then one task at a time with proof."
 requires-python = ">=3.12"
 license = "MIT"

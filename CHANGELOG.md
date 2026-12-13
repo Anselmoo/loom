@@ -3,6 +3,10 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.1.1 (2026-12-13)
+
+- Plugin icon at `.claude-plugin/icon.png` (1024 px, square).
+
 ## 0.1.0 (2026-12-13)
 
 First public release. Earlier versions were private and are not published.
