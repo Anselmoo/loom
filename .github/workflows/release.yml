@@ -34,6 +34,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      # main has no required status checks, so a pull request can be merged with red CI.
+      # Ship only when the tox job of ci.yml passed on the pull request's last commit.
+      - name: Require a passing tox check on the merged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=tox&filter=latest" \
+            --jq '.check_runs[0].conclusion // "missing"')
+          echo "tox on $HEAD_SHA: $conclusion"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::not releasing: the tox check is '$conclusion', not 'success'; fix CI and release by pushing a v* tag"
+            exit 1
+          fi
       - uses: actions/checkout@v5
         with:
           ref: main
