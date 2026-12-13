@@ -104,3 +104,56 @@ def test_claim_refuses_none_acceptance(repo: Path, capsys: pytest.CaptureFixture
     assert claim("tl-b1n.1", "--spike") == 0  # spikes are not refused for it
     loom.main(["release", "tl-b1n.1"])
     assert claim("tl-b1n.1", "--run", "test -f src/feature.txt") == 0  # nor claims with --run
+
+
+def set_d001(repo: Path, owner: str | None, **fields: str | None) -> None:
+    """Rewrite D-001's fields (None removes one) and the repo's `owner` setting (D-492 in its user's repo)."""
+    d001 = repo / "loom" / "decisions" / "D-001.md"
+    lines = [line for line in d001.read_text().splitlines() if not any(line.startswith(f"- {k}:") for k in fields)]
+    lines += [f"- {k}: {v}" for k, v in fields.items() if v is not None]
+    d001.write_text("\n".join(lines) + "\n")
+    loom_toml = repo / ".loom.toml"
+    loom_toml.unlink(missing_ok=True)
+    if owner is not None:
+        loom_toml.write_text(f'[tool.loom]\nowner = "{owner}"\n')
+
+
+ONE_WAY_WITHOUT_MODE = {"door": "one-way", "mode": None}
+
+
+def test_owner_decided_entry_without_mode_counts_as_confirmed(repo: Path) -> None:
+    set_d001(repo, "Anselm", **ONE_WAY_WITHOUT_MODE, **{"decided by": "Anselm, 2026-11-07, in chat"})
+    assert claim("tl-b1n.1") == 0
+
+
+def test_owner_confirmation_in_status_counts_as_confirmed(repo: Path) -> None:
+    set_d001(
+        repo,
+        "Anselm",
+        **ONE_WAY_WITHOUT_MODE,
+        **{"decided by": "Claude, per D-77; Anselm to confirm", "status": "current, confirmed by Anselm (D-83)"},
+    )
+    assert claim("tl-b1n.1") == 0
+
+
+def test_owner_rule_still_refuses_provisional_agent_and_unset_owner(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # an explicit provisional mode wins over `decided by`
+    set_d001(repo, "Anselm", door="one-way", mode="provisional (Claude)", **{"decided by": "Anselm"})
+    assert "confirmed" in refusal(repo, capsys, "tl-b1n.1")
+    # an agent decision without mode, and a name that only starts like the owner's
+    set_d001(repo, "Anselm", **ONE_WAY_WITHOUT_MODE, **{"decided by": "Claude, 2026-12-13"})
+    assert "without a mode" in refusal(repo, capsys, "tl-b1n.1")
+    set_d001(repo, "Anselm", **ONE_WAY_WITHOUT_MODE, **{"decided by": "Anselma"}, status="confirmed by Anselma")
+    assert "without a mode" in refusal(repo, capsys, "tl-b1n.1")
+    # no owner configured: `decided by` alone confirms nothing
+    set_d001(repo, None, **ONE_WAY_WITHOUT_MODE, **{"decided by": "Anselm"})
+    assert "without a mode" in refusal(repo, capsys, "tl-b1n.1")
+
+
+def test_owner_two_way_door_with_a_reason_is_two_way(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    set_d001(repo, None, door="two-way (the step-list format is versioned)", mode="provisional")
+    capsys.readouterr()
+    assert claim("tl-b1n.1") == 0
+    assert "provisional, two-way" in capsys.readouterr().out

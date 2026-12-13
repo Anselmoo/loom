@@ -7,9 +7,11 @@ that is not empty; trace reports the same records as loose ends later, this stop
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .config import settings
 from .trace import Graph, build, ids_in
 
 NONE_ACCEPTANCE = {"", "none", "n/a"}
@@ -41,20 +43,30 @@ def req_closure(g: Graph, reqs: list[str]) -> list[str]:
 
 
 def one_way(dec: dict) -> bool:
-    """a door that is not plainly two-way counts as one-way."""
-    return dec.get("door", "").strip().lower() != "two-way"
+    """a door that is not plainly two-way counts as one-way; `two-way (why)` is two-way."""
+    return re.match(r"two-way\b", dec.get("door", "").strip().lower()) is None
 
 
-def confirmed(dec: dict) -> bool:
-    return dec.get("mode", "").strip().lower().startswith("confirmed")
+def confirmed(dec: dict, owner: str = "") -> bool:
+    """`mode: confirmed (..)`; without a `mode:` line, also an entry the owner decided
+    (`decided by: <owner>..`) or confirmed (`status: .. confirmed by <owner>`)."""
+    mode = dec.get("mode", "").strip().lower()
+    if mode:
+        return mode.startswith("confirmed")
+    if not owner:
+        return False
+    name = re.escape(owner.strip().lower())
+    decided = re.match(rf"{name}\b", dec.get("decided by", "").strip().lower())
+    status = re.search(rf"\bconfirmed by {name}\b", dec.get("status", "").lower())
+    return bool(decided or status)
 
 
-def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict) -> None:
+def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str = "") -> None:
     dec = g.decisions.get(d_id)
     if dec is None:
         verdict.gaps.append(f"{d_id} ({why}) does not exist: write it with /loom:loom-decide")
         return
-    if confirmed(dec):
+    if confirmed(dec, owner):
         return
     if one_way(dec):
         door = dec.get("door") or "no door, so one-way: an unknown door counts as one-way"
@@ -68,6 +80,7 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict) -> None:
 
 def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = None) -> Verdict:
     g = g if g is not None else build(repo, root)
+    owner = settings(repo).owner
     verdict = Verdict()
     spec = [r for r in ids_in(bead.get("spec_id", "")) if r.startswith("REQ-")]
     if not spec:
@@ -96,7 +109,7 @@ def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = Non
                 if not answering:
                     verdict.gaps.append(f"{ref} (source of {req}) has no decision: /loom:loom-decide")
                 for d_id in answering:
-                    check_decision(d_id, g, f"answers {ref}", verdict)
+                    check_decision(d_id, g, f"answers {ref}", verdict, owner)
             elif ref.startswith("D-"):
-                check_decision(ref, g, f"source of {req}", verdict)
+                check_decision(ref, g, f"source of {req}", verdict, owner)
     return verdict

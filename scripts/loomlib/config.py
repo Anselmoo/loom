@@ -33,8 +33,15 @@ from pathlib import Path
 ENFORCE_LEVELS = ("off", "warn", "block")
 # who answers open questions; the stricter of /config and repo wins (ask > suggest > overnight)
 ANSWERS_LEVELS = ("overnight", "suggest", "ask")
-KEYS = ("root", "watch", "enforce", "bead_types", "tracker", "answers")
-DEFAULTS = {"root": "loom", "watch": "src/", "enforce": "warn", "bead_types": "bug,feature", "tracker": "auto"}
+KEYS = ("root", "watch", "enforce", "bead_types", "tracker", "answers", "owner")
+DEFAULTS = {
+    "root": "loom",
+    "watch": "src/",
+    "enforce": "warn",
+    "bead_types": "bug,feature",
+    "tracker": "auto",
+    "owner": "",
+}
 
 
 def repo_config(repo: Path) -> dict:
@@ -143,6 +150,7 @@ class Settings:
     sources: dict = field(default_factory=dict, compare=False)
     tracker: str = "auto"
     answers: str = "ask"
+    owner: str = ""  # whose `decided by:` or `confirmed by` confirms a D-entry without `mode:`
 
     def watched(self, rel_path: str) -> bool:
         return any(rel_path == w.rstrip("/") or rel_path.startswith(_dir(w)) for w in self.watch)
@@ -211,4 +219,5 @@ def settings(repo: Path) -> Settings:
         sources=sources,
         tracker=str(pick("tracker")).strip().lower() or "auto",
         answers=answers,
+        owner=str(pick("owner")).strip(),
     )
