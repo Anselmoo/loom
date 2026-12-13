@@ -1,0 +1,21 @@
+schema = "evidence/1"
+bead = "tl-b1n.1"
+title = "Read a CSV with a header"
+kind = "feature"
+run = "test -f src/feature.txt"
+neighbour = ""
+predicted_files = ["src/feature.txt"]
+expect_pass = false
+
+[before]
+sha = "0000000"
+exit = 1
+at = "2026-12-12T10:00:00Z"
+
+[after]
+source = "local"
+sha = "1111111"
+exit = 0
+at = "2026-12-12T11:00:00Z"
+actual_files = ["src/feature.txt"]
+prediction_miss = 0

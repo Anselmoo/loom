@@ -1,0 +1,4 @@
+# Shrink-only quality floors. tox fails below a floor; a floor may only go up.
+# Raise a floor in the same commit that raises the measured value; never lower one.
+coverage = 85.0  # percent, line+branch, scripts/loomlib, all tests
+mutation = 60.0  # percent of mutants killed, scripts/loomlib

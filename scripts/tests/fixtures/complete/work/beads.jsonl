@@ -1,0 +1,2 @@
+{"id": "tl-b1n.1", "title": "Read a CSV with a header", "issue_type": "feature", "acceptance_criteria": "`test -f src/feature.txt`", "spec_id": "REQ-IO-01"}
+{"id": "tl-doc", "title": "Fix a typo", "issue_type": "chore"}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "loom",
+  "description": "Marketplace for loom: decide before you build.",
+  "owner": {
+    "name": "Anselm Hahn"
+  },
+  "plugins": [
+    {
+      "name": "loom",
+      "source": "./",
+      "description": "Questions become decisions, decisions become tasks, tasks close with proof.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Anselm Hahn"
+      },
+      "license": "MIT",
+      "homepage": "https://github.com/Anselmoo/loom",
+      "category": "development"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "description": "loom guard. Acts only in a git repo that opted in (.loom.toml, [tool.loom] in pyproject.toml, or a loom/ folder); everywhere else every hook exits silently and writes nothing. In an opted-in repo: a short status at session start and on each prompt; warns about or blocks (enforce option) edits of watched paths, commits and the end of a turn while the chain is broken. Runs git (and bd if installed) locally; no network calls.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/loom.py\" guard session-start",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/loom.py\" guard user-prompt-submit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/loom.py\" guard pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/loom.py\" guard pre-tool-use",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/loom.py\" guard stop",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

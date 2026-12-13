@@ -1,0 +1,18 @@
+/* loom design tokens (owner-approved 2026-12-12). Source of truth: assets/loom.css (D-018); every generated page inlines it */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
+--mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
+--open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);
+--cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
+--on-fill:light-dark(#ffffff,#111111);--on-amber:#111111;
+--radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* colour mode toggle: Auto (follows the system) / Light / Dark, stored in localStorage "loom-theme" */
+.theme{position:fixed;top:12px;right:12px;z-index:20;display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font:13px var(--font,system-ui)}.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* a11y (WCAG 2.1 AA audit 2026-12-12) */
+:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:4px}
+.strip a,.strip button{box-shadow:inset 0 0 0 1px var(--mut)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

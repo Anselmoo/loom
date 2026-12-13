@@ -1,0 +1,26 @@
+# Written by `loom.py claim/open/amend/close/seal/park/verdict`; never by hand.
+schema = "evidence/2"   # this file plus verdict.md; evidence/1 folders stay readable
+bead = "<bead id>"            # e.g. "tally-1"
+title = "<bead title>"
+kind = "bug | feature | task"
+run = "<acceptance command>"  # e.g. "pytest tests/test_json.py -k single"
+neighbour = "<neighbour test command>"  # e.g. "pytest tests/test_plain.py"
+predicted_files = ["src/..."]  # e.g. ["src/tally/cli.py"]
+expect_pass = false
+
+[before]
+sha = "<commit>"
+exit = 1
+at = "<ISO time>"
+output = "<last 40 lines of the acceptance output>"
+
+[after]
+sha = "<commit>"
+exit = 0
+neighbour_exit = 0
+output = "<last 40 lines; for source = ci the pipeline line>"
+neighbour_output = "<last 40 lines>"
+source = "local | ci"
+actual_files = ["src/..."]
+prediction_miss = 0
+fingerprint = ["src/...:<blob>"]

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loom</title>
+<style>
+/*LOOM_CSS*/
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 200px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:0 0 10px}
+h2{font-size:22px;font-weight:500;margin:30px 0 4px}
+h3{font-size:18px;font-weight:700;margin:0}
+p{margin:0 0 8px;max-width:72ch}
+.mut{color:var(--mut)}
+code{font:13px var(--mono)}
+.strip{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 6px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--bg)}
+.strip button{min-width:46px;min-height:34px;border:0;font:600 12px var(--font);cursor:pointer;color:var(--on-fill);background:var(--open);border-radius:4px}
+.strip button[data-s=open]{color:var(--ink)}
+.strip button[data-s=take]{background:var(--take)}.strip button[data-s=keep]{background:var(--keep)}.strip button[data-s=later]{background:var(--later);color:var(--on-amber)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bulk{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.group{font-size:14px;color:var(--mut);margin:2px 0 0}
+.item{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius);padding:16px 18px;margin:12px 0;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:20px}
+@media(max-width:820px){.item{grid-template-columns:1fr}}
+.item[data-s=take]{border-left-color:var(--take)}.item[data-s=keep]{border-left-color:var(--keep)}.item[data-s=later]{border-left-color:var(--later)}
+.top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.id{font:600 13px var(--mono);color:var(--mut)}
+.risk{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;color:var(--on-fill)}
+.risk.h{background:var(--risk-h)}.risk.m{background:var(--risk-m);color:var(--on-amber)}.risk.l{background:var(--risk-l)}
+.lbl{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:10px 0 2px}
+.chg{border-left:3px solid var(--take);padding:4px 10px;font-size:15px}
+.rec{font-size:14.5px;margin-top:8px}.rec b{color:var(--take)}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.choices button,.bulk button,#copy{font:inherit;font-size:14.5px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 14px;border-radius:6px}
+.bulk #all{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.bulk #reset{border:0;background:none;color:var(--mut);text-decoration:underline}
+.choices button.on[data-v=take]{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.choices button.on[data-v=keep]{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
+.choices button.on[data-v=later]{background:var(--later);border-color:var(--later);color:var(--on-amber)}
+.choices button.star::after{content:" ★"}
+.ans{display:block;width:100%;margin-top:10px;padding:8px 10px;font:inherit;font-size:14.5px;color:var(--ink);background:var(--card);border:1.5px solid var(--keep);border-radius:6px;resize:vertical}
+.ans[hidden]{display:none}
+figure{margin:0}figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13px;color:var(--mut);margin-top:4px}
+svg text{font-family:var(--font);fill:var(--ink);font-size:12px}
+.out{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line)}
+.out .in{max-width:1060px;margin:0 auto;padding:10px 20px}
+.out .bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#copy{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#copy:disabled{opacity:.5;cursor:not-allowed}
+details summary{cursor:pointer;font-size:14px;color:var(--mut)}
+pre{margin:6px 0 0;max-height:180px;overflow:auto;background:var(--bg);padding:10px;font:12.5px/1.45 var(--mono);white-space:pre-wrap;border-radius:6px}
+@media (pointer:coarse){.choices button,.bulk button,#copy,.strip button,.theme button{min-height:44px;min-width:44px}}
+</style>
+</head>
+<body>
+<!--LOOM_ART-->
+<div class="theme" role="group" aria-label="Colour mode">
+  <button data-t="auto" aria-pressed="true">Auto</button><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button>
+</div>
+<svg class="art" viewBox="0 0 1200 64" aria-hidden="true" style="display:block;width:100%;height:auto"><use href="#loom-header"/></svg>
+<main>
+  <h1 id="title"></h1>
+  <p id="lead" class="mut"></p>
+  <nav class="strip" id="strip" aria-label="Items"></nav>
+  <div class="legend"><span><i style="background:var(--open)"></i>open</span><span><i style="background:var(--take)"></i>accept</span><span><i style="background:var(--keep)"></i>change</span><span><i style="background:var(--later)"></i>later</span></div>
+  <div class="bulk"><button id="all">Accept all recommendations</button><button id="reset">Reset</button></div>
+  <div id="items"></div>
+</main>
+<div class="out"><div class="in"><div class="bar">
+  <span id="count"></span><button id="copy" disabled>Copy answer block</button>
+  <span class="mut">Paste it back into Claude Code.</span>
+</div><details><summary>Answer block</summary><pre id="block"></pre></details></div></div>
+<svg class="art" viewBox="0 0 1200 48" aria-hidden="true" style="display:block;width:100%;height:auto;margin-bottom:120px"><use href="#loom-footer"/></svg>
+<div class="sr-only" role="status" aria-live="polite" id="live"></div>
+<script>
+const DATA = /*LOOM_DATA*/null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const say = m => { document.getElementById("live").textContent = m; };
+const state = {};
+const typed_ = {};  // the owner's own wording for a "change" answer, by item id
+const VERB = {take: "accept", keep: "change", later: "defer"};
+// MiniGraph: the item in the middle, related records around it; conflicts dashed
+function miniGraph(item) {
+  const n = item.related || [];
+  if (!n.length) return "";
+  const w = 300, h = 40 + 26 * n.length, cx = 80, cy = h / 2;
+  const nodes = n.map((r, i) => {
+    const y = 22 + i * 26;
+    return `<line x1="${cx + 40}" y1="${cy}" x2="170" y2="${y}" stroke="var(--line)" stroke-width="1.5"${r.conflict ? ' stroke-dasharray="4 3" style="stroke:var(--risk-h)"' : ""}/>` +
+      `<text x="176" y="${y + 4}">${esc(r.id)} ${esc(r.title)}</text>`;
+  }).join("");
+  return `<figure><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(item.id)} and ${n.length} related records">` +
+    `<rect x="${cx - 40}" y="${cy - 14}" width="80" height="28" rx="6" fill="var(--card)" stroke="var(--ink)"/>` +
+    `<text x="${cx}" y="${cy + 4}" text-anchor="middle">${esc(item.id)}</text>${nodes}</svg>` +
+    `<figcaption>${n.some(r => r.conflict) ? "dashed: conflict" : "related records"}</figcaption></figure>`;
+}
+function card(item) {
+  const choices = ["take", "keep", "later"].map(v =>
+    `<button data-v="${v}" aria-pressed="false" class="${item.recommend === v ? "star" : ""}">${VERB[v]}</button>`).join("");
+  return `<article class="item" id="${esc(item.id)}" data-s="open"><div>
+    <div class="top"><span class="id">${esc(item.id)}</span><h3>${esc(item.title)}</h3>
+      <span class="risk ${esc(item.risk)}">${{h: "high", m: "medium", l: "low"}[item.risk] || ""} risk</span></div>
+    <div class="lbl">What does this mean?</div><p>${esc(item.plain)}</p>
+    <div class="lbl">Proposed</div><div class="chg">${esc(item.change)}</div>
+    ${item.exact ? `<details><summary>Exact wording</summary><pre>${esc(item.exact)}</pre></details>` : ""}
+    ${item.blocks && item.blocks.length ? `<p class="rec mut">Blocks: ${item.blocks.map(esc).join(", ")}</p>` : ""}
+    <div class="choices" role="group" aria-label="Choice for ${esc(item.id)}">${choices}</div>
+    <textarea class="ans" rows="3" hidden aria-label="New answer for ${esc(item.id)}">${esc(item.change)}</textarea>
+  </div><div>${miniGraph(item)}</div></article>`;
+}
+function update(d) {
+  const typed = i => (typed_[i.id] ?? i.change ?? "").replace(/\s+/g, " ").trim();
+  const lines = d.items.filter(i => state[i.id]).map(i => `${i.id}: ${state[i.id] === "keep" ? `change: ${typed(i)}` : VERB[state[i.id]]}`);
+  const done = lines.length;
+  document.getElementById("count").textContent = `${done} of ${d.items.length} decided`;
+  document.getElementById("block").textContent = lines.join("\n") || "(nothing decided yet)";
+  const copy = document.getElementById("copy");
+  copy.disabled = done === 0;
+  document.querySelectorAll(".item").forEach(el => {
+    el.dataset.s = state[el.id] || "open";
+    el.querySelector(".ans").hidden = state[el.id] !== "keep";
+    el.querySelectorAll(".choices button").forEach(b => {
+      const on = state[el.id] === b.dataset.v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    });
+  });
+  document.querySelectorAll(".strip button").forEach(b => { b.dataset.s = state[b.dataset.id] || "open"; });
+}
+function render(d) {
+  if (!d) return;
+  document.title = d.title;
+  document.getElementById("title").textContent = d.title;
+  document.getElementById("lead").textContent = d.lead;
+  document.getElementById("strip").innerHTML = d.items.map(i =>
+    `<button data-id="${esc(i.id)}" data-s="open" aria-label="${esc(i.id)}: ${esc(i.title)}">${esc(i.id)}</button>`).join("");
+  let html = "";
+  for (const g of d.groups) {
+    const items = d.items.filter(i => i.group === g.key);
+    if (!items.length) continue;
+    html += `<h2>${esc(g.title)}</h2><p class="group">${esc(g.note)}</p>` + items.map(card).join("");
+  }
+  document.getElementById("items").innerHTML = html;
+  document.querySelectorAll(".strip button").forEach(b => b.onclick = () => document.getElementById(b.dataset.id).scrollIntoView());
+  document.querySelectorAll(".item").forEach(el => el.querySelectorAll(".choices button").forEach(b => b.onclick = () => {
+    state[el.id] = state[el.id] === b.dataset.v ? undefined : b.dataset.v; update(d); say(`${el.id}: ${VERB[b.dataset.v]}`);
+    if (state[el.id] === "keep") el.querySelector(".ans").focus();
+  }));
+  document.querySelectorAll(".item .ans").forEach(t => t.oninput = () => { typed_[t.closest(".item").id] = t.value; update(d); });
+  document.getElementById("all").onclick = () => { d.items.forEach(i => state[i.id] = i.recommend || "take"); update(d); say(`${d.items.length} accepted as recommended`); };
+  document.getElementById("reset").onclick = () => { if (confirm("Clear every choice?")) { Object.keys(state).forEach(k => delete state[k]); Object.keys(typed_).forEach(k => delete typed_[k]);
+    document.querySelectorAll(".item .ans").forEach(t => { t.value = d.items.find(i => i.id === t.closest(".item").id).change || ""; }); update(d); say("choices cleared"); } };
+  document.getElementById("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("block").textContent); say("Answer block copied"); }
+    catch { say("Copy failed: select the answer block and copy it by hand"); }
+  };
+  update(d);
+}
+const theme = t => { if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
+  document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); try { localStorage.setItem("loom-theme", t); } catch {} };
+document.querySelectorAll(".theme button").forEach(b => b.onclick = () => theme(b.dataset.t));
+const asked = new URLSearchParams(location.search).get("theme");
+try { theme(asked || localStorage.getItem("loom-theme") || "auto"); } catch { theme(asked || "auto"); }
+render(DATA);
+</script>
+</body>
+</html>

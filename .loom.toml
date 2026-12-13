@@ -1,0 +1,11 @@
+root = "loom"
+watch = "skills/,commands/,agents/,assets/,references/,evals/,scripts/,hooks/"
+enforce = "block"
+bead_types = "bug,feature,task"
+tracker = "file"
+
+[metrics]
+code    = ["scripts/"]
+tests   = ["scripts/tests/"]
+prose   = ["skills/", "commands/", "agents/", "references/", "assets/"]
+records = ["loom/"]

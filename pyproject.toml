@@ -1,0 +1,43 @@
+[project]
+name = "loom"
+version = "0.1.0"
+description = "Claude Code plugin: decide before you build, then one task at a time with proof."
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Anselm Hahn" }]
+# Standard library only at runtime; test and tool dependencies live in tox.ini.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Anselmoo/loom"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ty.environment]
+python-version = "3.12"
+extra-paths = ["scripts"]
+
+[tool.ty.src]
+include = ["scripts"]
+
+[tool.coverage.run]
+source = ["scripts/loomlib"]
+branch = true
+patch = ["subprocess"]
+parallel = true
+
+[tool.coverage.report]
+precision = 1
+show_missing = false
+skip_covered = true
+
+[tool.pytest.ini_options]
+testpaths = ["scripts/tests"]
+addopts = ["-p", "no:cacheprovider"]

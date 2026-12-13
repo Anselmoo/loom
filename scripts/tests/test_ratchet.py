@@ -1,0 +1,42 @@
+"""Shrink-only floors."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location("ratchet", Path(__file__).with_name("ratchet.py"))
+assert _spec is not None and _spec.loader is not None
+ratchet = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ratchet)
+
+
+def test_ratchet_floors_are_at_least_the_owner_numbers() -> None:
+    current = ratchet.floors()
+    assert current["coverage"] >= 85.0 and current["mutation"] >= 60.0
+
+
+def test_ratchet_refuses_a_lowered_or_removed_floor() -> None:
+    before = {"coverage": 85.0, "mutation": 60.0}
+    assert ratchet.lowered({"coverage": 86.0, "mutation": 60.0}, before) == []
+    assert ratchet.lowered({"coverage": 84.9, "mutation": 60.0}, before) == ["coverage"]
+    assert ratchet.lowered({"coverage": 85.0}, before) == ["mutation"]
+
+
+def test_ratchet_fails_below_the_floor_and_passes_at_it() -> None:
+    floors = {"coverage": 85.0, "mutation": 60.0}
+    assert ratchet.below("coverage", 84.99, floors) is not None
+    assert ratchet.below("coverage", 85.0, floors) is None
+    assert ratchet.below("mutation", 59.0, floors) is not None
+
+
+def test_ratchet_mutation_score_from_counts(capsys) -> None:
+    assert ratchet.main(["mutation", "6", "10"]) == 0
+    assert ratchet.main(["mutation", "5", "10"]) == 1
+    assert "below its floor" in capsys.readouterr().out
+
+
+def test_ratchet_mutation_score_from_json(tmp_path, capsys) -> None:
+    result = tmp_path / "mutation.json"
+    result.write_text('{"killed": 7, "total": 10, "seconds": 1}')
+    assert ratchet.main(["mutation", str(result)]) == 0

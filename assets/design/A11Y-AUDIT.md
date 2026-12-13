@@ -1,0 +1,78 @@
+## Accessibility Audit: loom report pages (handbook, trace, flow, review, Selvedge demo)
+**Standard:** WCAG 2.1 AA | **Date:** 2026-12-12 | **Method:** jsdom structure scan, token contrast computation, code review. Not yet tested with VoiceOver/NVDA or at 200 % zoom in a real browser.
+
+### Summary
+**Issues found:** 13 | **Critical:** 1 | **Major:** 5 | **Minor:** 7
+**Fixed in this pass:** 8 (marked FIXED). The other 5 go into the report bead's acceptance criteria.
+
+### Findings
+
+#### Perceivable
+| # | Issue | WCAG | Severity | Recommendation / status |
+|---|---|---|---|---|
+| 1 | Amber `.mark` text in flow page: `--risk-m` #b7791f on bg = 3.49:1 | 1.4.3 | Major | FIXED: text uses `light-dark(#8a5a12,#f2c14e)` = 5.66:1 / 10.7:1. Rule: `--risk-m` is a fill, never a text colour. |
+| 2 | "open" state segment in state strip: `--open` fill vs bg = 1.51:1 (light), 2.25:1 (dark) — the state is invisible as a shape | 1.4.11 | Major | FIXED: every strip segment gets a 1 px inset ring in `--mut` (5.7:1 / 7.1:1). |
+| 3 | Trace state strip: links have no text, name only via `title` | 1.1.1 / 2.4.4 | Major | FIXED: `aria-label="REQ-…: title, state"`. |
+| 4 | Review strip buttons show only the number | 2.4.4 | Minor | FIXED: `aria-label="Q-…: title"`. |
+| 5 | Stage progress track uses `--open` (1.5:1) | 1.4.11 | Minor | Open: keep the "n of m" text next to every bar (already present in trace); add it wherever a bar appears. |
+| 6 | Handbook uses 11.5 px text for captions | 1.4.4 (readability) | Minor | Open: floor 12 px in the report CSS. |
+| 7 | Selvedge "open" mark / warp lines at 1.5:1 | 1.4.11 | Minor | Decorative in header/hero/footer (aria-hidden) = fine. If the "open" glyph is used as a status icon, draw it in `--later` (3.1:1) or `--mut`. |
+
+#### Operable
+| # | Issue | WCAG | Severity | Recommendation / status |
+|---|---|---|---|---|
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `tabindex=0 role=button` with aria-label; Enter/Space shows the chain, Escape on the SVG resets. |
+| 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
+| 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | Meets 24 px. Open: 44 px hit area on touch via `@media (pointer:coarse)`. |
+| 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
+
+#### Understandable
+| # | Issue | WCAG | Severity | Recommendation / status |
+|---|---|---|---|---|
+| 12 | Review reference page is `lang="de"` with German copy | 3.1.1 | Minor | Correct for its content, but the plugin is English only: the generated QUESTIONS/REVIEW pages must be `lang="en"`. |
+
+#### Robust
+| # | Issue | WCAG | Severity | Recommendation / status |
+|---|---|---|---|---|
+| 13 | "Copied" and "n accepted" changes are not announced | 4.1.3 | Major | Open: one `<div class="sr-only" role="status" aria-live="polite">` per page; copy and choice handlers write their message into it (`.sr-only` class is already in loom.css). |
+| — | Handbook heading order starts with sidebar h4 before h1 | 1.3.1 | (Minor, counted in 6) | Open: sidebar group titles as `<p>` inside `<nav aria-label="Sections">`. |
+| — | Selvedge demo had no landmark/h1 | 1.3.1 | — | FIXED: `<main>` + visually hidden h1. |
+
+### Color Contrast Check (tokens)
+| Element | Foreground | Background | Light | Dark | Required | Pass? |
+|---|---|---|---|---|---|---|
+| Body text | --ink | --bg | 15.7:1 | 14.9:1 | 4.5:1 | ✅ |
+| Secondary text | --mut | --bg / --card | 5.7 / 6.0 | 7.1 / 6.4 | 4.5:1 | ✅ |
+| take/keep/risk-h as text | token | --bg | 5.0 / 5.4 / 5.0 | 8.4 / 7.7 / 7.7 | 4.5:1 | ✅ |
+| --later as text | #8a8f99 | --bg | 3.1:1 | 4.8:1 | 4.5:1 | ❌ light: never use for text |
+| --risk-m as text | #b7791f | --bg | 3.5:1 | 10.7:1 | 4.5:1 | ❌ light: fill only (fixed in #1) |
+| on-fill on take/keep/risk-h | #fff / #111 | fill | 5.2 / 5.7 / 5.2 | 8.8 / 8.1 / 8.1 | 4.5:1 | ✅ |
+| on-amber on risk-m | #111 | #b7791f | 5.2:1 | 11.3:1 | 4.5:1 | ✅ |
+| #111 on --later | #111 | #8a8f99 | 5.8:1 | 5.0:1 | 4.5:1 | ✅ (on-fill white on later = 3.25 ❌, keep #111) |
+| Strip segment edge | --mut ring | --bg | 5.7:1 | 7.1:1 | 3:1 | ✅ (after fix) |
+| Card border | --line | --bg | 1.25:1 | 1.4:1 | — | decorative, OK (cards are not controls) |
+
+### Keyboard Navigation
+| Element | Tab | Enter/Space | Escape | Arrows |
+|---|---|---|---|---|
+| Theme toggle (3 buttons) | yes | sets mode, aria-pressed | — | — (could be a radiogroup later) |
+| State strip | yes, one stop per item | jumps to item | — | — |
+| Choice buttons (accept/keep/later) | yes | toggles, aria-pressed | — | — |
+| "What needs doing" rows (details) | yes | open/close | — | — |
+| Flow DAG nodes | yes (after fix) | show chain | resets | — |
+| Copy buttons | yes | copy, label "Copied" 1.5 s | — | — |
+
+### Screen Reader (expected, not yet tested on a device)
+| Element | Announced as | Issue |
+|---|---|---|
+| Strip item (trace) | "REQ-CHAIN-01: …, pass, link" | none after fix |
+| Flow node | "D-004, chain. Press Enter to show its chain, Escape to reset, button" | none after fix |
+| Copy feedback | nothing | #13 open |
+| Hero weave | "Woven field: requirements as warp, decisions as weft, image" | fine; header/footer are aria-hidden |
+
+### Priority Fixes still open (for the report bead)
+1. **Live region for copy/choice feedback (#13)**: screen-reader users get no confirmation when they copy the answer block, which is the page's main action.
+2. **lang="en" on generated question/review pages (#12)**: wrong pronunciation for every screen reader.
+3. **Handbook nav headings (—)** and **12 px text floor (#6)**.
+4. **44 px touch targets on coarse pointers (#10)** and **text next to every progress bar (#5)**.
+5. Manual pass: VoiceOver on macOS + 200 % zoom on all four pages before the report bead closes.

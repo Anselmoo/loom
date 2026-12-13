@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loom trace (reference)</title>
+<meta name="claude:search" content="Reference design for loom's TRACE.html: where the Brief to requirement to decision to bead to evidence chain stands, with stage summary, grouped next steps, one chain per success criterion and a requirement matrix. Similar to a traceability dashboard or requirements coverage report.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
+--mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
+--open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);--on-fill:light-dark(#ffffff,#111111);
+--cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
+--radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:0 0 8px}
+h2{font-size:22px;font-weight:500;margin:34px 0 4px}
+p{margin:0 0 8px;max-width:72ch}
+.mut{color:var(--mut)}
+code{font:13px var(--mono)}
+.sample{display:inline-block;font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;color:var(--mut);margin-left:6px}
+/* stage summary */
+.stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0 6px}
+@media(max-width:760px){.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;position:relative}
+.stage b{display:block;font-size:28px;font-weight:500;line-height:1.1}
+.stage span{font-size:13.5px;color:var(--mut)}
+.stage .bar{height:6px;background:var(--open);border-radius:3px;margin-top:8px;overflow:hidden;display:flex}
+.stage .bar i{display:block;height:100%}
+.stage small{font-size:12px;color:var(--mut)}
+.stage:not(:last-child)::after{content:"→";position:absolute;right:-9px;top:14px;color:var(--mut);font-size:14px}
+@media(max-width:760px){.stage::after{display:none}}
+/* strip */
+.strip{display:flex;gap:3px;flex-wrap:wrap;margin:14px 0 4px}
+.strip a{width:30px;height:26px;border-radius:4px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* next steps */
+details.next{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius);margin:8px 0;padding:0}
+details.next.err{border-left-color:var(--risk-h)}details.next.att{border-left-color:var(--risk-m)}details.next.ok{border-left-color:var(--take)}
+details.next summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px}
+details.next summary::-webkit-details-marker{display:none}
+.n{font-size:26px;font-weight:500;text-align:center}
+.what b{display:block;font-weight:700}
+.what span{font-size:14px;color:var(--mut)}
+.cmd{font:13px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+details.next ul{margin:0;padding:0 14px 12px 78px;columns:2;column-gap:30px;font-size:14px}
+@media(max-width:700px){details.next ul{columns:1;padding-left:20px}details.next summary{grid-template-columns:40px minmax(0,1fr)}.cmd{grid-column:2}}
+details.next li{break-inside:avoid;margin:2px 0;list-style:none}
+details.next li code{color:var(--mut)}
+/* chains */
+.chain{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.chain{grid-template-columns:1fr}}
+.chain .sc b{display:block}.chain .sc span{font-size:13.5px;color:var(--mut)}
+.chain svg{width:100%;height:auto;display:block}
+svg text{font-family:var(--font);fill:var(--ink)}
+/* matrix */
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.area td{padding-top:16px;font-weight:700;border-bottom:0}
+tr.area td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
+td.id{font:12.5px var(--mono);white-space:nowrap}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 8px;border-radius:99px;margin:1px 3px 1px 0;border:1px solid var(--line);white-space:nowrap}
+.chip.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.chip.keep{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
+.chip.att{background:var(--risk-m);border-color:var(--risk-m);color:#111}
+.chip.err{background:var(--risk-h);border-color:var(--risk-h);color:var(--on-fill)}
+.chip.none{color:var(--mut);border-style:dashed}
+footer{margin-top:30px;font-size:14px;color:var(--mut)}
+.theme{position:fixed;top:12px;right:12px;z-index:20;display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font:13px var(--font,system-ui)}.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* a11y (WCAG 2.1 AA audit 2026-12-12) */
+:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:4px}
+.strip a,.strip button{box-shadow:inset 0 0 0 1px var(--mut)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="Colour mode"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+<main>
+<h1>Where the chain stands</h1>
+<p class="mut">tally · <code>loom/</code> · generated by <code>loom.py trace --html</code><span class="sample">reference page · sample records from the tally example, bead and evidence state is illustrative</span></p>
+<div class="stages" id="stages"></div>
+
+<h2>What needs doing</h2>
+<p class="mut">Same-kind items collapse into one line with the command that fixes them. Red is only for real errors.</p>
+<div id="next"></div>
+
+<h2>Requirements at a glance</h2>
+<div class="strip" id="strip"></div>
+<div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>bead in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-m)"></i>needs attention</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
+
+<h2>One chain per success criterion</h2>
+<p class="mut">Each row follows one criterion of the BRIEF through the stages. The first missing link is marked; everything after it waits.</p>
+<div id="chains"></div>
+
+<h2>Matrix</h2>
+<div class="scroll"><table><thead><tr><th>REQ</th><th>title</th><th>source</th><th>decision</th><th>bead</th><th>evidence</th></tr></thead><tbody id="mx"></tbody></table></div>
+<footer>Design: docs/design/DESIGN.md tokens only. Colours carry state; areas use the category colours in the matrix only.</footer>
+</main>
+<script>
+{
+const AREA={OUT:'var(--cat1)',CNT:'var(--cat2)',ERR:'var(--cat3)'};
+// [id,title,source D,state] state: none|prog|pass|att|err ; bead/evidence illustrative
+const R=[
+['REQ-OUT-01','a single file prints as one JSON object','D-001','pass','tally-1'],['REQ-OUT-02','several files print as one JSON list','D-002','prog','tally-2'],['REQ-OUT-03','plain output stays byte for byte the same','D-005','pass','tally-3'],['REQ-OUT-04','--json reads stdin like a file','D-004','none'],['REQ-OUT-05','JSON output ends with a newline','D-001','none'],
+['REQ-CNT-01','a last line without newline is counted','D-006','pass','tally-4'],['REQ-CNT-02','\\r\\n line endings count once','D-006, D-007','pass','tally-6'],
+['REQ-ERR-01','an unreadable file exits 2 with a message','D-003','att','tally-5'],['REQ-ERR-02','a missing file is named in the error','—','err'],['REQ-ERR-03','binary input is counted, not rejected','D-008','none']];
+const area=id=>id.split('-')[1];
+const cnt=s=>R.filter(r=>r[3]===s).length;
+// stages
+const ST=[['Brief','3 SC · 6 Q',6,6,'all questions answered'],['REQ',R.length+'',R.length-1,R.length,'1 without source'],['Decision','8',8,8,'all cited'],['Bead',R.filter(r=>r[4]).length+'',R.filter(r=>r[4]).length,R.length,'of '+R.length+' REQs'],['Evidence',cnt('pass')+'',cnt('pass'),R.filter(r=>r[4]).length,'passing of claimed'],['Post-mortem','1',1,1,'PM-001 for tally-4']];
+document.getElementById('stages').innerHTML=ST.map(([n,v,a,t,s])=>{const p=t?Math.round(100*a/t):100;return `<div class="stage"><span>${n}</span><b>${v}</b><div class="bar"><i style="width:${p}%;background:var(--take)"></i></div><small>${s}</small></div>`}).join('');
+// next steps
+const G=[
+['err','Broken link','REQ-ERR-02 names no source (no SC, Q or D points to it)','/loom:loom-decide ERR',R.filter(r=>r[3]==='err').map(r=>r[0])],
+['att','Needs attention','REQ-ERR-01: bead tally-5 is labelled owner and waits for your go','/loom:loom-status',['tally-5']],
+['','Requirements wait for beads','expected before work-packages; not an error','/loom:loom-work-packages',R.filter(r=>r[3]==='none').map(r=>r[0])],
+['ok','In progress','claimed, evidence open','/loom:loom-close <id>',R.filter(r=>r[3]==='prog').map(r=>r[0]+' · '+r[4])],
+['ok','Done','evidence passing and sealed','',R.filter(r=>r[3]==='pass').map(r=>r[0]+' · '+r[4])]];
+document.getElementById('next').innerHTML=G.map(([c,t,s,cmd,items])=>`<details class="next ${c}"${c==='err'?' open':''}><summary><span class="n">${items.length}</span><span class="what"><b>${t}</b><span>${s}</span></span>${cmd?`<code class="cmd">${cmd}</code>`:'<span></span>'}</summary><ul>${items.map(i=>`<li><code>${i}</code></li>`).join('')}</ul></details>`).join('');
+// strip
+const SC={none:'var(--open)',prog:'var(--keep)',pass:'var(--take)',att:'var(--risk-m)',err:'var(--risk-h)'};
+document.getElementById('strip').innerHTML=R.map(r=>`<a href="#r-${r[0]}" title="${r[0]} · ${r[1]}" aria-label="${r[0]}: ${r[1]}, ${r[3]}" style="background:${SC[r[3]]}"></a>`).join('');
+// chains per SC
+const CH=[['SC-1','tally --json prints the counts',['Q-01, Q-02','D-001, D-002','REQ-OUT-01..02','tally-1, tally-2','1 of 2 passing'],[2,2,2,1.5,1]],
+['SC-2','plain output stays the same',['Q-03','D-005','REQ-OUT-03','tally-3','passing'],[2,2,2,2,2]],
+['SC-3','errors name the file and exit 2',['Q-05, Q-06','D-003','REQ-ERR-01..03','tally-5','—'],[2,2,-1,0.5,0]]];
+const NS='http://www.w3.org/2000/svg';
+const lab=['Question','Decision','REQ','Bead','Evidence'];
+document.getElementById('chains').innerHTML=CH.map(([id,t,ids,st])=>{let first=st.findIndex(v=>v<2);
+let g='';const W=880,x0=20,dx=(W-60)/4;
+for(let i=0;i<5;i++){const x=x0+i*dx;const v=st[i];const col=v===2?'var(--take)':v===-1?'var(--risk-h)':v>0?'var(--keep)':'var(--open)';
+if(i<4){const nv=st[i+1];g+=`<line x1="${x+14}" y1="30" x2="${x+dx-14}" y2="30" stroke="${v===2&&nv!==0?'var(--take)':'var(--line)'}" stroke-width="3" ${v===2&&nv!==0?'':'stroke-dasharray="4 5"'}/>`}
+g+=`<circle cx="${x}" cy="30" r="${i===first?13:10}" fill="${col}" ${i===first?'stroke="var(--ink)" stroke-width="2.5"':''}/>`;
+if(v===2)g+=`<path d="M${x-4},30l3,3l6,-6" stroke="var(--on-fill)" stroke-width="2" fill="none"/>`;
+g+=`<text x="${x}" y="62" text-anchor="middle" font-size="13" font-weight="700">${lab[i]}</text><text x="${x}" y="80" text-anchor="middle" font-size="12" style="fill:var(--mut)">${ids[i]}</text>`;
+if(i===first)g+=`<text x="${x}" y="8" text-anchor="middle" font-size="11.5" style="fill:${v===-1?'var(--risk-h)':'var(--mut)'}">${v===-1?'broken here':'next step here'}</text>`}
+return `<div class="chain"><div class="sc"><b>${id}</b><span>${t}</span></div><svg viewBox="0 0 ${W} 90" role="img" aria-label="${id} chain">${g}</svg></div>`}).join('');
+// matrix
+let last='';const rows=[];
+for(const r of [...R].sort((a,b)=>area(a[0]).localeCompare(area(b[0]))||a[0].localeCompare(b[0]))){const a=area(r[0]);if(a!==last){rows.push(`<tr class="area"><td colspan="6"><i style="background:${AREA[a]}"></i>${a}</td></tr>`);last=a}
+const d=r[2]==='—'?'<span class="chip err">missing</span>':r[2].split(', ').map(x=>`<span class="chip">${x}</span>`).join('');
+const b=r[4]?`<span class="chip ${r[3]==='att'?'att':'keep'}">${r[4]}</span>`:'<span class="chip none">no bead</span>';
+const e=r[3]==='pass'?'<span class="chip take">passing</span>':r[3]==='prog'?'<span class="chip">open</span>':'<span class="chip none">—</span>';
+const src=r[3]==='err'?'<span class="chip err">none</span>':`<span class="chip">${r[2]==='—'?'—':'Q-'+r[2].slice(2,5)}</span>`;
+rows.push(`<tr id="r-${r[0]}"><td class="id">${r[0]}</td><td>${r[1]}</td><td>${src}</td><td>${d}</td><td>${b}</td><td>${e}</td></tr>`)}
+document.getElementById('mx').innerHTML=rows.join('');
+}
+</script>
+<script>{const r=document.documentElement,K='loom-theme';const set=t=>{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>set(b.dataset.t));set(t)}</script>
+</body>
+</html>

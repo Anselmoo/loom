@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loom trace</title>
+<style>
+/*LOOM_CSS*/
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+main{max-width:1100px;margin:0 auto;padding:12px 20px 40px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:6px 0 10px}
+h2{font-size:22px;font-weight:500;margin:34px 0 4px}
+p{margin:0 0 8px;max-width:72ch}
+.mut{color:var(--mut)}
+code{font:13px var(--mono)}
+.art{display:block;width:100%;height:auto;color:var(--ink)}
+.hint{font-size:14px;color:var(--mut)}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.stage b{display:block;font-size:15px}.stage span{font-size:13px;color:var(--mut)}
+.bar{height:6px;background:var(--open);border-radius:3px;margin-top:6px;box-shadow:inset 0 0 0 1px var(--mut)}
+.bar i{display:block;height:100%;background:var(--take);border-radius:3px}
+details.need{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--risk-m);border-radius:var(--radius);margin:8px 0;padding:8px 12px}
+details.need.err{border-left-color:var(--risk-h)}
+details.need summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:32px}
+details.need summary b{font-size:15px}
+.n{font:700 18px var(--mono)}
+.cmd{margin-left:auto;display:flex;gap:6px;align-items:center}
+.cmd button{font:13px var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}
+.status{font-size:15px;color:var(--mut);margin:6px 0}
+.strip{display:flex;gap:3px;flex-wrap:wrap;margin:10px 0}
+.strip a{display:block;width:22px;height:22px;border-radius:3px;background:var(--open)}
+.strip a[data-s=pass]{background:var(--take)}.strip a[data-s=open]{background:var(--keep)}.strip a[data-s=loose]{background:var(--risk-h)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chain{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0}
+.chain svg{width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--font);fill:var(--ink);font-size:12px}
+svg .sub{fill:var(--mut)}
+figure{margin:12px 0}figcaption{font-size:13px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 6px;border-radius:99px;border:1px solid var(--line);margin:1px}
+.chip.pass{background:var(--take);color:var(--on-fill);border-color:var(--take)}
+.chip.none{color:var(--mut)}
+#dag circle{cursor:pointer}
+#dag .dim{opacity:.18}
+footer{margin-top:30px;color:var(--mut);font-size:13px}
+@media (pointer:coarse){.cmd button,.theme button,details.need summary{min-height:44px;min-width:44px}.strip a{width:44px;height:44px}}
+</style>
+</head>
+<body>
+<!--LOOM_ART-->
+<div class="theme" role="group" aria-label="Colour mode">
+  <button data-t="auto" aria-pressed="true">Auto</button><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button>
+</div>
+<svg class="art" viewBox="0 0 1200 64" aria-hidden="true"><use href="#loom-header"/></svg>
+<main>
+  <h1>Where the chain stands</h1>
+  <p id="meta" class="mut"></p>
+  <p class="hint">Commands below are typed in Claude Code. Each one has a copy button.</p>
+  <svg class="art" viewBox="0 0 1200 352" role="img" aria-label="Woven field: requirements as warp, decisions as weft"><use href="#loom-hero"/></svg>
+  <div class="stages" id="stages"></div>
+
+  <h2>Needs you</h2>
+  <p class="mut">Only what a person has to act on. Red means a real break; amber needs attention.</p>
+  <div id="needs"></div>
+  <h2>Status</h2>
+  <p class="status" id="status"></p>
+
+  <h2>Requirements at a glance</h2>
+  <nav class="strip" id="strip" aria-label="Requirements"></nav>
+  <div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
+
+  <h2>One chain per goal</h2>
+  <p class="mut">Each row follows one success criterion of the brief. The first missing link is marked; everything after it waits.</p>
+  <div id="chains"></div>
+
+  <h2>Flow</h2>
+  <figure id="sankey"></figure>
+  <figcaption>How many records moved from one stage to the next (filled: done of expected).</figcaption>
+  <figure id="timeline"></figure>
+  <figcaption>Lead time per requirement, from its first decision to passing evidence.</figcaption>
+  <figure><svg id="dag" viewBox="0 0 760 520" role="group" aria-label="Lineage: goals and questions, decisions, requirements, work packages. Tab to a record and press Enter to show its chain, Escape to reset." tabindex="0"></svg></figure>
+  <figcaption>Lineage. Select a record (click, or Tab and Enter) to show its chain; Escape resets.</figcaption>
+
+  <h2>Requirements</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Requirement</th><th>Comes from</th><th>Decisions</th><th>Work packages</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+
+  <h2>Friction log</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Entry</th><th>Step</th><th>Observed</th><th>Fix</th><th>Bead</th></tr></thead>
+    <tbody id="friction"></tbody>
+  </table></div>
+  <footer id="foot"></footer>
+</main>
+<svg class="art" viewBox="0 0 1200 48" aria-hidden="true"><use href="#loom-footer"/></svg>
+<div class="sr-only" role="status" aria-live="polite" id="live"></div>
+<script>
+const DATA = /*LOOM_DATA*/null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const say = m => { document.getElementById("live").textContent = m; };
+const chips = (ids, cls) => ids && ids.length ? ids.map(i => `<span class="chip ${cls || ""}">${esc(i)}</span>`).join("") : `<span class="chip none">—</span>`;
+const NEED = {
+  "dangling": ["err", "Broken links", "a record points to an id that does not exist", "/loom:loom-trace"],
+  "evidence-not-passing": ["err", "Evidence not passing", "a work package is open, parked or failed", "/loom:loom-status"],
+  "question-unanswered": ["", "Questions without a decision", "decide them in one round", "/loom:loom-decide"],
+  "bead-without-req": ["", "Work packages without a requirement", "link each to a requirement", "/loom:loom-trace"],
+  "decision-uncited": ["", "Decisions nobody cites", "cite them in a requirement or drop them", "/loom:loom-decide"],
+  "pm-without-change": ["", "Post-mortems without a change", "name the gate or test", "/loom:loom-status"],
+  "friction-without-bead": ["", "Friction without a work package", "triage into beads or the next release", "/loom:loom-status"],
+};
+function cmd(c) { return c ? `<span class="cmd"><code>${esc(c)}</code><button data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>` : ""; }
+function render(d) {
+  if (!d) { document.getElementById("meta").textContent = "No data: open the TRACE.html that loom.py trace --html writes."; return; }
+  const f = d.flow;
+  document.getElementById("meta").textContent = `${d.repo} · ${d.root}/ · generated ${d.generated}`;
+  document.getElementById("stages").innerHTML = f.stages.map(s => `<div class="stage"><b>${esc(s.name)}</b>` +
+    (s.total ? `<span>${s.done} of ${s.total}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(100 * s.done / s.total)}%"></i></div>`
+             : `<span>— none expected</span>`) + `</div>`).join("");
+  const kinds = {};
+  d.loose_ends.forEach(e => (kinds[e.kind] = kinds[e.kind] || []).push(e));
+  const needKinds = Object.keys(kinds).filter(k => k !== "req-without-bead");
+  document.getElementById("needs").innerHTML = needKinds.length ? needKinds.map(k => {
+    const [cls, title, why, c] = NEED[k] || ["", k, "", ""];
+    return `<details class="need ${cls}"${cls ? " open" : ""}><summary><span class="n">${kinds[k].length}</span><b>${esc(title)}</b><span class="mut">${esc(why)}</span>${cmd(c)}</summary>` +
+      `<ul>${kinds[k].map(e => `<li><code>${esc(e.id)}</code> ${esc(e.detail)}</li>`).join("")}</ul></details>`;
+  }).join("") : `<p>Nothing needs you right now.</p>`;
+  const rows = d.matrix;
+  const passing = rows.filter(r => r.beads.length && r.beads.every(b => r.evidence[b] === "pass")).length;
+  const working = rows.filter(r => r.beads.some(b => r.evidence[b] !== "pass")).length;
+  const waiting = (kinds["req-without-bead"] || []).length;
+  document.getElementById("status").textContent = `${passing} requirements done · ${working} in progress · ${waiting} waiting for work packages`;
+  const state = r => r.loose.some(k => k !== "req-without-bead") ? "loose" : r.beads.length && r.beads.every(b => r.evidence[b] === "pass") ? "pass" : r.beads.length ? "open" : "none";
+  document.getElementById("strip").innerHTML = rows.map(r => `<a href="#r-${esc(r.req)}" data-s="${state(r)}" aria-label="${esc(r.req)}: ${esc(r.title)}, ${state(r)}"></a>`).join("");
+  document.getElementById("chains").innerHTML = f.chains.map(c => {
+    const W = 880, dx = (W - 120) / (c.steps.length - 1);
+    let g = "";
+    c.steps.forEach((s, i) => {
+      const x = 60 + i * dx, done = s.done, first = i === c.first_missing;
+      if (i < c.steps.length - 1) g += `<line x1="${x + 14}" y1="34" x2="${x + dx - 14}" y2="34" stroke-width="3" style="stroke:${done ? "var(--take)" : "var(--line)"}"${done ? "" : ' stroke-dasharray="4 5"'}/>`;
+      g += `<circle cx="${x}" cy="34" r="${first ? 13 : 10}" style="fill:${done ? "var(--take)" : "var(--open)"}${first ? ";stroke:var(--ink);stroke-width:2.5" : ""}"/>`;
+      const ids = s.ids.slice(0, 2).join(", ") + (s.ids.length > 2 ? ` +${s.ids.length - 2}` : "");
+      g += `<text x="${x}" y="66" text-anchor="middle" font-weight="700">${esc(s.stage)}</text><text class="sub" x="${x}" y="84" text-anchor="middle">${esc(ids || "—")}</text>`;
+      if (first) g += `<text x="${x}" y="12" text-anchor="middle" class="sub">next step here</text>`;
+    });
+    return `<div class="chain"><b>${esc(c.sc)}</b><svg viewBox="0 0 ${W} 94" role="img" aria-label="${esc(c.sc)} chain, ${c.first_missing === null ? "complete" : "next step: " + esc(c.steps[c.first_missing].stage)}">${g}</svg></div>`;
+  }).join("") || `<p class="mut">No success criteria in the brief yet.</p>`;
+  document.getElementById("sankey").innerHTML = f.sankey;
+  document.getElementById("timeline").innerHTML = f.timeline;
+  document.getElementById("rows").innerHTML = rows.map(r => {
+    const beads = r.beads.length ? r.beads.map(b => `<span class="chip ${r.evidence[b] === "pass" ? "pass" : ""}">${esc(b)}: ${esc(r.evidence[b])}</span>`).join("") : chips([]);
+    return `<tr id="r-${esc(r.req)}"><td><b>${esc(r.title)}</b><br><code class="mut">${esc(r.req)}</code></td><td>${chips(r.source)}</td><td>${chips(r.decisions)}</td><td>${beads}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="mut">No requirements yet.</td></tr>`;
+  document.getElementById("friction").innerHTML = (d.friction || []).map(x =>
+    `<tr><td><code>${esc(x.id)}</code><br><span class="mut">${esc(x.date)}</span></td><td>${esc(x.step)}</td><td>${esc(x.observed)}</td><td>${esc(x.fix)}</td><td>${esc(x.bead || "—")}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="mut">No friction entries.</td></tr>`;
+  document.getElementById("foot").textContent = "Written by loom.py trace --html from field lines, beads and evidence records. No model, no network.";
+  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async e => {
+    e.preventDefault();
+    try { await navigator.clipboard.writeText(b.dataset.copy); say(`Copied ${b.dataset.copy}`); } catch { say("Copy failed: select the command and copy it by hand"); }
+  });
+  drawLineage(f.lineage);
+}
+function drawLineage(L) {
+  if (!L.nodes.length) return;
+  /* plain SVG, no library: four columns (scenario, question, decision, requirement/bead), nodes spread evenly per column */
+  const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("dag"), W = 760, H = 520;
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+  const pos = {};
+  [0, 1, 2, 3].forEach(k => { const list = L.nodes.filter(n => n.kind === k), step = (H - 40) / Math.max(list.length, 1);
+    list.forEach((n, i) => pos[n.id] = [60 + k * (W - 160) / 3, 20 + step * (i + 0.5)]); });
+  const kind = Object.fromEntries(L.nodes.map(n => [n.id, n.kind]));
+  const edges = L.edges.filter(([a, b]) => pos[a] && pos[b]);
+  const gl = el("g", {}, svg), gn = el("g", {}, svg);
+  const links = edges.map(([a, b]) => { const l = el("line", {x1: pos[a][0], y1: pos[a][1], x2: pos[b][0], y2: pos[b][1], "stroke-width": 1.2}, gl);
+    l.style.stroke = "var(--line)"; return l; });
+  const nodes = L.nodes.map(n => { const g = el("g", {transform: `translate(${pos[n.id][0]},${pos[n.id][1]})`, tabindex: 0, role: "button",
+      "aria-label": `${n.id}, ${n.title}. Press Enter to show its chain, Escape to reset`}, gn);
+    el("circle", {r: 5}, g).style.fill = n.pass ? "var(--take)" : ["var(--cat1)", "var(--cat2)", "var(--cat3)", "var(--keep)"][n.kind];
+    el("text", {x: 8, y: 4}, g).textContent = n.id;
+    return g; });
+  const chainOf = id => { const keep = new Set([id]); let grew = true;
+    while (grew) { grew = false; for (const [a, b] of edges) {
+      if (keep.has(b) && !keep.has(a) && kind[a] < kind[b] && kind[b] <= kind[id]) { keep.add(a); grew = true; }
+      if (keep.has(a) && !keep.has(b) && kind[b] > kind[a] && kind[a] >= kind[id]) { keep.add(b); grew = true; } } }
+    return keep; };
+  const show = n => { const keep = chainOf(n.id);
+    nodes.forEach((g, i) => g.classList.toggle("dim", !keep.has(L.nodes[i].id)));
+    links.forEach((l, i) => l.classList.toggle("dim", !(keep.has(edges[i][0]) && keep.has(edges[i][1]))));
+    say(`${n.id}: ${keep.size - 1} linked records`); };
+  const reset = () => { nodes.concat(links).forEach(x => x.classList.remove("dim")); say("lineage reset"); };
+  nodes.forEach((g, i) => { const n = L.nodes[i];
+    g.addEventListener("click", e => { e.stopPropagation(); show(n); });
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n); } }); });
+  svg.addEventListener("click", reset);
+  svg.addEventListener("keydown", e => { if (e.key === "Escape") reset(); });
+}
+const theme = t => { if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
+  document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); try { localStorage.setItem("loom-theme", t); } catch {} };
+document.querySelectorAll(".theme button").forEach(b => b.onclick = () => theme(b.dataset.t));
+const asked = new URLSearchParams(location.search).get("theme");
+try { theme(asked || localStorage.getItem("loom-theme") || "auto"); } catch { theme(asked || "auto"); }
+render(DATA);
+</script>
+</body>
+</html>

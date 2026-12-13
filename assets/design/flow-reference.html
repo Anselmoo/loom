@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loom flow views (reference)</title>
+<meta name="claude:search" content="Five candidate charts for a loom flow report: Sankey, lineage DAG, lead-time timeline, design structure matrix and hive plot, all drawn from one synthetic Brief to requirement to decision to bead to evidence to post-mortem dataset. Similar to a traceability report or a requirements flow dashboard.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
+--mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
+--open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);--on-fill:light-dark(#ffffff,#111111);
+--cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
+--radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+code{font:13.5px "JetBrains Mono",ui-monospace,monospace}
+html{scroll-padding-top:20px}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:500;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.1;font-weight:500;margin:0 0 8px}
+p{margin:0 0 10px;max-width:70ch}
+.mut{color:var(--mut)}
+.mark{color:light-dark(#8a5a12,#f2c14e);font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:18px 0 6px;font-size:15px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+section{padding:34px 0;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:32px;align-items:start}
+@media(max-width:860px){.row{grid-template-columns:1fr}}
+figure{margin:0;background:var(--card);padding:14px;border:1px solid var(--line);border-radius:var(--radius)}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:var(--mut);margin-top:8px}
+.tag{border-radius:99px;display:inline-block;font-size:13px;border:1px solid var(--line);padding:1px 8px;margin:0 6px 6px 0}
+.tag.y{background:var(--keep);color:var(--on-fill);border-color:var(--keep)}
+ul{margin:0 0 10px;padding-left:20px}li{margin:3px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mut);margin:10px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+svg .m{fill:var(--mut)}
+.node{cursor:pointer}
+.dim{opacity:.15}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;display:none;z-index:5;max-width:280px}
+footer{padding-top:24px;font-size:14px;color:var(--mut)}
+.theme{position:fixed;top:12px;right:12px;z-index:20;display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font:13px var(--font,system-ui)}.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* a11y (WCAG 2.1 AA audit 2026-12-12) */
+:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:4px}
+.strip a,.strip button{box-shadow:inset 0 0 0 1px var(--mut)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="theme" role="group" aria-label="Colour mode"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+<main>
+<h1>Five ways to draw the loom chain</h1>
+<p>One synthetic dataset, five views. Brief points and questions lead to requirements, requirements to decisions and beads, beads to evidence, and failures to post-mortems. <span class="mark">Amber</span> marks what needs attention, <span style="color:var(--risk-h);font-weight:700">red</span> marks a loose end.</p>
+<div class="legend"><span><i style="background:var(--cat1)"></i>area out</span><span><i style="background:var(--cat2)"></i>area count</span><span><i style="background:var(--cat3)"></i>area err</span><span><i style="background:var(--risk-h)"></i>loose end</span><span><i style="background:var(--risk-m)"></i>slow or failing</span></div>
+<nav><a href="#sankey">1 Sankey</a><a href="#dag">2 Lineage DAG</a><a href="#time">3 Lead-time timeline</a><a href="#dsm">4 Structure matrix</a><a href="#hive">5 Hive plot</a><a href="#pick">Verdict</a></nav>
+
+<section id="sankey"><div class="row">
+<div><h2>1 · Sankey flow</h2>
+<p>Each stage is a column, each band carries the records that flow to the next stage, split by area. Records with no successor fall off as a red stub.</p>
+<p><span class="tag y">answers</span> Where does the chain break, and in which area?</p>
+<p><span class="tag">build</span> Pure SVG from counts, no library.</p>
+<p><span class="tag">weak at</span> Single records: it shows how many, not which.</p></div>
+<figure><svg id="s1" viewBox="0 0 760 380" role="img" aria-label="Sankey of records flowing from brief to post-mortem"></svg><figcaption>Hover a band for its count.</figcaption></figure>
+</div></section>
+
+<section id="dag"><div class="row">
+<div><h2>2 · Lineage DAG</h2>
+<p>One lane per stage, one node per record. Click a node and its whole ancestry and descent stay lit: which brief point it serves and which evidence closes it.</p>
+<p><span class="tag y">answers</span> Why does this code exist? What does this decision affect?</p>
+<p><span class="tag">build</span> Layered layout; for hundreds of nodes a vendored layout library (ELK or dagre), offline.</p>
+<p><span class="tag">weak at</span> Overview on large sets without filtering.</p></div>
+<figure><svg id="s2" viewBox="0 0 760 520" role="img" aria-label="Layered dependency graph of all records"></svg><figcaption>Click a node to trace it, click the background to reset.</figcaption></figure>
+</div></section>
+
+<section id="time"><div class="row">
+<div><h2>3 · Lead-time timeline</h2>
+<p>One line per requirement over calendar time: question raised, decision taken, bead claimed, evidence closed. Long slanted segments are waiting time.</p>
+<p><span class="tag y">answers</span> Where did the time go between brainstorm, requirement and decision?</p>
+<p><span class="tag">build</span> Pure SVG. Needs a date on every Q, D, claim and close.</p>
+<p><span class="tag">weak at</span> Cross-links between chains.</p></div>
+<figure><svg id="s3" viewBox="0 0 760 440" role="img" aria-label="Timeline of each requirement from question to evidence"></svg><figcaption>Segments longer than 3 days are amber. Hover a point for its record.</figcaption></figure>
+</div></section>
+
+<section id="dsm"><div class="row">
+<div><h2>4 · Design structure matrix</h2>
+<p>Requirements and decisions on both axes, ordered by area. A filled cell means the row depends on the column. Blocks along the diagonal are clusters; a cell above the diagonal is a back-edge, a cell pair mirrored across it is a cycle.</p>
+<p><span class="tag y">answers</span> Which requirements and decisions are tangled, and where are cycles?</p>
+<p><span class="tag">build</span> Pure SVG grid. The evolution of the current milestone matrix.</p>
+<p><span class="tag">weak at</span> Reading the flow direction stage to stage.</p></div>
+<figure><svg id="s4" viewBox="0 0 760 600" role="img" aria-label="Dependency matrix of requirements and decisions"></svg><figcaption>Red cells form a cycle.</figcaption></figure>
+</div></section>
+
+<section id="hive"><div class="row">
+<div><h2>5 · Hive plot</h2>
+<p>Six axes, one per stage, records placed along each axis by date. Edges connect neighbouring stages. The layout is fixed by the data, so two runs look the same and can be compared.</p>
+<p><span class="tag y">answers</span> Is the structure of the chain changing over time?</p>
+<p><span class="tag">build</span> Pure SVG, deterministic.</p>
+<p><span class="tag">weak at</span> Readability for newcomers; needs a legend.</p></div>
+<figure><svg id="s5" viewBox="0 0 760 620" role="img" aria-label="Hive plot with one axis per stage"></svg><figcaption>Inner end of an axis is the oldest record.</figcaption></figure>
+</div></section>
+
+<section id="pick">
+<h2>Verdict for the second report</h2>
+<ul>
+<li><b>Sankey (1)</b> as the header: one glance shows where the chain leaks.</li>
+<li><b>Lead-time timeline (3)</b> as the core: it is the only view that measures the time lost between brainstorm, requirement and decision.</li>
+<li><b>Lineage DAG (2)</b> for drill-down on a single record.</li>
+<li>The structure matrix (4) belongs to the existing trace matrix page; the hive plot (5) only pays off once there are hundreds of records.</li>
+</ul>
+</section>
+<footer>Synthetic data, generated in the page. The real report would be filled by <code>loom.py trace --html</code> from field lines and beads.</footer>
+</main>
+<div id="tip"></div>
+<script>
+{
+const NS="http://www.w3.org/2000/svg";
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const tip=document.getElementById('tip');
+const hover=(e,txt)=>{e.addEventListener('mousemove',ev=>{tip.style.display='block';tip.textContent=txt;tip.style.left=(ev.clientX+12)+'px';tip.style.top=(ev.clientY+12)+'px'});e.addEventListener('mouseleave',()=>tip.style.display='none')};
+const AREA={out:'var(--cat1)',count:'var(--cat2)',err:'var(--cat3)'};
+const AREAS=['out','count','err'];
+const STAGES=['Brief','REQ','D','Bead','Evidence','PM'];
+// ---- synthetic data: deterministic ----
+const day=d=>new Date(Date.UTC(2026,10,1+d));
+const N=[];const add=(id,stage,area,d,up,extra)=>{N.push(Object.assign({id,stage,area,d,date:day(d),up:up||[]},extra||{}))};
+add('SC-1','Brief','out',0);add('SC-2','Brief','count',0);add('SC-3','Brief','err',0);
+add('Q-01','Brief','out',1,['SC-1']);add('Q-02','Brief','count',2,['SC-2']);add('Q-03','Brief','count',3,['SC-2']);add('Q-04','Brief','err',4,['SC-3']);add('Q-05','Brief','out',6,['SC-1']);
+const reqs=[['REQ-OUT-01','out',2,['SC-1']],['REQ-OUT-02','out',3,['Q-01']],['REQ-OUT-03','out',7,['Q-05']],['REQ-OUT-04','out',9,['SC-1']],
+['REQ-CNT-01','count',3,['SC-2']],['REQ-CNT-02','count',4,['Q-02']],['REQ-CNT-03','count',5,['Q-03']],['REQ-CNT-04','count',8,['SC-2']],['REQ-CNT-05','count',12,['Q-03']],
+['REQ-ERR-01','err',5,['SC-3']],['REQ-ERR-02','err',6,['Q-04']],['REQ-ERR-03','err',13,['SC-3']]];
+for(const r of reqs)add(r[0],'REQ',r[1],r[2],r[3]);
+// decisions answer requirements; parents give D-D links
+const ds=[['D-001','out',4,['REQ-OUT-02']],['D-002','out',11,['REQ-OUT-03']],['D-003','count',6,['REQ-CNT-02']],['D-004','count',13,['REQ-CNT-03','D-003']],
+['D-005','count',14,['REQ-CNT-05','D-004']],['D-006','err',9,['REQ-ERR-02']],['D-007','out',10,['REQ-OUT-04','D-001']],['D-008','err',15,[]]];
+for(const x of ds)add(x[0],'D',x[1],x[2],x[3]);
+// D-008 cited by nothing: loose
+const beads=[['tally-1','out',5,['REQ-OUT-01'],2],['tally-2','out',6,['REQ-OUT-02','D-001'],2],['tally-3','out',13,['REQ-OUT-03','D-002'],3],['tally-8','out',12,['REQ-OUT-04','D-007'],2],
+['tally-5','count',5,['REQ-CNT-01'],1],['tally-6','count',8,['REQ-CNT-02','D-003'],4],['tally-7','count',16,['REQ-CNT-03','D-004'],3],['tally-4','count',10,['REQ-CNT-04'],2],
+['tally-9','err',7,['REQ-ERR-01'],1],['tally-10','err',11,['REQ-ERR-02','D-006'],2]];
+for(const b of beads)add(b[0],'Bead',b[1],b[2],b[3],{dur:b[4]});
+// evidence: some missing, one failing
+const runs=[['run-1','out',7,['tally-1']],['run-2','out',8,['tally-2']],['run-3','out',16,['tally-3']],['run-8','out',14,['tally-8']],
+['run-5','count',6,['tally-5']],['run-6','count',12,['tally-6']],['run-4','count',12,['tally-4'],{fail:true}],['run-9','err',8,['tally-9']]];
+for(const e of runs)add(e[0],'Evidence',e[1],e[2],e[3],e[4]);
+add('PM-001','PM','count',15,['run-4']);
+const byId=Object.fromEntries(N.map(n=>[n.id,n]));
+const down={};for(const n of N)for(const u of n.up){(down[u]=down[u]||[]).push(n.id)}
+const nextStage=s=>STAGES[STAGES.indexOf(s)+1];
+const hasSucc=n=>(down[n.id]||[]).some(c=>byId[c].stage!==n.stage);
+const loose=n=>{if(n.stage==='PM')return false;if(n.stage==='Evidence')return !!n.fail&&!(down[n.id]||[]).length?true:false;if(n.stage==='Brief'&&n.id.startsWith('SC'))return false;return !hasSucc(n)};
+// evidence without failure is the end of chain; failing evidence with PM is fine
+
+// ---- 1 Sankey ----
+(()=>{const s=document.getElementById('s1');const W=760,H=380,top=40,bot=330,colW=16;
+const xs=STAGES.map((_,i)=>30+i*(W-90)/(STAGES.length-1));
+const unit=(bot-top-40)/N.filter(n=>n.stage==='REQ').length*0.9;
+// per stage per area counts
+const y0={};STAGES.forEach((st,i)=>{let y=top;AREAS.forEach(a=>{const c=N.filter(n=>n.stage===st&&n.area===a).length;y0[st+a]={y,h:c*unit};
+const r=el('rect',{x:xs[i]-colW/2,y,width:colW,height:Math.max(c*unit,0.5),fill:AREA[a]},s);hover(r,`${st} · ${a}: ${c}`);y+=c*unit+8});
+el('text',{x:xs[i],y:top-14,'text-anchor':'middle','font-size':14,'font-weight':700},s).textContent=st;
+const tot=N.filter(n=>n.stage===st).length;el('text',{x:xs[i],y:top-0,'text-anchor':'middle','font-size':12,class:'m'},s).textContent=tot});
+// flows between consecutive stages by area (count child records with a parent in previous stage)
+STAGES.slice(0,-1).forEach((st,i)=>{const nx=STAGES[i+1];const outOff={},inOff={};
+AREAS.forEach(a=>{outOff[a]=0;inOff[a]=0});
+AREAS.forEach(a=>{const kids=N.filter(n=>n.stage===nx&&n.area===a&&n.up.some(u=>byId[u]&&byId[u].stage===st));const c=kids.length;if(!c)return;
+const h=c*unit;const sy=y0[st+a].y+outOff[a];const ty=y0[nx+a].y+inOff[a];outOff[a]+=h;inOff[a]+=h;
+const x1=xs[i]+colW/2,x2=xs[i+1]-colW/2,mx=(x1+x2)/2;
+const p=el('path',{d:`M${x1},${sy}C${mx},${sy} ${mx},${ty} ${x2},${ty}L${x2},${ty+h}C${mx},${ty+h} ${mx},${sy+h} ${x1},${sy+h}Z`,fill:AREA[a],opacity:.35},s);hover(p,`${st} → ${nx} · ${a}: ${c}`)});
+// loose stubs
+AREAS.forEach(a=>{const lo=N.filter(n=>n.stage===st&&n.area===a&&loose(n));if(!lo.length)return;const h=lo.length*unit;const sy=y0[st+a].y+y0[st+a].h-h;
+const x1=xs[i]+colW/2;const p=el('path',{d:`M${x1},${sy}C${x1+30},${sy} ${x1+30},${bot+20} ${x1+46},${bot+20}L${x1+46},${bot+20+h}C${x1+20},${bot+20+h} ${x1+20},${sy+h} ${x1},${sy+h}Z`,fill:'var(--risk-h)',opacity:.75},s);
+hover(p,`loose ${st} · ${a}: ${lo.map(n=>n.id).join(', ')}`)})});
+el('text',{x:30,y:H-6,'font-size':12,fill:'var(--risk-h)'},s).textContent='red stubs: records with no successor';
+})();
+
+// ---- 2 Lineage DAG ----
+(()=>{const s=document.getElementById('s2');const W=760;const xs=STAGES.map((_,i)=>60+i*(W-120)/(STAGES.length-1));
+const pos={};STAGES.forEach((st,i)=>{const col=N.filter(n=>n.stage===st).sort((a,b)=>AREAS.indexOf(a.area)-AREAS.indexOf(b.area)||a.d-b.d);
+const gap=Math.min(36,440/col.length);col.forEach((n,j)=>pos[n.id]=[xs[i],60+j*gap+(440-col.length*gap)/2]);
+el('text',{x:xs[i],y:24,'text-anchor':'middle','font-size':14,'font-weight':700},s).textContent=st});
+const eG=el('g',{},s),nG=el('g',{},s);const edges=[];
+for(const n of N)for(const u of n.up){if(!pos[u])continue;const [x1,y1]=pos[u],[x2,y2]=pos[n.id];const mx=(x1+x2)/2;
+const same=byId[u].stage===n.stage;const d=same?`M${x1+6},${y1}C${x1+40},${y1} ${x2+40},${y2} ${x2+6},${y2}`:`M${x1},${y1}C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+edges.push({a:u,b:n.id,e:el('path',{d,fill:'none',stroke:'var(--mut)','stroke-width':1.2,opacity:.55},eG)})}
+const nodes={};for(const n of N){const [x,y]=pos[n.id];const g=el('g',{class:'node',tabindex:0,role:'button','aria-label':`${n.id}, ${n.area}${loose(n)?', loose end':''}${n.fail?', failing':''}. Press Enter to show its chain, Escape to reset`},nG);
+const c=el('circle',{cx:x,cy:y,r:6.5,fill:loose(n)?'var(--risk-h)':(n.fail?'var(--risk-m)':AREA[n.area]),stroke:'var(--bg)','stroke-width':1.5},g);
+el('text',{x:x+10,y:y+4,'font-size':11},g).textContent=n.id;nodes[n.id]=g;
+const act=ev=>{ev.stopPropagation();const keep=new Set([n.id]);const walk=(id,dir)=>{for(const k of (dir?down[id]||[]:byId[id].up)){if(!keep.has(k)&&byId[k]){keep.add(k);walk(k,dir)}}};walk(n.id,true);walk(n.id,false);
+for(const id in nodes)nodes[id].classList.toggle('dim',!keep.has(id));for(const e of edges)e.e.classList.toggle('dim',!(keep.has(e.a)&&keep.has(e.b)))};g.addEventListener('click',act);g.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();act(ev)}});
+hover(g,`${n.id} · ${n.area}${loose(n)?' · loose end':''}${n.fail?' · failing':''}`)}
+const reset=()=>{for(const id in nodes)nodes[id].classList.remove('dim');for(const e of edges)e.e.classList.remove('dim')};s.addEventListener('click',reset);s.addEventListener('keydown',ev=>{if(ev.key==='Escape')reset()});
+})();
+
+// ---- 3 Lead-time timeline ----
+(()=>{const s=document.getElementById('s3');const L=120,R=740,T=40,maxD=18;const x=d=>L+(R-L)*d/maxD;
+const rows=N.filter(n=>n.stage==='REQ');const rh=(420-T)/rows.length;
+for(let d=0;d<=maxD;d+=2){el('line',{x1:x(d),x2:x(d),y1:T-8,y2:420,stroke:'var(--line)'},s);el('text',{x:x(d),y:T-14,'text-anchor':'middle','font-size':11,class:'m'},s).textContent=`Nov ${d+1}`}
+const marks={Q:'Q raised',REQ:'REQ written',D:'D taken',Bead:'claimed',Evidence:'evidence closed'};
+rows.forEach((r,i)=>{const y=T+i*rh+rh/2;el('text',{x:L-10,y:y+4,'text-anchor':'end','font-size':12},s).textContent=r.id;
+const pts=[];const q=r.up.map(u=>byId[u]).find(u=>u.id.startsWith('Q'));if(q)pts.push([q.d,'Q',q.id]);pts.push([r.d,'REQ',r.id]);
+const kids=(down[r.id]||[]).map(k=>byId[k]);const d=kids.find(k=>k.stage==='D');if(d)pts.push([d.d,'D',d.id]);
+const b=kids.find(k=>k.stage==='Bead');if(b){pts.push([b.d,'Bead',b.id]);const e=(down[b.id]||[]).map(k=>byId[k]).find(k=>k.stage==='Evidence');if(e)pts.push([e.d,'Evidence',e.id+(e.fail?' (failing)':'')])}
+pts.sort((a,b)=>a[0]-b[0]);
+for(let k=1;k<pts.length;k++){const slow=pts[k][0]-pts[k-1][0]>3;el('line',{x1:x(pts[k-1][0]),x2:x(pts[k][0]),y1:y,y2:y,stroke:slow?'var(--risk-m)':'var(--mut)','stroke-width':slow?6:2,'stroke-linecap':'round'},s)}
+const last=pts[pts.length-1];if(last[1]!=='Evidence'){el('line',{x1:x(last[0]),x2:x(maxD),y1:y,y2:y,stroke:'var(--risk-h)','stroke-width':1.5,'stroke-dasharray':'3 4'},s)}
+for(const p of pts){const sh=p[1]==='D'?el('rect',{x:x(p[0])-5,y:y-5,width:10,height:10,fill:AREA[r.area]},s):el('circle',{cx:x(p[0]),cy:y,r:p[1]==='Evidence'?6:4.5,fill:p[1]==='Q'?'var(--bg)':AREA[r.area],stroke:AREA[r.area],'stroke-width':2},s);hover(sh,`${marks[p[1]]}: ${p[2]} · Nov ${p[0]+1}`)}});
+el('text',{x:L,y:436,'font-size':11,class:'m'},s).textContent='○ question  ● requirement / bead  ■ decision  ⬤ evidence   red dashes: chain still open';
+})();
+
+// ---- 4 DSM ----
+(()=>{const s=document.getElementById('s4');const items=N.filter(n=>n.stage==='REQ'||n.stage==='D').sort((a,b)=>AREAS.indexOf(a.area)-AREAS.indexOf(b.area)||(a.stage==='D')-(b.stage==='D')||a.d-b.d);
+// add a synthetic back edge to show a cycle: REQ-CNT-04 depends on D-004 and D-004 on REQ-CNT-04
+const dep={};for(const n of items)dep[n.id]=new Set(n.up.filter(u=>byId[u]&&(byId[u].stage==='REQ'||byId[u].stage==='D')));
+dep['REQ-CNT-04'].add('D-004');dep['REQ-OUT-04'].add('REQ-OUT-01');dep['REQ-ERR-03'].add('REQ-ERR-01');dep['D-004'].add('REQ-CNT-04');
+const n=items.length,L=110,T=110,c=Math.min(24,(740-L)/n);const idx=Object.fromEntries(items.map((m,i)=>[m.id,i]));
+// area blocks
+let st=0;AREAS.forEach(a=>{const k=items.filter(m=>m.area===a).length;el('rect',{x:L+st*c,y:T+st*c,width:k*c,height:k*c,fill:AREA[a],opacity:.12},s);st+=k});
+items.forEach((m,i)=>{el('text',{x:L-6,y:T+i*c+c*0.7,'text-anchor':'end','font-size':11},s).textContent=m.id;
+const t=el('text',{x:0,y:0,'font-size':11,transform:`translate(${L+i*c+c*0.7},${T-6}) rotate(-60)`},s);t.textContent=m.id});
+for(let i=0;i<=n;i++){el('line',{x1:L,x2:L+n*c,y1:T+i*c,y2:T+i*c,stroke:'var(--line)','stroke-width':.6},s);el('line',{y1:T,y2:T+n*c,x1:L+i*c,x2:L+i*c,stroke:'var(--line)','stroke-width':.6},s)}
+for(const a of items)for(const b of dep[a.id]){if(!(b in idx))continue;const i=idx[a.id],j=idx[b];const cyc=dep[b]&&dep[b].has(a.id);
+const r=el('rect',{x:L+j*c+2,y:T+i*c+2,width:c-4,height:c-4,fill:cyc?'var(--risk-h)':(j>i?'var(--risk-m)':AREA[a.area])},s);hover(r,`${a.id} depends on ${b}${cyc?' · cycle':''}${j>i&&!cyc?' · back-edge':''}`)}
+items.forEach((m,i)=>el('rect',{x:L+i*c+c*0.35,y:T+i*c+c*0.35,width:c*0.3,height:c*0.3,fill:'var(--mut)'},s));
+})();
+
+// ---- 5 Hive ----
+(()=>{const s=document.getElementById('s5');const cx=380,cy=318,r0=40,r1=270;const ang=STAGES.map((_,i)=>-Math.PI/2+i*2*Math.PI/STAGES.length);
+const pos={};STAGES.forEach((st,i)=>{const a=ang[i];el('line',{x1:cx+r0*Math.cos(a),y1:cy+r0*Math.sin(a),x2:cx+r1*Math.cos(a),y2:cy+r1*Math.sin(a),stroke:'var(--line)','stroke-width':3},s);
+const lx=cx+(r1+22)*Math.cos(a),ly=cy+(r1+22)*Math.sin(a);el('text',{x:lx,y:ly+4,'text-anchor':Math.abs(Math.cos(a))<.2?'middle':(Math.cos(a)>0?'start':'end'),'font-size':14,'font-weight':700},s).textContent=st;
+const col=N.filter(n=>n.stage===st).sort((p,q)=>p.d-q.d||p.id.localeCompare(q.id));col.forEach((n,j)=>{const rr=r0+(r1-r0)*(n.d+j*0.15)/19;pos[n.id]=[cx+rr*Math.cos(a),cy+rr*Math.sin(a)]})});
+const eG=el('g',{},s);for(const n of N)for(const u of n.up){if(!pos[u]||byId[u].stage===n.stage)continue;const [x1,y1]=pos[u],[x2,y2]=pos[n.id];
+el('path',{d:`M${x1},${y1}Q${cx},${cy} ${x2},${y2}`,fill:'none',stroke:AREA[n.area],'stroke-width':1.3,opacity:.5},eG)}
+for(const n of N){const [x,y]=pos[n.id];const c=el('circle',{cx:x,cy:y,r:5,fill:loose(n)?'var(--risk-h)':(n.fail?'var(--risk-m)':AREA[n.area]),stroke:'var(--bg)','stroke-width':1.2},s);hover(c,`${n.id} · Nov ${n.d+1}${loose(n)?' · loose end':''}`)}
+})();
+}
+</script>
+<script>{const r=document.documentElement,K='loom-theme';const set=t=>{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>set(b.dataset.t));set(t)}</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+{
+  "name": "loom",
+  "version": "0.1.0",
+  "description": "Decide before you build: turns open questions into written decisions, then works one task at a time, each closed by a test that failed before and passes after. Hooks act only in repos with a .loom.toml; local only, no network calls.",
+  "author": {
+    "name": "Anselm Hahn"
+  },
+  "homepage": "https://github.com/Anselmoo/loom",
+  "repository": "https://github.com/Anselmoo/loom",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "workflow",
+    "traceability",
+    "evidence",
+    "hooks",
+    "beads",
+    "post-mortem"
+  ],
+  "userConfig": {
+    "root": {
+      "type": "string",
+      "title": "loom folder",
+      "description": "Folder in each repo that holds BRIEF.md, requirements, decisions, evidence and post-mortems. Empty: the repo's [tool.loom] root, else loom.",
+      "default": ""
+    },
+    "watch": {
+      "type": "string",
+      "title": "Watched paths",
+      "description": "Comma-separated path prefixes whose edits and commits need a claimed bead with evidence, such as src/ or crates/,python/. Empty: the repo's [tool.loom] watch, else src/.",
+      "default": ""
+    },
+    "enforce": {
+      "type": "string",
+      "title": "Enforcement",
+      "description": "off: hooks are silent. warn: hooks say what is missing and let the action through. block: hooks stop the edit, commit or end of turn and name the command that fixes it. The stricter of this and the repo's [tool.loom] enforce applies.",
+      "default": "warn",
+      "options": [
+        "off",
+        "warn",
+        "block"
+      ]
+    },
+    "bead_types": {
+      "type": "string",
+      "title": "Bead types that need a requirement",
+      "description": "Comma-separated bead types that trace expects to point to a REQ (spec_id). Empty: the repo's [tool.loom] bead_types, else bug,feature.",
+      "default": ""
+    },
+    "tracker": {
+      "type": "string",
+      "title": "Tracker",
+      "description": "Where beads live: auto (bd when bd is on PATH, else the file store <root>/work/store.jsonl), bd, or file. bd stays the recommended default.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "bd",
+        "file"
+      ]
+    },
+    "answers": {
+      "type": "string",
+      "title": "Who answers open questions",
+      "description": "ask: every question goes to you (default). suggest: loom writes the question page with its recommendations and records no decision until you accept. overnight: the agent answers as provisional (agent) decisions on its own branch, never merges or pushes, and writes a morning review page. The stricter of this and the repo's [tool.loom] answers applies.",
+      "default": "ask",
+      "options": [
+        "ask",
+        "suggest",
+        "overnight"
+      ]
+    }
+  }
+}

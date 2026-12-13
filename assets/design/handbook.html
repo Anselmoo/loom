@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>loom design handbook</title>
+<meta name="claude:search" content="Design handbook for the pages loom generates (trace, flow views, question rounds, morning review): colour tokens with contrast ratios, type, spacing, colour mode, voice, patterns and components with anatomy, states, accessibility, do and don't, and copy-paste snippets. Similar to a design system reference or human interface guidelines.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
+--mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
+--open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);
+--cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
+--on-fill:light-dark(#ffffff,#111111);--on-amber:#111111;
+--radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
+header.top{position:sticky;top:0;z-index:15;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:12px 20px}
+header.top b{font-size:17px}header.top span{color:var(--mut);font-size:14px}
+.ctl{margin-left:auto;display:flex;gap:10px;align-items:center}
+.theme{display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font-size:13px}
+.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}
+.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.md-export-btn{font:12.5px var(--mono);padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1240px;margin:0 auto}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}nav.side{position:static!important;height:auto!important;border-right:0!important;border-bottom:1px solid var(--line)}}
+nav.side{position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto;padding:22px 18px;border-right:1px solid var(--line);font-size:14.5px}
+nav.side h4{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:18px 0 6px;font-weight:500}
+nav.side a{display:block;color:var(--ink);text-decoration:none;padding:3px 0}
+nav.side a:hover{color:var(--keep)}
+main{padding:28px 32px 120px}
+@media(max-width:860px){main{padding:20px}}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:0 0 10px}
+section.e{padding:30px 0;border-bottom:1px solid var(--line)}
+section.e>h2{font-size:26px;font-weight:500;margin:0 0 4px}
+.kicker{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+h3{font-size:16px;font-weight:700;margin:18px 0 6px}
+p{margin:0 0 8px;max-width:72ch}
+.mut{color:var(--mut)}
+code{font:13px var(--mono)}
+.a11y{font-size:14px;border-left:3px solid var(--keep);padding:2px 10px;margin:10px 0;color:var(--mut)}
+.a11y b{color:var(--ink)}
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+@media(max-width:700px){.dd{grid-template-columns:1fr}}
+.dd>div{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:12px;border-top:4px solid var(--take)}
+.dd>div.dont{border-top-color:var(--risk-h)}
+.dd .t{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.dd .do .t{color:var(--take)}.dd .dont .t{color:var(--risk-h)}
+.dd .why{font-size:13.5px;color:var(--mut);margin-top:8px}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:10px 0}
+.states{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.states figure{margin:0;text-align:center}.states figcaption{font-size:12px;color:var(--mut);margin-top:6px}
+.code-copy-wrap{position:relative}
+pre{margin:12px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 70px 12px 12px;overflow:auto;font:12.5px/1.5 var(--mono);white-space:pre}
+.copy-btn{position:absolute;top:8px;right:8px;font:11.5px var(--mono);padding:3px 9px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.copy-btn.ok{background:var(--take);color:var(--on-fill);border-color:var(--take)}
+/* tokens */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:10px 0}
+.sw div{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.sw i{display:flex;height:54px;align-items:center;justify-content:center;font:600 13px var(--font);font-style:normal}
+.sw p{margin:0;padding:8px 10px;font-size:12.5px;line-height:1.45}
+.sw p b{font:12.5px var(--mono);display:block;color:var(--ink)}
+.sw p span{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:500}
+/* components (the real ones) */
+.strip{display:flex;gap:3px;flex-wrap:wrap}
+.strip a,.strip button{width:30px;height:26px;border-radius:4px;border:0;display:block;cursor:pointer}
+.strip a:focus-visible,.strip button:focus-visible,.choices button:focus-visible,details.next summary:focus-visible{outline:2px solid var(--keep);outline-offset:2px}
+.chip{display:inline-block;font:12px var(--mono);padding:1px 8px;border-radius:99px;margin:1px 3px 1px 0;border:1px solid var(--line);white-space:nowrap}
+.chip.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.chip.keep{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
+.chip.att{background:var(--risk-m);border-color:var(--risk-m);color:var(--on-amber)}
+.chip.err{background:var(--risk-h);border-color:var(--risk-h);color:var(--on-fill)}
+.chip.none{color:var(--mut);border-style:dashed}
+.risk{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px}
+.risk.h{background:var(--risk-h);color:var(--on-fill)}.risk.m{background:var(--risk-m);color:var(--on-amber)}.risk.l{background:var(--risk-l);color:var(--on-fill)}
+.item{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius);padding:14px 16px}
+.item[data-s=take]{border-left-color:var(--take)}.item[data-s=keep]{border-left-color:var(--keep)}.item[data-s=later]{border-left-color:var(--later)}
+.item .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.item .id{font:600 13px var(--mono);color:var(--mut)}
+.item h4{font-size:17px;margin:0}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:8px 0 2px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.choices button{font:inherit;font-size:14px;cursor:pointer;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 14px;border-radius:6px}
+.choices button:hover{border-color:var(--ink)}
+.choices button.on.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.choices button.on.keep{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
+.choices button.on.later{background:var(--later);border-color:var(--later);color:#111}
+.choices button:disabled{opacity:.45;cursor:not-allowed}
+.choices button.star::after{content:" \2605";color:var(--take)}
+details.next{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius)}
+details.next.err{border-left-color:var(--risk-h)}details.next.att{border-left-color:var(--risk-m)}details.next.ok{border-left-color:var(--take)}
+details.next summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px}
+details.next summary::-webkit-details-marker{display:none}
+details.next .n{font-size:24px;font-weight:500;text-align:center}
+details.next .what b{display:block}details.next .what span{font-size:13.5px;color:var(--mut)}
+.cmd{font:12.5px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+details.next ul{margin:0;padding:0 14px 10px 74px;font-size:13.5px}details.next li{list-style:none}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;width:150px}
+.stage span{font-size:13px;color:var(--mut)}.stage b{display:block;font-size:26px;font-weight:500;line-height:1.1}
+.stage .bar{height:6px;background:var(--open);border-radius:3px;margin-top:8px;overflow:hidden}.stage .bar i{display:block;height:100%;background:var(--take)}
+.stage small{font-size:12px;color:var(--mut)}
+svg text{font-family:var(--font);fill:var(--ink)}
+.callout text{font-size:11.5px;fill:var(--mut)}
+@media print{header.top .ctl,.copy-btn{display:none}nav.side{display:none}.wrap{grid-template-columns:1fr}}
+
+/* a11y (WCAG 2.1 AA audit 2026-12-12) */
+:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:4px}
+.strip a,.strip button{box-shadow:inset 0 0 0 1px var(--mut)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><b>loom design</b><span>handbook for every page loom generates</span>
+<div class="ctl"><div class="theme" role="group" aria-label="Colour mode"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div><button id="md-export" class="md-export-btn">Export as Markdown</button></div></header>
+<div class="wrap">
+<nav class="side" aria-label="Sections">
+<h4>Foundations</h4><a href="#principles">Principles</a><a href="#color">Color</a><a href="#type">Typography</a><a href="#layout">Layout and spacing</a><a href="#mode">Colour mode</a><a href="#voice">Voice and tone</a>
+<h4>Patterns</h4><a href="#p-summary">Summary before list</a><a href="#p-round">Decision round</a><a href="#p-chain">Chain per criterion</a>
+<h4>Components</h4><a href="#c-strip">State strip</a><a href="#c-item">Item card</a><a href="#c-choices">Choice buttons</a><a href="#c-chips">Chips</a><a href="#c-next">Next-step row</a><a href="#c-stage">Stage tile</a><a href="#c-mini">Mini graph</a><a href="#c-theme">Theme toggle</a>
+<h4>Build</h4><a href="#impl">Implementation prompt</a>
+</nav>
+<main>
+<h1>loom design handbook</h1>
+<p>One visual language for TRACE.html, the flow views, QUESTIONS.html and the overnight morning review. Every value on this page is rendered live from the tokens, so what you see is what the pages get. Reference pages: <code>trace-reference.html</code>, <code>flow-reference.html</code>, <code>review-page-reference.html</code>.</p>
+
+<section class="e" id="principles"><span class="kicker">Foundations</span><h2>Principles</h2>
+<h3>1. Colour carries state, nothing else</h3><p>Green done, blue kept or in progress, grey open or deferred, amber needs attention, red is a real error. Areas get category colours, and only in places where no state is shown.</p>
+<h3>2. Summary before list</h3><p>Ten items of the same kind are one line with a count and the command that resolves them. A wall of identical rows hides the one row that matters.</p>
+<h3>3. The next step is always visible</h3><p>Every page names the exact command to run next, next to the thing it fixes.</p>
+<h3>4. Plain language first, ids second</h3><p>A title a non-programmer understands, then the record id in mono, never the other way round.</p>
+</section>
+
+<section class="e" id="color"><span class="kicker">Foundations</span><h2>Color</h2>
+<p>Contrast ratios are WCAG 2.x, measured per mode. "Text on fill" is the label colour <code>--on-fill</code> (white in light mode, near-black in dark mode).</p>
+<h3>State</h3>
+<div class="sw">
+<div><i style="background:var(--take);color:var(--on-fill)">done · accepted</i><p><b>--take</b><span>#1f7a66 / #4fc4a6 · on bg 5.0:1 / 8.4:1 · text on fill 5.2:1 / 8.8:1</span></p></div>
+<div><i style="background:var(--keep);color:var(--on-fill)">kept · in progress</i><p><b>--keep</b><span>#3b5bdb / #8ea6ff · on bg 5.4:1 / 7.7:1 · text on fill 5.7:1 / 8.1:1</span></p></div>
+<div><i style="background:var(--open);color:var(--ink)">open · waiting</i><p><b>--open</b><span>#c9ced8 / #4a5160 · ink on fill 10.4:1 / 6.6:1 · decorative fill</span></p></div>
+<div><i style="background:var(--later);color:#111">deferred</i><p><b>--later</b><span>#8a8f99 / #7d8494 · dark text on fill 5.8:1 / 5.0:1 · white fails (3.3:1)</span></p></div>
+</div>
+<h3>Risk</h3>
+<div class="sw">
+<div><i style="background:var(--risk-h);color:var(--on-fill)">real error</i><p><b>--risk-h</b><span>#c2410c / #ff8a5c · on bg 5.0:1 / 7.7:1 · text on fill 5.2:1 / 8.1:1</span></p></div>
+<div><i style="background:var(--risk-m);color:var(--on-amber)">needs attention</i><p><b>--risk-m</b><span>#b7791f / #f2c14e · always dark text 5.2:1 / 11.3:1 · as text on bg only 3.5:1 in light: large text only</span></p></div>
+<div><i style="background:var(--risk-l);color:var(--on-fill)">low</i><p><b>--risk-l</b><span>#5b6475 / #9aa3b5 · same value as --mut</span></p></div>
+</div>
+<h3>Surface and text</h3>
+<div class="sw">
+<div><i style="background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line)">bg</i><p><b>--bg / --ink</b><span>#fbfaf7 #18202e / #15171c #e8eaef · 15.7:1 / 14.9:1</span></p></div>
+<div><i style="background:var(--card);color:var(--mut);border-bottom:1px solid var(--line)">card · secondary</i><p><b>--card / --mut</b><span>#ffffff #5b6475 / #1d2027 #9aa3b5 · 6.0:1 / 6.4:1</span></p></div>
+<div><i style="background:var(--line);color:var(--ink)">line</i><p><b>--line</b><span>#e3e1da / #2e323c · borders only, never text</span></p></div>
+</div>
+<h3>Category (areas only)</h3>
+<div class="sw">
+<div><i style="background:var(--cat1);color:var(--on-fill)">cat1</i><p><b>--cat1</b><span>#2f6f9f / #7fb6e0 · on bg 5.2:1 / 8.3:1</span></p></div>
+<div><i style="background:var(--cat2);color:var(--on-fill)">cat2</i><p><b>--cat2</b><span>#7a5195 / #c39bd8 · on bg 5.9:1 / 7.7:1</span></p></div>
+<div><i style="background:var(--cat3);color:var(--on-fill)">cat3</i><p><b>--cat3</b><span>#a35d2a / #e0a27f · on bg 4.8:1 / 8.2:1</span></p></div>
+<div><i style="background:var(--cat4);color:var(--on-fill)">cat4</i><p><b>--cat4</b><span>#4d7a3a / #9fcf86 · on bg 4.8:1 / 10.0:1</span></p></div>
+</div>
+<div class="dd"><div class="do"><div class="t">Do</div><span class="chip none">no bead</span> <span class="chip none">no bead</span> <span class="chip err">dangling D-009</span><div class="why">Red only where a link is actually broken. Waiting work is grey.</div></div>
+<div class="dont"><div class="t">Don't</div><span class="chip err">no bead</span> <span class="chip err">no bead</span> <span class="chip err">dangling D-009</span><div class="why">When everything is red, the one broken link disappears.</div></div></div>
+<p class="a11y"><b>Accessibility.</b> State is never colour alone: every chip and strip tile carries a text label or a title, and the strip has a legend. Text on any fill uses <code>--on-fill</code> or <code>--on-amber</code>; never hard-code white, it fails in dark mode (2.2:1).</p>
+<pre>/* colour: state, risk, text on fill */
+--take:light-dark(#1f7a66,#4fc4a6); --keep:light-dark(#3b5bdb,#8ea6ff);
+--open:light-dark(#c9ced8,#4a5160); --later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c); --risk-m:light-dark(#b7791f,#f2c14e); --risk-l:light-dark(#5b6475,#9aa3b5);
+--on-fill:light-dark(#ffffff,#111111); --on-amber:#111111;</pre>
+</section>
+
+<section class="e" id="type"><span class="kicker">Foundations</span><h2>Typography</h2>
+<table><thead><tr><th>Role</th><th>Specimen</th><th>Spec</th></tr></thead><tbody>
+<tr><td>Page title</td><td style="font-size:40px;font-weight:500;line-height:1.05">Where the chain stands</td><td><code>clamp(30px,4.4vw,44px) / 500 / 1.05</code></td></tr>
+<tr><td>Section</td><td style="font-size:22px;font-weight:500">What needs doing</td><td><code>22px / 500</code></td></tr>
+<tr><td>Item title</td><td style="font-size:17px;font-weight:700">An unreadable file stops the whole run</td><td><code>17-18px / 700</code></td></tr>
+<tr><td>Body</td><td>A claimed bead cannot reach close while its chain is broken.</td><td><code>16px / 400 / 1.55, max 72ch</code></td></tr>
+<tr><td>Label</td><td style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)">What does this mean?</td><td><code>12px / caps / .06em / --mut</code></td></tr>
+<tr><td>Id, command</td><td><code>REQ-OUT-02 · /loom:loom-claim</code></td><td><code>JetBrains Mono 12.5-13px</code></td></tr>
+</tbody></table>
+<div class="dd"><div class="do"><div class="t">Do</div><b>Several files print as one JSON list</b> <span class="mut" style="font:12.5px var(--mono)">REQ-OUT-02</span></div>
+<div class="dont"><div class="t">Don't</div><b style="font:700 15px var(--mono)">REQ-OUT-02 — cli.py calls json.dumps per path, wraps in a list when len(paths) &gt; 1</b></div></div>
+<pre>--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500}
+h2{font-size:22px;font-weight:500} body{font:16px/1.55 var(--font)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}</pre>
+</section>
+
+<section class="e" id="layout"><span class="kicker">Foundations</span><h2>Layout and spacing</h2>
+<p>Spacing steps 4, 8, 12, 16, 24, 32 px. Content max width 1060 to 1120 px with 20 px side padding. Cards radius 8 px, chips and toggles fully round. Sections separated by a 1 px <code>--line</code> rule and 30 to 34 px padding.</p>
+<div class="demo" style="display:flex;gap:12px;align-items:flex-end">
+<div style="width:4px;height:4px;background:var(--keep)"></div><div style="width:8px;height:8px;background:var(--keep)"></div><div style="width:12px;height:12px;background:var(--keep)"></div><div style="width:16px;height:16px;background:var(--keep)"></div><div style="width:24px;height:24px;background:var(--keep)"></div><div style="width:32px;height:32px;background:var(--keep)"></div><span class="mut" style="font-size:13px">4 · 8 · 12 · 16 · 24 · 32</span></div>
+<pre>--radius:8px; main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
+section{padding:32px 0;border-bottom:1px solid var(--line)}
+/* gaps: 4 8 12 16 24 32 px */</pre>
+</section>
+
+<section class="e" id="mode"><span class="kicker">Foundations</span><h2>Colour mode</h2>
+<p>Every page offers Auto (follows the system, default), Light and Dark. All tokens use <code>light-dark()</code>, so a mode is one attribute on <code>&lt;html&gt;</code>. The choice is stored in <code>localStorage["loom-theme"]</code> and shared by all loom pages. Try the toggle in the header: this whole page switches.</p>
+<p class="a11y"><b>Accessibility.</b> The toggle is a button group with <code>aria-pressed</code>; each button is reachable by Tab and shows the focus ring.</p>
+<pre>:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}</pre>
+</section>
+
+<section class="e" id="voice"><span class="kicker">Foundations</span><h2>Voice and tone</h2>
+<p>Say what is true, what it blocks and what to run. No alarm words for expected states, no jargon without a one-line explanation.</p>
+<div class="dd"><div class="do"><div class="t">Do</div>3 requirements wait for beads. Next: <code>/loom:loom-work-packages</code></div>
+<div class="dont"><div class="t">Don't</div>req-without-bead · REQ-OUT-04 — no bead has this REQ as spec_id; create one or mark it deferred (x3)</div></div>
+<div class="dd"><div class="do"><div class="t">Do</div>Edit blocked: no bead is claimed on this branch. Run <code>/loom:loom-claim tally-2</code>.</div>
+<div class="dont"><div class="t">Don't</div>Guard violation (exit 2): precondition failed.</div></div>
+</section>
+
+<section class="e" id="p-summary"><span class="kicker">Patterns</span><h2>Summary before list</h2>
+<p>Group items by kind, order the groups by weight (errors, attention, waiting, in progress, done), show the count and the fixing command, and let the list expand. Errors start expanded.</p>
+<div class="demo" style="display:grid;gap:8px">
+<details class="next err" open><summary><span class="n">1</span><span class="what"><b>Broken link</b><span>REQ-ERR-02 names no source</span></span><code class="cmd">/loom:loom-decide ERR</code></summary><ul><li><code>REQ-ERR-02</code></li></ul></details>
+<details class="next"><summary><span class="n">3</span><span class="what"><b>Requirements wait for beads</b><span>expected before work-packages</span></span><code class="cmd">/loom:loom-work-packages</code></summary><ul><li><code>REQ-OUT-04 · REQ-OUT-05 · REQ-ERR-03</code></li></ul></details>
+<details class="next ok"><summary><span class="n">4</span><span class="what"><b>Done</b><span>evidence passing and sealed</span></span><span></span></summary><ul><li><code>REQ-OUT-01 · tally-1</code></li></ul></details>
+</div>
+</section>
+
+<section class="e" id="p-round"><span class="kicker">Patterns</span><h2>Decision round</h2>
+<p>Used by QUESTIONS.html and the morning review. Order: intro with a small diagram of where the questions come from, state strip, groups by weight, one item card per question, a one-click "accept all recommendations", and a sticky footer with the answer block to paste back. Reference: <code>review-page-reference.html</code>.</p>
+<p class="a11y"><b>Accessibility.</b> The answer block is plain text in a <code>pre</code> with a Copy button that confirms "Copied"; the page works without a mouse.</p>
+</section>
+
+<section class="e" id="p-chain"><span class="kicker">Patterns</span><h2>Chain per criterion</h2>
+<p>One row per success criterion: Question, Decision, REQ, Bead, Evidence as dots on a line. Done dots are filled green with a tick, the first missing link is larger, outlined and labelled "next step here", or red "broken here".</p>
+<div class="demo"><svg viewBox="0 0 700 92" role="img" aria-label="Chain example: question and decision done, REQ next">
+<line x1="34" y1="34" x2="186" y2="34" stroke="var(--take)" stroke-width="3"/><line x1="214" y1="34" x2="356" y2="34" stroke="var(--take)" stroke-width="3"/><line x1="384" y1="34" x2="516" y2="34" stroke="var(--line)" stroke-width="3" stroke-dasharray="4 5"/><line x1="544" y1="34" x2="666" y2="34" stroke="var(--line)" stroke-width="3" stroke-dasharray="4 5"/>
+<circle cx="20" cy="34" r="10" fill="var(--take)"/><path d="M16,34l3,3l6,-6" stroke="var(--on-fill)" stroke-width="2" fill="none"/>
+<circle cx="200" cy="34" r="10" fill="var(--take)"/><path d="M196,34l3,3l6,-6" stroke="var(--on-fill)" stroke-width="2" fill="none"/>
+<circle cx="370" cy="34" r="13" fill="var(--keep)" stroke="var(--ink)" stroke-width="2.5"/><text x="370" y="12" text-anchor="middle" font-size="11.5" style="fill:var(--mut)">next step here</text>
+<circle cx="530" cy="34" r="10" fill="var(--open)"/><circle cx="680" cy="34" r="10" fill="var(--open)"/>
+<g font-size="13" font-weight="700"><text x="20" y="68" text-anchor="middle">Question</text><text x="200" y="68" text-anchor="middle">Decision</text><text x="370" y="68" text-anchor="middle">REQ</text><text x="530" y="68" text-anchor="middle">Bead</text><text x="676" y="68" text-anchor="middle">Evidence</text></g></svg></div>
+</section>
+
+<section class="e" id="c-strip"><span class="kicker">Components</span><h2>State strip</h2>
+<p>One tile per item, coloured by state, click jumps to the item. Use at the top of any page with more than 8 items.</p>
+<div class="demo"><svg viewBox="0 0 640 96" role="img" aria-label="Anatomy of the state strip" class="callout">
+<g transform="translate(20,34)"><rect width="30" height="26" rx="4" fill="var(--take)"/><rect x="33" width="30" height="26" rx="4" fill="var(--keep)"/><rect x="66" width="30" height="26" rx="4" fill="var(--open)"/><rect x="99" width="30" height="26" rx="4" fill="var(--open)" stroke="var(--keep)" stroke-width="2"/><rect x="132" width="30" height="26" rx="4" fill="var(--risk-h)"/></g>
+<line x1="35" y1="30" x2="35" y2="14" stroke="var(--mut)"/><text x="35" y="10" text-anchor="middle">tile 30×26, radius 4</text>
+<line x1="134" y1="64" x2="134" y2="80" stroke="var(--mut)"/><text x="134" y="92" text-anchor="middle">focus ring 2px --keep</text>
+<line x1="185" y1="47" x2="240" y2="47" stroke="var(--mut)"/><text x="246" y="51">fill = state token, title = id + plain title</text>
+<text x="246" y="70">gap 3px, wraps</text></svg></div>
+<div class="states"><figure><div class="strip"><button style="background:var(--open)" aria-label="open"></button></div><figcaption>open</figcaption></figure><figure><div class="strip"><button style="background:var(--take)" aria-label="done"></button></div><figcaption>done</figcaption></figure><figure><div class="strip"><button style="background:var(--keep)" aria-label="kept"></button></div><figcaption>kept</figcaption></figure><figure><div class="strip"><button style="background:var(--later)" aria-label="later"></button></div><figcaption>deferred</figcaption></figure><figure><div class="strip"><button style="background:var(--risk-h)" aria-label="error"></button></div><figcaption>error</figcaption></figure><figure><div class="strip"><button style="background:var(--open);outline:2px solid var(--keep);outline-offset:2px" aria-label="focus"></button></div><figcaption>focus-visible</figcaption></figure></div>
+<p class="a11y"><b>Accessibility.</b> Each tile is a link or button with <code>title</code> and accessible name; the legend sits right below. Tiles are 30 px wide, use 44 px touch height on mobile.</p>
+<div class="dd"><div class="do"><div class="t">Do</div><div class="strip"><a style="background:var(--take)"></a><a style="background:var(--take)"></a><a style="background:var(--open)"></a><a style="background:var(--risk-h)"></a></div><div class="why">State colours, legend below.</div></div><div class="dont"><div class="t">Don't</div><div class="strip"><a style="background:var(--cat1)"></a><a style="background:var(--cat2)"></a><a style="background:var(--cat3)"></a><a style="background:var(--cat4)"></a></div><div class="why">Area colours in the strip read as states.</div></div></div>
+<pre>.strip{display:flex;gap:3px;flex-wrap:wrap}
+.strip a{width:30px;height:26px;border-radius:4px;display:block}
+.strip a:focus-visible{outline:2px solid var(--keep);outline-offset:2px}
+/* &lt;a href="#i-ID" title="ID · plain title" style="background:var(--take)"&gt; */</pre>
+</section>
+
+<section class="e" id="c-item"><span class="kicker">Components</span><h2>Item card</h2>
+<p>One question, objection or record per card. Use in decision rounds and the morning review.</p>
+<div class="demo"><svg viewBox="0 0 640 120" role="img" aria-label="Anatomy of the item card" class="callout">
+<rect x="20" y="10" width="360" height="100" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="20" y="10" width="6" height="100" rx="3" fill="var(--take)"/>
+<rect x="38" y="22" width="44" height="10" rx="2" fill="var(--mut)"/><rect x="90" y="20" width="170" height="14" rx="2" fill="var(--ink)"/><rect x="268" y="21" width="56" height="12" rx="6" fill="var(--risk-h)"/>
+<rect x="38" y="46" width="300" height="8" rx="2" fill="var(--line)"/><rect x="38" y="60" width="260" height="8" rx="2" fill="var(--line)"/>
+<rect x="38" y="82" width="70" height="18" rx="4" fill="var(--take)"/><rect x="114" y="82" width="70" height="18" rx="4" fill="none" stroke="var(--line)"/><rect x="190" y="82" width="70" height="18" rx="4" fill="none" stroke="var(--line)"/>
+<line x1="23" y1="112" x2="23" y2="118" stroke="var(--mut)"/>
+<g><line x1="384" y1="20" x2="420" y2="20" stroke="var(--mut)"/><text x="426" y="24">left bar 6px = state</text>
+<line x1="324" y1="27" x2="420" y2="40" stroke="var(--mut)"/><text x="426" y="44">id (mono) · plain title · risk chip</text>
+<line x1="340" y1="56" x2="420" y2="62" stroke="var(--mut)"/><text x="426" y="66">"What does this mean?" + change</text>
+<line x1="262" y1="91" x2="420" y2="86" stroke="var(--mut)"/><text x="426" y="90">choice buttons, recommendation starred</text></g></svg></div>
+<div class="item" data-s="take"><div class="top"><span class="id">D-003</span><h4>An unreadable file stops the whole run</h4><span class="risk h">risk high</span></div><div class="lbl">What does this mean?</div><p>If tally cannot read one of three files, the run ends with exit code 1 and prints nothing for the two readable files.</p><div class="choices"><button class="on take star">Accept</button><button class="keep">Keep as is</button><button class="later">Later</button></div></div>
+<p class="a11y"><b>Accessibility.</b> Title is a heading (h3/h4) so screen readers can jump between cards. The risk chip text says "risk high", not just a colour. Body stays at 16 px, 6.0:1 for secondary text.</p>
+<div class="dd"><div class="do"><div class="t">Do</div>Plain title, one paragraph of meaning, one proposed change.</div><div class="dont"><div class="t">Don't</div>The critic's full reasoning pasted into the card; link it instead.</div></div>
+<pre>.item{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius);padding:14px 16px}
+.item[data-s=take]{border-left-color:var(--take)} .item[data-s=keep]{border-left-color:var(--keep)} .item[data-s=later]{border-left-color:var(--later)}
+.item .id{font:600 13px var(--mono);color:var(--mut)}</pre>
+</section>
+
+<section class="e" id="c-choices"><span class="kicker">Components</span><h2>Choice buttons</h2>
+<p>Three outcomes per item: Accept, Keep as is, Later. One is selected at a time; clicking the selected one returns to open.</p>
+<div class="states">
+<figure><div class="choices"><button>Accept</button></div><figcaption>default</figcaption></figure>
+<figure><div class="choices"><button style="border-color:var(--ink)">Accept</button></div><figcaption>hover</figcaption></figure>
+<figure><div class="choices"><button class="on take">Accept</button></div><figcaption>selected</figcaption></figure>
+<figure><div class="choices"><button style="outline:2px solid var(--keep);outline-offset:2px">Keep as is</button></div><figcaption>focus-visible</figcaption></figure>
+<figure><div class="choices"><button class="star">Accept</button></div><figcaption>recommended</figcaption></figure>
+<figure><div class="choices"><button disabled>Later</button></div><figcaption>disabled</figcaption></figure>
+</div>
+<p class="a11y"><b>Accessibility.</b> Buttons use <code>aria-pressed</code>; selected text on fill 5.2:1 light, 8.8:1 dark. The star is decorative, the recommendation is also stated in text.</p>
+<pre>.choices button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 14px;border-radius:6px}
+.choices button.on.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.choices button.on.keep{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
+.choices button.on.later{background:var(--later);border-color:var(--later);color:#111}
+.choices button:focus-visible{outline:2px solid var(--keep);outline-offset:2px}</pre>
+</section>
+
+<section class="e" id="c-chips"><span class="kicker">Components</span><h2>Chips</h2>
+<p>Status chips in tables and lists; risk chips on cards.</p>
+<div class="demo"><span class="chip">D-005</span><span class="chip keep">tally-2</span><span class="chip take">passing</span><span class="chip att">tally-5 · owner</span><span class="chip err">missing</span><span class="chip none">no bead</span> &nbsp; <span class="risk h">risk high</span> <span class="risk m">medium</span> <span class="risk l">low</span></div>
+<div class="dd"><div class="do"><div class="t">Do</div><span class="chip none">no bead</span><div class="why">Dashed outline: something is expected here but missing, not an error.</div></div><div class="dont"><div class="t">Don't</div><span class="chip">—</span><div class="why">A bare dash says nothing about whether this is fine.</div></div></div>
+<p class="a11y"><b>Accessibility.</b> Chip text is the information; colour repeats it. Amber chips always use dark text (5.2:1 light, 11.3:1 dark).</p>
+<pre>.chip{font:12px var(--mono);padding:1px 8px;border-radius:99px;border:1px solid var(--line)}
+.chip.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
+.chip.att{background:var(--risk-m);border-color:var(--risk-m);color:var(--on-amber)}
+.chip.err{background:var(--risk-h);border-color:var(--risk-h);color:var(--on-fill)}
+.chip.none{color:var(--mut);border-style:dashed}</pre>
+</section>
+
+<section class="e" id="c-next"><span class="kicker">Components</span><h2>Next-step row</h2>
+<p>The building block of "Summary before list": count, what it is in plain words, the fixing command, expandable list.</p>
+<div class="states" style="display:grid;gap:8px">
+<details class="next"><summary><span class="n">3</span><span class="what"><b>Waiting</b><span>default, collapsed</span></span><code class="cmd">/loom:loom-work-packages</code></summary><ul><li><code>REQ-…</code></li></ul></details>
+<details class="next att"><summary><span class="n">1</span><span class="what"><b>Needs attention</b><span>amber bar</span></span><code class="cmd">/loom:loom-status</code></summary><ul><li><code>tally-5</code></li></ul></details>
+<details class="next err" open><summary><span class="n">1</span><span class="what"><b>Broken link</b><span>red bar, starts expanded</span></span><code class="cmd">/loom:loom-decide</code></summary><ul><li><code>REQ-ERR-02</code></li></ul></details>
+</div>
+<p class="a11y"><b>Accessibility.</b> Native <code>details/summary</code>: Enter and Space toggle, state is announced. Focus ring on the summary.</p>
+<pre>details.next{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius)}
+details.next.err{border-left-color:var(--risk-h)} details.next.att{border-left-color:var(--risk-m)} details.next.ok{border-left-color:var(--take)}
+details.next summary{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;list-style:none}</pre>
+</section>
+
+<section class="e" id="c-stage"><span class="kicker">Components</span><h2>Stage tile</h2>
+<p>Six tiles, Brief to Post-mortem, each with count, progress bar and one line of meaning. Top of TRACE.html.</p>
+<div class="states"><div class="stage"><span>Bead</span><b>6</b><div class="bar"><i style="width:60%"></i></div><small>of 10 REQs</small></div><div class="stage"><span>Evidence</span><b>4</b><div class="bar"><i style="width:67%"></i></div><small>passing of claimed</small></div><div class="stage"><span>Decision</span><b>8</b><div class="bar"><i style="width:100%"></i></div><small>all cited</small></div></div>
+<p class="a11y"><b>Accessibility.</b> The bar is decorative; the small line states the same fact in words.</p>
+<pre>.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.stage b{display:block;font-size:26px;font-weight:500}
+.stage .bar{height:6px;background:var(--open);border-radius:3px;overflow:hidden}
+.stage .bar i{display:block;height:100%;background:var(--take)}</pre>
+</section>
+
+<section class="e" id="c-mini"><span class="kicker">Components</span><h2>Mini graph</h2>
+<p>Shows the records an item touches: the item in the centre (filled ink), related records around it, conflicts as dashed red lines with a caption.</p>
+<div class="demo"><svg viewBox="0 0 260 120" role="img" aria-label="Mini graph: D-004 conflicts with D-001 and D-002"><line x1="130" y1="60" x2="218" y2="60" stroke="var(--risk-h)" stroke-width="2.5" stroke-dasharray="5 4"/><line x1="130" y1="60" x2="42" y2="60" stroke="var(--risk-h)" stroke-width="2.5" stroke-dasharray="5 4"/><line x1="130" y1="60" x2="130" y2="20" stroke="var(--line)" stroke-width="1.5"/>
+<g font-size="12" font-weight="600"><rect x="102" y="47" width="56" height="26" rx="13" fill="var(--ink)"/><text x="130" y="64.5" text-anchor="middle" style="fill:var(--bg)">D-004</text><rect x="190" y="47" width="56" height="26" rx="13" fill="var(--card)" stroke="var(--line)"/><text x="218" y="64.5" text-anchor="middle">D-001</text><rect x="14" y="47" width="56" height="26" rx="13" fill="var(--card)" stroke="var(--line)"/><text x="42" y="64.5" text-anchor="middle">D-002</text><rect x="102" y="7" width="56" height="26" rx="13" fill="var(--card)" stroke="var(--line)"/><text x="130" y="24.5" text-anchor="middle">D-003</text></g><text x="130" y="112" text-anchor="middle" font-size="11" style="fill:var(--risk-h)">dashed red: conflict</text></svg></div>
+<p class="a11y"><b>Accessibility.</b> The SVG has an <code>aria-label</code> that lists the conflict in words; the caption repeats it visibly.</p>
+<pre>/* centre: rect fill var(--ink), text fill var(--bg)
+   related: rect fill var(--card) stroke var(--line)
+   link: stroke var(--line) 1.5px; conflict: stroke var(--risk-h) 2.5px dasharray 5 4 */</pre>
+</section>
+
+<section class="e" id="c-theme"><span class="kicker">Components</span><h2>Theme toggle</h2>
+<p>Top right on every page. Three segments, the active one filled ink.</p>
+<div class="states"><figure><div class="theme"><button aria-pressed="true">Auto</button><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button></div><figcaption>default (Auto)</figcaption></figure><figure><div class="theme"><button aria-pressed="false">Auto</button><button aria-pressed="false" style="outline:2px solid var(--keep)">Light</button><button aria-pressed="false">Dark</button></div><figcaption>focus-visible</figcaption></figure></div>
+<pre>&lt;div class="theme" role="group" aria-label="Colour mode"&gt;&lt;button data-t="auto"&gt;Auto&lt;/button&gt;&lt;button data-t="light"&gt;Light&lt;/button&gt;&lt;button data-t="dark"&gt;Dark&lt;/button&gt;&lt;/div&gt;
+&lt;script&gt;{const r=document.documentElement,K='loom-theme';const set=t=&gt;{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;
+document.querySelectorAll('.theme button').forEach(b=&gt;b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};
+let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=&gt;b.onclick=()=&gt;set(b.dataset.t));set(t)}&lt;/script&gt;</pre>
+</section>
+
+<section class="e" id="impl"><span class="kicker">Build</span><h2>Implementation prompt — copy this into your coding agent</h2>
+<pre id="implementation">Build the loom page design into the loom plugin, using exactly these tokens.
+
+GOAL
+Every page loom generates (loom/reports/TRACE.html, the flow views,
+QUESTIONS.html, the overnight morning review page) shares one stylesheet
+and the components below. Retire the yellow highlighter style.
+
+TOKENS - write to assets/loom.css and inline it into every generated page
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
+--mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
+--open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);
+--cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
+--on-fill:light-dark(#ffffff,#111111);--on-amber:#111111;
+--radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+TOKENS AS JSON - write to assets/loom-tokens.json
+{"bg":["#fbfaf7","#15171c"],"card":["#ffffff","#1d2027"],"ink":["#18202e","#e8eaef"],
+"mut":["#5b6475","#9aa3b5"],"line":["#e3e1da","#2e323c"],"open":["#c9ced8","#4a5160"],
+"take":["#1f7a66","#4fc4a6"],"keep":["#3b5bdb","#8ea6ff"],"later":["#8a8f99","#7d8494"],
+"risk-h":["#c2410c","#ff8a5c"],"risk-m":["#b7791f","#f2c14e"],"risk-l":["#5b6475","#9aa3b5"],
+"cat1":["#2f6f9f","#7fb6e0"],"cat2":["#7a5195","#c39bd8"],"cat3":["#a35d2a","#e0a27f"],"cat4":["#4d7a3a","#9fcf86"],
+"on-fill":["#ffffff","#111111"],"on-amber":["#111111","#111111"]}
+(first value light mode, second dark mode)
+
+RULES
+1. Colour carries state only: take=done, keep=kept or in progress, open=waiting,
+   later=deferred, risk-m=needs attention, risk-h=real error (dangling link,
+   failing evidence). cat1..cat4 only for areas, never for states.
+2. Text on any filled colour uses var(--on-fill) or var(--on-amber), never #fff.
+3. Same-kind items collapse into one next-step row with count and fixing
+   command; errors start expanded; req-without-bead before work-packages is
+   "waiting" (open), not red.
+4. Plain-language title first, record id in mono second.
+5. Every page has the Auto/Light/Dark toggle (localStorage key "loom-theme").
+
+BUILD ORDER
+1. assets/loom.css and assets/loom-tokens.json from the blocks above.
+2. A small Python helper in scripts/loomlib/report.py that inlines loom.css
+   and the theme toggle into every page it writes.
+3. Components as HTML fragments in report.py: state strip, stage tile,
+   next-step row, chain per criterion, matrix with chips, item card with
+   choice buttons, mini graph.
+4. TRACE.html: stage tiles, next-step rows, state strip, chain per SC, matrix.
+5. Flow views and QUESTIONS.html / morning review with the same components.
+6. Move docs/design/* references into assets/templates/ and references/,
+   then delete docs/design/.
+
+ACCEPTANCE (testable)
+- A test greps every generated page: no colour literal outside the token
+  list, no "#fff" on filled elements, loom.css inlined, theme toggle present.
+- Contrast: text on fill 4.5:1 or more in both modes (values above pass:
+  take 5.2/8.8, keep 5.7/8.1, risk-h 5.2/8.1, amber dark text 5.2/11.3,
+  later dark text 5.8/5.0); body ink on bg 15.7/14.9; mut on card 6.0/6.4.
+- Focus: strip tiles, choice buttons, next-step summaries and toggle show a
+  2px var(--keep) focus ring and work with Tab, Enter, Space.
+- State never by colour alone: every chip and tile has text or a title,
+  every strip has a legend.
+- TRACE.html on a repo with 22 REQs without beads shows one "waiting" row,
+  not 22 red rows.
+- Pages load nothing from the network.</pre>
+</section>
+</main></div>
+<script type="text/plain" id="md-source"># loom page design — rationale
+
+## Philosophy
+loom pages exist to show where the chain Brief -> REQ -> decision -> bead -> evidence -> post-mortem stands and what to do next. Four rules: colour carries state and nothing else; summary before list; the next step is always visible; plain language first, ids second.
+
+## Color
+State: take (#1f7a66 / #4fc4a6) done or accepted; keep (#3b5bdb / #8ea6ff) kept or in progress; open (#c9ced8 / #4a5160) waiting; later (#8a8f99 / #7d8494) deferred. Risk: risk-h (#c2410c / #ff8a5c) real errors only; risk-m (#b7791f / #f2c14e) needs attention, always with dark text; risk-l equals mut. Surfaces: bg, card, ink, mut, line. Categories cat1..cat4 for areas only.
+Contrast (light / dark): ink on bg 15.7 / 14.9; mut on card 6.0 / 6.4; text on fill take 5.2 / 8.8, keep 5.7 / 8.1, risk-h 5.2 / 8.1, amber with dark text 5.2 / 11.3, later with dark text 5.8 / 5.0. White text on fills fails in dark mode (about 2.2), which is why --on-fill exists.
+Do: red only where a link is broken. Don't: colour every missing item red; the one real error disappears.
+
+## Typography
+Hanken Grotesk for text, JetBrains Mono for ids and commands. Title clamp(30px, 4.4vw, 44px) weight 500; section 22px; item title 17-18px bold; body 16px/1.55, max 72ch; labels 12px caps.
+Do: "Several files print as one JSON list" then REQ-OUT-02 in mono. Don't: the id and the code-level cause as the headline.
+
+## Spacing and layout
+Steps 4, 8, 12, 16, 24, 32 px; max width 1060-1120 px; radius 8 px for cards, full round for chips; sections divided by a 1px line.
+
+## Colour mode
+Auto (default, follows the system), Light, Dark via light-dark() tokens and data-theme on html, stored in localStorage "loom-theme".
+
+## Components
+State strip, item card, choice buttons, chips, next-step row, stage tile, mini graph, theme toggle. Each has a focus ring (2px keep), never shows state by colour alone, and uses native elements (button, details/summary) for keyboard support.
+
+## Voice and content
+Do: "3 requirements wait for beads. Next: /loom:loom-work-packages". Don't: 3 lines of "req-without-bead · ... create one or mark it deferred".
+Do: "Edit blocked: no bead is claimed on this branch. Run /loom:loom-claim tally-2." Don't: "Guard violation (exit 2): precondition failed."
+</script>
+<script>
+{const r=document.documentElement,K='loom-theme';const set=t=>{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('header .theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('header .theme button').forEach(b=>b.onclick=()=>set(b.dataset.t));set(t);
+document.querySelectorAll('pre').forEach(pre=>{const code=pre.textContent;const w=document.createElement('div');w.className='code-copy-wrap';pre.parentNode.insertBefore(w,pre);w.appendChild(pre);const b=document.createElement('button');b.className='copy-btn';b.textContent='Copy';b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code)}catch(e){const rg=document.createRange();rg.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(rg);try{document.execCommand('copy')}catch(_){}}b.textContent='Copied';b.classList.add('ok');setTimeout(()=>{b.textContent='Copy';b.classList.remove('ok')},1500)});w.appendChild(b)});
+{const btn=document.getElementById('md-export');const text=()=>document.getElementById('md-source').textContent;let dl=null;const plain=()=>{const blob=new Blob([text()],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='loom-design.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};if(window.claude&&typeof window.claude.use==='function'){btn.hidden=true;window.claude.use('downloads').then(d=>{dl=d;if(d)btn.hidden=false}).catch(()=>{})}btn.addEventListener('click',async()=>{if(dl){try{await dl.save({filename:'loom-design.md',data:text()})}catch(e){}}else plain()})}
+document.querySelectorAll('main .choices button').forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;const g=b.parentNode;const was=b.classList.contains('on');g.querySelectorAll('button').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false')});if(!was){b.classList.add('on');b.setAttribute('aria-pressed','true')}}));}
+</script>
+</body>
+</html>
