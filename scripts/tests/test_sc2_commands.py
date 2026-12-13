@@ -16,7 +16,12 @@ STORE = Path("loom") / "work" / "store.jsonl"
 
 
 def new_bead(title: str) -> str:
-    assert loom.main(["bead", "new", "--title", title, "--acceptance", "`true`", "--spec-id", "REQ-IO-01", "--paths", "src/"]) == 0
+    assert (
+        loom.main(
+            ["bead", "new", "--title", title, "--acceptance", "`true`", "--spec-id", "REQ-IO-01", "--paths", "src/"]
+        )
+        == 0
+    )
     return json.loads((Path.cwd() / STORE).read_text().splitlines()[-1])["id"]
 
 

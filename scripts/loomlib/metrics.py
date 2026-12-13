@@ -77,7 +77,7 @@ def test_code_ratio(lines: dict[str, int]) -> str:
     return f"{lines.get('tests', 0) / code:.2f}" if code else "-"
 
 
-test_code_ratio.__test__ = False  # type: ignore[attr-defined]  # not a pytest test despite the name
+test_code_ratio.__test__ = False  # type: ignore  # not a pytest test despite the name
 
 
 def lead(claim_at: dt.datetime, first_product_at: dt.datetime | None, dirty_product: bool) -> int | str:

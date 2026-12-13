@@ -15,7 +15,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from conftest import SCRIPT
 
 ROOT = SCRIPT.parent.parent
@@ -69,7 +68,14 @@ def test_work_on_bead_table_row_for_main_moved() -> None:
 
 @pytest.mark.parametrize(
     "phrase",
-    ["one branch at a time", "rebase onto main", "rerun the bead's acceptance", "--no-ff", "one line per bead id", "newer status wins"],
+    [
+        "one branch at a time",
+        "rebase onto main",
+        "rerun the bead's acceptance",
+        "--no-ff",
+        "one line per bead id",
+        "newer status wins",
+    ],
 )
 def test_loom_close_names(phrase: str) -> None:
     assert phrase in flat(LOOM_CLOSE)

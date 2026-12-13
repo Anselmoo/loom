@@ -48,4 +48,4 @@ def test_toml_value_escapes_del_as_u007f() -> None:
     the claim's own record.toml.
     """
     assert toml_value("a\x7fb").encode("utf-8") == b'"a\\u007Fb"'
-    assert toml_value("ä\t\"\\").encode("utf-8") == '"ä\\t\\"\\\\"'.encode("utf-8")
+    assert toml_value('ä\t"\\').encode("utf-8") == '"ä\\t\\"\\\\"'.encode()

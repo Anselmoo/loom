@@ -82,8 +82,23 @@ def test_third_close_counts_a_ci_close(repo: Path, marker: Path) -> None:
 def test_third_close_not_reached_by_refused_off_scope_runs(
     repo: Path, marker: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert loom.main(["bead", "new", "--title", "T", "--acceptance", "`test -f src/feature.txt`",
-                      "--spec-id", "REQ-IO-01", "--paths", "src/"]) == 0
+    assert (
+        loom.main(
+            [
+                "bead",
+                "new",
+                "--title",
+                "T",
+                "--acceptance",
+                "`test -f src/feature.txt`",
+                "--spec-id",
+                "REQ-IO-01",
+                "--paths",
+                "src/",
+            ]
+        )
+        == 0
+    )
     bead = capsys.readouterr().out.strip().splitlines()[-1]
     path = repo / "loom" / "evidence" / bead / "record.toml"
     assert loom.main(["open", bead, "--run", counting_run(marker)]) == 0

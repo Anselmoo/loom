@@ -1,8 +1,8 @@
 """POC — not production code, may be deleted.
 
-The question page and the morning review page. Both fill assets/review-page.html (ItemCard with the plain change first and the exact
-wording folded, ChoiceButtons, MiniGraph, AnswerBar) and inline assets/loom.css; nothing loads
-from the network.
+The question page and the morning review page. Both fill assets/review-page.html (ItemCard with
+the plain change first and the exact wording folded, ChoiceButtons, MiniGraph, AnswerBar) and
+inline assets/loom.css; nothing loads from the network.
 
     loom.py questions [--force]   # <root>/reports/QUESTIONS.html when more than five are open
     loom.py morning               # <root>/reports/MORNING.html: provisional (agent) decisions
