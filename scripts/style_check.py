@@ -75,17 +75,32 @@ GLOSSARY = [
     (r"stakeholders?", "owner"),
     # "record" is the evidence folder only: flag it as a noun for a D-entry, REQ, lesson or repro.
     (r"(?:D-entry|D-entries|REQ|lesson|repro)\s+records?", "record (the evidence folder only)"),
-    (r"records?\s+(?:of|for)\s+(?:a|an|the|each|every)?\s*(?:decision|D-entry|REQ|lesson)s?",
-     "record (the evidence folder only)"),
+    (
+        r"records?\s+(?:of|for)\s+(?:a|an|the|each|every)?\s*(?:decision|D-entry|REQ|lesson)s?",
+        "record (the evidence folder only)",
+    ),
 ]
 WHEN_NOT = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?when not to use(?:\*\*)?:", re.I)
 EXAMPLE_HEADING = re.compile(r"^#{2,6}\s+(?:worked\s+)?example\b", re.I)
 EXAMPLE_CAP = 10
 BUDGETS = {"skill": 80, "agent": 50, "command": 34}
 
-REQUIRED_RULES = ("banned-word", "long-sentence", "when-not-to-use", "worked-example", "glossary", "length", "roles",
-                  "modal-verb", "all-caps", "never-without-because", "description-shape",
-                  "generic-term", "internal-id", "example-story")
+REQUIRED_RULES = (
+    "banned-word",
+    "long-sentence",
+    "when-not-to-use",
+    "worked-example",
+    "glossary",
+    "length",
+    "roles",
+    "modal-verb",
+    "all-caps",
+    "never-without-because",
+    "description-shape",
+    "generic-term",
+    "internal-id",
+    "example-story",
+)
 GENERIC_RULES = ("generic-term", "internal-id", "example-story")
 
 
@@ -120,7 +135,7 @@ def description_units(lines: list[str], start: int) -> list[list[tuple[int, str]
     for i in range(1, max(start - 1, 1)):
         line = lines[i]
         if line.startswith("description:"):
-            unit = [(i + 1, line[len("description:"):])]
+            unit = [(i + 1, line[len("description:") :])]
         elif unit and line[:1] in (" ", "\t"):
             unit.append((i + 1, line))
         elif unit:
@@ -198,12 +213,14 @@ def word_rules(path: Path, units: list[list[tuple[int, str]]]) -> list[str]:
         text, starts, numbers = joined(unit)
         for word, pattern in BANNED.items():
             for m in re.finditer(rf"\b{pattern}\b", text, re.I):
-                out.append(problem(path, line_at(starts, numbers, m.start()), "banned-word",
-                                   f"'{m.group()}' (banned: {word})"))
+                out.append(
+                    problem(path, line_at(starts, numbers, m.start()), "banned-word", f"'{m.group()}' (banned: {word})")
+                )
         for pattern, term in GLOSSARY:
             for m in re.finditer(rf"\b(?:{pattern})\b", text, re.I):
-                out.append(problem(path, line_at(starts, numbers, m.start()), "glossary",
-                                   f"'{m.group()}': use '{term}'"))
+                out.append(
+                    problem(path, line_at(starts, numbers, m.start()), "glossary", f"'{m.group()}': use '{term}'")
+                )
     return out
 
 
@@ -213,12 +230,18 @@ def sentence_rule(path: Path, units: list[list[tuple[int, str]]]) -> list[str]:
         text, starts, numbers = joined(unit)
         pos = 0
         for m in re.finditer(r"[.!?](?=\s|$)|$", text):
-            sentence = text[pos:m.end()]
+            sentence = text[pos : m.end()]
             words = re.findall(r"[A-Za-z0-9][\w'’-]*", sentence)
             if len(words) > SENTENCE_CAP:
                 first = pos + len(sentence) - len(sentence.lstrip())
-                out.append(problem(path, line_at(starts, numbers, first), "long-sentence",
-                                   f"{len(words)} words (cap {SENTENCE_CAP})"))
+                out.append(
+                    problem(
+                        path,
+                        line_at(starts, numbers, first),
+                        "long-sentence",
+                        f"{len(words)} words (cap {SENTENCE_CAP})",
+                    )
+                )
             pos = m.end()
             if pos >= len(text):
                 break
@@ -237,7 +260,7 @@ def sentences(text: str):
     """Yield (offset, sentence) for each sentence of a masked prose unit."""
     pos = 0
     for m in re.finditer(r"[.!?](?=\s|$)|$", text):
-        yield pos, text[pos:m.end()]
+        yield pos, text[pos : m.end()]
         pos = m.end()
         if pos >= len(text):
             break
@@ -252,23 +275,40 @@ def modal_rules(path: Path, lines: list[str], start: int) -> list[str]:
     for unit in body_units(lines, start):
         text, starts, numbers = joined(unit)
         for m in MODALS.finditer(text):
-            out.append(problem(path, line_at(starts, numbers, m.start()), "modal-verb",
-                               f"'{m.group()}': write the step as an imperative or a fact with its reason"))
+            out.append(
+                problem(
+                    path,
+                    line_at(starts, numbers, m.start()),
+                    "modal-verb",
+                    f"'{m.group()}': write the step as an imperative or a fact with its reason",
+                )
+            )
         for pos, sentence in sentences(text):
-            if NEVER.search(sentence) and not BECAUSE.search(sentence):
-                out.append(problem(path, line_at(starts, numbers, pos + NEVER.search(sentence).start()),
-                                   "never-without-because", "'never' needs its reason ('because ...') in the same sentence"))
+            if (hit := NEVER.search(sentence)) and not BECAUSE.search(sentence):
+                out.append(
+                    problem(
+                        path,
+                        line_at(starts, numbers, pos + hit.start()),
+                        "never-without-because",
+                        "'never' needs its reason ('because ...') in the same sentence",
+                    )
+                )
     for unit in described + body_units(lines, start):
         text, starts, numbers = joined(unit)
         for m in SHOUTING.finditer(text):
-            out.append(problem(path, line_at(starts, numbers, m.start()), "all-caps",
-                               f"'{m.group()}': state the rule and its reason instead"))
+            out.append(
+                problem(
+                    path,
+                    line_at(starts, numbers, m.start()),
+                    "all-caps",
+                    f"'{m.group()}': state the rule and its reason instead",
+                )
+            )
     for unit in described:
         text, starts, numbers = joined(unit)
         value = text.strip().strip("|>").strip().strip("\"'")
         if re.match(r"this (skill|command|agent) should be used", value, re.I) or not DESCRIPTION_SHAPE.match(value):
-            out.append(problem(path, numbers[0], "description-shape",
-                               "write '<what it does>. Use when <triggers>.'"))
+            out.append(problem(path, numbers[0], "description-shape", "write '<what it does>. Use when <triggers>.'"))
     return out
 
 
@@ -293,8 +333,9 @@ def structure_rules(path: Path, lines: list[str], start: int) -> list[str]:
     last = content[-1] if content else start
     if not content or not WHEN_NOT.match(lines[last]):
         found = [i for i in content if WHEN_NOT.match(lines[i])]
-        detail = ("the 'When not to use:' line is not the last line" if found
-                  else "no 'When not to use:' line at the end")
+        detail = (
+            "the 'When not to use:' line is not the last line" if found else "no 'When not to use:' line at the end"
+        )
         out.append(problem(path, (found[0] if found else last) + 1, "when-not-to-use", detail))
     # worked example: exactly one 'Example' section of at most EXAMPLE_CAP lines
     examples = [k for k, (_, is_example) in enumerate(headings) if is_example]
@@ -398,7 +439,7 @@ def tables(body: list[str]) -> list[tuple[list[str], list[list[str]]]]:
     for i in range(len(body) - 1):
         if body[i].startswith("|") and body[i + 1].startswith("|") and TABLE_RULE.fullmatch(body[i + 1]):
             rows = []
-            for line in body[i + 2:]:
+            for line in body[i + 2 :]:
                 if not line.startswith("|"):
                     break
                 rows.append(cells(line))
@@ -421,7 +462,7 @@ def has_table(found: list[tuple[list[str], list[list[str]]]], first: str, later:
 def red_flags(body: list[str]) -> bool:
     for i, line in enumerate(body):
         if RED_FLAGS.fullmatch(line):
-            following = next((b for b in body[i + 1:] if b), "")
+            following = next((b for b in body[i + 1 :] if b), "")
             if LIST_ITEM.match(following):
                 return True
     return False
@@ -524,7 +565,7 @@ def check_roles_at(root: Path) -> tuple[list[str], list[str]]:
     for item, card in cards.items():
         n = where[item]
 
-        def bad(detail: str) -> None:
+        def bad(detail: str, n: int = n, item: str = item) -> None:
             errors.append(problem(path, n, "roles", f"{item}: {detail}"))
 
         for f in CARD_FIELDS:
@@ -557,10 +598,19 @@ def guide_terms() -> set[str]:
 
 # --- generic text: no real projects, run ids or internal citations ---------------------------
 CITATION = re.compile(r"\(D-\d{3}\)|\b(?:per|see|under|after|by) D-\d{3}\b|\bF-?\d{2,3}\b")
-GENERIC_DEFAULT_GLOBS = ("skills/*/SKILL.md", "commands/*.md", "agents/*.md", "references/*.md",
-                         "assets/templates/**/*", "hooks/hooks.json", "README.md",
-                         "docs/**/*.md",
-                         "assets/design/**/*", "evals/**/*", "scripts/loomlib/*.py")
+GENERIC_DEFAULT_GLOBS = (
+    "skills/*/SKILL.md",
+    "commands/*.md",
+    "agents/*.md",
+    "references/*.md",
+    "assets/templates/**/*",
+    "hooks/hooks.json",
+    "README.md",
+    "docs/**/*.md",
+    "assets/design/**/*",
+    "evals/**/*",
+    "scripts/loomlib/*.py",
+)
 LOCAL_TERMS = ".generic-terms.local"
 GENERIC_SKIP = ("evals/style",)  # the planted samples that the self-test needs
 
@@ -666,14 +716,36 @@ def self_test() -> int:
     else:
         terms = guide_terms()
         lost = [w for w in BANNED if w not in terms]
-        lost += [t for t in ("should", "must", "ought", "need to", "Use when", "Do X unless Y", "You may") if t.lower() not in terms]
-        lost += [t for t in ("ticket", "work item", "work package", "decision record", "ADR", "proof", "finalize",
-                             "shelve", "tier", "orphan", "dangling", "bypass", "waiver", "stakeholder")
-                 if t.lower() not in terms]
+        lost += [
+            t
+            for t in ("should", "must", "ought", "need to", "Use when", "Do X unless Y", "You may")
+            if t.lower() not in terms
+        ]
+        lost += [
+            t
+            for t in (
+                "ticket",
+                "work item",
+                "work package",
+                "decision record",
+                "ADR",
+                "proof",
+                "finalize",
+                "shelve",
+                "tier",
+                "orphan",
+                "dangling",
+                "bypass",
+                "waiver",
+                "stakeholder",
+            )
+            if t.lower() not in terms
+        ]
         ok = not lost
         failures += not ok
-        print(f"{'ok  ' if ok else 'FAIL'} guide: style.md names every checked word"
-              + ("" if ok else f"; missing {lost}"))
+        print(
+            f"{'ok  ' if ok else 'FAIL'} guide: style.md names every checked word" + ("" if ok else f"; missing {lost}")
+        )
     covered: set[str] = set()
     for case in sorted(p for p in SAMPLES.iterdir() if p.is_dir()):
         expect = (case / "EXPECT").read_text(encoding="utf-8").strip()
@@ -688,7 +760,10 @@ def self_test() -> int:
         covered |= want
         ok = rules == want
         failures += not ok
-        print(f"{'ok  ' if ok else 'FAIL'} {case.name}: expected {sorted(want) or 'clean'}, got {sorted(rules) or 'clean'}")
+        print(
+            f"{'ok  ' if ok else 'FAIL'} {case.name}: "
+            f"expected {sorted(want) or 'clean'}, got {sorted(rules) or 'clean'}"
+        )
         if not ok:
             for p in problems:
                 print(f"     {p}")
@@ -708,16 +783,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="run every rule on the samples in evals/style/")
     parser.add_argument("--modal", action="store_true", help="check only the modal-verb rules")
     parser.add_argument("--stations", action="store_true", help=STATIONS_HELP)
-    parser.add_argument("--generic", action="store_true",
-                        help="no real project terms, run ids or citations of loom's own decisions; "
-                             "examples use the tally story; by default also docs, assets/design, evals "
-                             "(not evals/style) and the comments, docstrings and strings of scripts/loomlib")
+    parser.add_argument(
+        "--generic",
+        action="store_true",
+        help="no real project terms, run ids or citations of loom's own decisions; "
+        "examples use the tally story; by default also docs, assets/design, evals "
+        "(not evals/style) and the comments, docstrings and strings of scripts/loomlib",
+    )
     args = parser.parse_args(argv)
     modes = (args.length, args.roles, args.self_test, args.modal, args.stations, args.generic)
     if sum(modes) > 1 or (args.paths and (args.roles or args.self_test)):
         parser.print_usage(sys.stderr)
-        print("style_check: choose one mode; only the prose, --length, --modal, --stations and --generic modes take paths",
-              file=sys.stderr)
+        print(
+            "style_check: choose one mode; "
+            "only the prose, --length, --modal, --stations and --generic modes take paths",
+            file=sys.stderr,
+        )
         return 2
     if args.self_test:
         return self_test()
@@ -752,8 +833,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"style_check --stations: {len(files)} file(s), {len(errors)} problem(s)")
         return 1 if errors else 0
     mode = "--length" if args.length else "--modal" if args.modal else "prose"
-    errors = [p for f in files for p in check_file(f, prose=not (args.length or args.modal), length=args.length,
-                                                     modal=args.modal)]
+    errors = [
+        p
+        for f in files
+        for p in check_file(f, prose=not (args.length or args.modal), length=args.length, modal=args.modal)
+    ]
     for e in errors:
         print(e)
     print(f"style_check {mode}: {len(files)} file(s), {len(errors)} problem(s)")

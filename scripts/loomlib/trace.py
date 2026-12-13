@@ -182,8 +182,11 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
             for needed in ids_in(g.reqs.get(req_id, {}).get("depends-on", "")):
                 earlier = set(beads_for(g, needed)) - {bead_id}
                 if earlier and not earlier & blocked_by:
-                    add("bead-order-vs-depends-on", bead_id,
-                        f"{req_id} depends on {needed}; `bd dep add {bead_id} {sorted(earlier)[0]}`")
+                    add(
+                        "bead-order-vs-depends-on",
+                        bead_id,
+                        f"{req_id} depends on {needed}; `bd dep add {bead_id} {sorted(earlier)[0]}`",
+                    )
 
     for bead_id, record in sorted(g.evidence.items()):
         if not after_passes(record):

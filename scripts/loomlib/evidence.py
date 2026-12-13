@@ -193,8 +193,7 @@ def refuse_extra_close(record: dict, bead: str) -> bool:
     if runs < MAX_CLOSE_RUNS:
         return False
     print(
-        f"loom: {bead} was closed {runs} times, a third close is refused; "
-        f"park: /loom:loom-close park {bead} <reason>",
+        f"loom: {bead} was closed {runs} times, a third close is refused; park: /loom:loom-close park {bead} <reason>",
         file=sys.stderr,
     )
     return True
@@ -253,7 +252,7 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if isinstance(off, list) and off and not getattr(args, "off_scope", None):
         print(
             f"loom: {len(off)} changed file(s) outside the bead's paths: {', '.join(off)}\n"
-            f"  revert them, or close with: loom.py close {args.bead} --off-scope \"<reason>\"",
+            f'  revert them, or close with: loom.py close {args.bead} --off-scope "<reason>"',
             file=sys.stderr,
         )
         return 2
@@ -268,8 +267,14 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     old_files = upgrade_record(record, folder)
     after: dict[str, object]
     if args.ci:
-        after = {"source": "ci", "ci": args.ci, "sha": args.sha, "exit": args.exit, "at": now(),
-                 "output": f"external run {args.ci} on {args.sha}: exit {args.exit}\n"}
+        after = {
+            "source": "ci",
+            "ci": args.ci,
+            "sha": args.sha,
+            "exit": args.exit,
+            "at": now(),
+            "output": f"external run {args.ci} on {args.sha}: exit {args.exit}\n",
+        }
         code = args.exit
     else:
         code, output = run_shell(record["run"], repo)

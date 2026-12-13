@@ -100,8 +100,23 @@ from conftest import hook, loom  # noqa: E402
 
 
 def new_bead_with_paths(capsys: pytest.CaptureFixture[str], *paths: str) -> str:
-    assert loom.main(["bead", "new", "--title", "T", "--acceptance", "`test -f src/feature.txt`",
-                      "--spec-id", "REQ-IO-01", "--paths", *paths]) == 0
+    assert (
+        loom.main(
+            [
+                "bead",
+                "new",
+                "--title",
+                "T",
+                "--acceptance",
+                "`test -f src/feature.txt`",
+                "--spec-id",
+                "REQ-IO-01",
+                "--paths",
+                *paths,
+            ]
+        )
+        == 0
+    )
     return capsys.readouterr().out.strip().splitlines()[-1]
 
 

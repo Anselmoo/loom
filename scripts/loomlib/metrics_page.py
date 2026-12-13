@@ -94,22 +94,46 @@ def events(root: Path, bead_rows: list[dict]) -> list[dict]:
     pins = []
     for b in bead_rows:
         if b["close"]:
-            pins.append({"kind": "close", "at": b["close"], "bead": b["id"],
-                         "text": f"{b['id']} closed ({b['closes']} close run(s)), verdict {b['verdict'] or 'none'}"})
+            pins.append(
+                {
+                    "kind": "close",
+                    "at": b["close"],
+                    "bead": b["id"],
+                    "text": f"{b['id']} closed ({b['closes']} close run(s)), verdict {b['verdict'] or 'none'}",
+                }
+            )
             if isinstance(b["off_scope"], list) and b["off_scope"]:
-                pins.append({"kind": "off-scope", "at": b["close"], "bead": b["id"],
-                             "text": f"{b['id']} off-scope {', '.join(b['off_scope'])}: "
-                                     f"{b['off_scope_reason'] or 'no reason'}"})
+                pins.append(
+                    {
+                        "kind": "off-scope",
+                        "at": b["close"],
+                        "bead": b["id"],
+                        "text": f"{b['id']} off-scope {', '.join(b['off_scope'])}: "
+                        f"{b['off_scope_reason'] or 'no reason'}",
+                    }
+                )
         if b["park"]:
-            pins.append({"kind": "park", "at": b["park"]["at"], "bead": b["id"],
-                         "text": f"{b['id']} parked: {b['park'].get('reason', '')}"})
+            pins.append(
+                {
+                    "kind": "park",
+                    "at": b["park"]["at"],
+                    "bead": b["id"],
+                    "text": f"{b['id']} parked: {b['park'].get('reason', '')}",
+                }
+            )
     path = root / "overrides.toml"
     if path.is_file():
         for item in tomllib.loads(path.read_text(encoding="utf-8")).get("override", []):
             scope = ", ".join(item.get("paths", [])) or item.get("branch") or item.get("scope", "")
             if item.get("created"):
-                pins.append({"kind": "override", "at": item["created"], "bead": "",
-                             "text": f"override {scope} by {item.get('who', '?')}: {item.get('why', '')}"})
+                pins.append(
+                    {
+                        "kind": "override",
+                        "at": item["created"],
+                        "bead": "",
+                        "text": f"override {scope} by {item.get('who', '?')}: {item.get('why', '')}",
+                    }
+                )
     friction = root / "reports" / "friction.md"
     if friction.is_file():
         for line in friction.read_text(encoding="utf-8").splitlines():
@@ -136,14 +160,22 @@ def headline(data: dict) -> list[dict]:
     leads = [b["lead"] for b in rows if isinstance(b["lead"], int)]
     closes = [b["closes"] for b in rows]
     return [
-        {"key": "records", "value": f"{metrics.records_share(run)} %",
-         "say": "of the added lines are loom records; the rest is code, tests and prose."},
-        {"key": "test_code", "value": metrics.test_code_ratio(run),
-         "say": "test lines per code line across the run."},
-        {"key": "closes", "value": f"{sum(closes) / len(closes):.1f}" if closes else "-",
-         "say": "close runs per bead; above 2 a bead went back for a fix."},
-        {"key": "lead", "value": f"{statistics.median(leads):g} min" if leads else "-",
-         "say": "median wait from claim to the first product commit."},
+        {
+            "key": "records",
+            "value": f"{metrics.records_share(run)} %",
+            "say": "of the added lines are loom records; the rest is code, tests and prose.",
+        },
+        {"key": "test_code", "value": metrics.test_code_ratio(run), "say": "test lines per code line across the run."},
+        {
+            "key": "closes",
+            "value": f"{sum(closes) / len(closes):.1f}" if closes else "-",
+            "say": "close runs per bead; above 2 a bead went back for a fix.",
+        },
+        {
+            "key": "lead",
+            "value": f"{statistics.median(leads):g} min" if leads else "-",
+            "say": "median wait from claim to the first product commit.",
+        },
     ]
 
 
@@ -169,8 +201,10 @@ class Axis:
         for i in range(5):
             t = self.t0 + (self.t1 - self.t0) * i / 4
             x = self.x(t)
-            out.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y}" y2="{y + 4}" class="ax"/>'
-                       f'<text x="{x:.1f}" y="{y + 16}" text-anchor="middle" class="sub">{t:%d %b %H:%M}</text>')
+            out.append(
+                f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y}" y2="{y + 4}" class="ax"/>'
+                f'<text x="{x:.1f}" y="{y + 16}" text-anchor="middle" class="sub">{t:%d %b %H:%M}</text>'
+            )
         return "".join(out)
 
 
@@ -181,11 +215,16 @@ def _patterns() -> str:
         "lines": '<path d="M0 6L6 0" stroke="var(--card)" stroke-width="1.2"/>',
         "cross": '<path d="M0 0L6 6M6 0L0 6" stroke="var(--card)" stroke-width="1"/>',
     }
-    defs = [f'<pattern id="p-{c}" width="6" height="6" patternUnits="userSpaceOnUse">'
-            f'<rect width="6" height="6" fill="{STYLE[c][0]}"/>{shapes[STYLE[c][1]]}</pattern>' for c in CATS]
-    defs.append('<pattern id="p-lead" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
-                '<rect width="6" height="6" fill="var(--card)"/><line x1="0" y1="0" x2="0" y2="6" '
-                'stroke="var(--mut)" stroke-width="2"/></pattern>')
+    defs = [
+        f'<pattern id="p-{c}" width="6" height="6" patternUnits="userSpaceOnUse">'
+        f'<rect width="6" height="6" fill="{STYLE[c][0]}"/>{shapes[STYLE[c][1]]}</pattern>'
+        for c in CATS
+    ]
+    defs.append(
+        '<pattern id="p-lead" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        '<rect width="6" height="6" fill="var(--card)"/><line x1="0" y1="0" x2="0" y2="6" '
+        'stroke="var(--mut)" stroke-width="2"/></pattern>'
+    )
     return "<defs>" + "".join(defs) + "</defs>"
 
 
@@ -207,21 +246,27 @@ def area_chart(data: dict, axis: Axis) -> str:
         xs = [axis.x(c["at"]) for c in rows]
         pts = [f"{x:.1f},{y(u):.1f}" for x, u in zip(xs, upper, strict=True)]
         back = [f"{x:.1f},{y(b):.1f}" for x, b in reversed(list(zip(xs, base, strict=True)))]
-        layers.append(f'<polygon data-cat="{cat}" fill="url(#p-{cat})" points="{" ".join(pts + back)}">'
-                      f"<title>{cat}: {cum[-1][cat]} lines</title></polygon>"
-                      f'<text data-cat="{cat}" x="{W - RIGHT - 4}" y="{y((upper[-1] + base[-1]) / 2) + 4:.1f}" '
-                      f'text-anchor="end" class="lab">{cat} {cum[-1][cat]}</text>')
+        layers.append(
+            f'<polygon data-cat="{cat}" fill="url(#p-{cat})" points="{" ".join(pts + back)}">'
+            f"<title>{cat}: {cum[-1][cat]} lines</title></polygon>"
+            f'<text data-cat="{cat}" x="{W - RIGHT - 4}" y="{y((upper[-1] + base[-1]) / 2) + 4:.1f}" '
+            f'text-anchor="end" class="lab">{cat} {cum[-1][cat]}</text>'
+        )
         base = upper
     dots = []
     for i, c in enumerate(rows):
         split = " · ".join(f"{k} {v}" for k, v in c["split"].items())
         tip = f"{c['subject']} — {split}"
         cx, cy = axis.x(c["at"]), y(sum(cum[i].values()))
-        dots.append(f'<circle class="pt" tabindex="0" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
-                    f'data-tip="{_esc(tip)}"><title>{_esc(tip)}</title></circle>')
+        dots.append(
+            f'<circle class="pt" tabindex="0" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
+            f'data-tip="{_esc(tip)}"><title>{_esc(tip)}</title></circle>'
+        )
     svg_h = top + height + 24
-    return (f'<svg viewBox="0 0 {W} {svg_h}" role="img" aria-label="Cumulative added lines per category over time">'
-            f"{_patterns()}{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>")
+    return (
+        f'<svg viewBox="0 0 {W} {svg_h}" role="img" aria-label="Cumulative added lines per category over time">'
+        f"{_patterns()}{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>"
+    )
 
 
 def bead_chart(data: dict, axis: Axis) -> str:
@@ -234,29 +279,39 @@ def bead_chart(data: dict, axis: Axis) -> str:
         x0 = axis.x(b["claim"])
         stop = b["close"] or (b["park"] or {}).get("at") or end
         x1 = max(axis.x(stop), x0 + 2)
-        parts = [f'<text x="{LEFT - 8}" y="{y + 14}" text-anchor="end">{_esc(b["id"])}</text>',
-                 f'<rect x="{x0:.1f}" y="{y + 4}" width="{x1 - x0:.1f}" height="14" rx="3" class="span"/>']
+        parts = [
+            f'<text x="{LEFT - 8}" y="{y + 14}" text-anchor="end">{_esc(b["id"])}</text>',
+            f'<rect x="{x0:.1f}" y="{y + 4}" width="{x1 - x0:.1f}" height="14" rx="3" class="span"/>',
+        ]
         if isinstance(b["lead"], int) and b["lead"] > 0:
             xl = min(axis.x(_time(b["claim"]) + dt.timedelta(minutes=b["lead"])), x1)
-            parts.append(f'<rect x="{x0:.1f}" y="{y + 4}" width="{xl - x0:.1f}" height="14" rx="3" '
-                         'fill="url(#p-lead)">'
-                         f'<title>lead {b["lead"]} min</title></rect>'
-                         f'<text x="{x0 + 3:.1f}" y="{y + 15}" class="tiny">lead</text>')
+            parts.append(
+                f'<rect x="{x0:.1f}" y="{y + 4}" width="{xl - x0:.1f}" height="14" rx="3" '
+                'fill="url(#p-lead)">'
+                f"<title>lead {b['lead']} min</title></rect>"
+                f'<text x="{x0 + 3:.1f}" y="{y + 15}" class="tiny">lead</text>'
+            )
         total = sum(b["lines"].get(c, 0) for c in CATS) or 1
         cursor = x1 + 4
         for cat in CATS:
             w = 40 * b["lines"].get(cat, 0) / total
             if w:
-                parts.append(f'<rect data-cat="{cat}" x="{cursor:.1f}" y="{y + 4}" width="{w:.1f}" height="14" '
-                             f'fill="url(#p-{cat})"><title>{cat} {b["lines"].get(cat, 0)}</title></rect>')
+                parts.append(
+                    f'<rect data-cat="{cat}" x="{cursor:.1f}" y="{y + 4}" width="{w:.1f}" height="14" '
+                    f'fill="url(#p-{cat})"><title>{cat} {b["lines"].get(cat, 0)}</title></rect>'
+                )
                 cursor += w
         if b["park"] and not b["close"]:
-            parts.append(f'<path d="M{x1 + 1:.1f} {y + 2}l-4 18M{x1 + 6:.1f} {y + 2}l-4 18" class="gap">'
-                         f'<title>parked: {_esc(b["park"].get("reason", ""))}</title></path>')
+            parts.append(
+                f'<path d="M{x1 + 1:.1f} {y + 2}l-4 18M{x1 + 6:.1f} {y + 2}l-4 18" class="gap">'
+                f"<title>parked: {_esc(b['park'].get('reason', ''))}</title></path>"
+            )
         out.append(f'<g data-bead="{_esc(b["id"])}">{"".join(parts)}</g>')
     h = 8 + len(rows) * row_h + 24
-    return (f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="Each bead from claim to close">'
-            f"{_patterns()}{''.join(out)}{axis.ticks(h - 24)}</svg>")
+    return (
+        f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="Each bead from claim to close">'
+        f"{_patterns()}{''.join(out)}{axis.ticks(h - 24)}</svg>"
+    )
 
 
 PIN_MARK = {"close": "C", "park": "P", "override": "O", "off-scope": "S", "friction": "F"}
@@ -269,12 +324,16 @@ def pin_chart(data: dict, axis: Axis) -> str:
     out = []
     for i, p in enumerate(pins):
         x, y = axis.x(p["at"]), 14 + (i % 3) * 20
-        out.append(f'<g class="pin" tabindex="0" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
-                   f'data-tip="{_esc(p["text"])}" transform="translate({x:.1f},{y})">'
-                   f'<circle r="8" class="k-{p["kind"]}"/><text text-anchor="middle" y="4" class="pm">'
-                   f'{PIN_MARK[p["kind"]]}</text><title>{_esc(p["kind"])}: {_esc(p["text"])}</title></g>')
-    return (f'<svg viewBox="0 0 {W} 100" role="group" aria-label="Events on the time axis">'
-            f"{''.join(out)}{axis.ticks(76)}</svg>")
+        out.append(
+            f'<g class="pin" tabindex="0" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
+            f'data-tip="{_esc(p["text"])}" transform="translate({x:.1f},{y})">'
+            f'<circle r="8" class="k-{p["kind"]}"/><text text-anchor="middle" y="4" class="pm">'
+            f"{PIN_MARK[p['kind']]}</text><title>{_esc(p['kind'])}: {_esc(p['text'])}</title></g>"
+        )
+    return (
+        f'<svg viewBox="0 0 {W} 100" role="group" aria-label="Events on the time axis">'
+        f"{''.join(out)}{axis.ticks(76)}</svg>"
+    )
 
 
 # ---------------------------------------------------------------- page
@@ -294,18 +353,35 @@ def render(repo: Path, root: Path, data: dict) -> str:
         f'<div class="num" data-key="{h["key"]}"><b>{_esc(h["value"])}</b><span>{_esc(h["say"])}</span></div>'
         for h in headline(data)
     )
-    chips = "".join(f'<button class="chip" aria-pressed="true" data-f="cat" data-v="{c}">'
-                    f'<i style="background:url(#p-{c}) {STYLE[c][0]}"></i>{c}</button>' for c in CATS)
+    chips = "".join(
+        f'<button class="chip" aria-pressed="true" data-f="cat" data-v="{c}">'
+        f'<i style="background:url(#p-{c}) {STYLE[c][0]}"></i>{c}</button>'
+        for c in CATS
+    )
     chips += "".join(
         f'<button class="chip" aria-pressed="true" data-f="bead" data-v="{_esc(b["id"])}">{_esc(b["id"])}</button>'
         for b in data["beads"]
     )
-    pin_list = "".join(f'<li data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}"><code>{_esc(p["at"])}</code> '
-                       f"<b>{p['kind']}</b> {_esc(p['text'])}</li>" for p in data["pins"])
+    pin_list = "".join(
+        f'<li data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}"><code>{_esc(p["at"])}</code> '
+        f"<b>{p['kind']}</b> {_esc(p['text'])}</li>"
+        for p in data["pins"]
+    )
     commit_rows = [[c["at"], c["sha"], c["subject"], *[c["split"][k] for k in CATS]] for c in data["commits"]]
-    bead_rows = [[b["id"], b["claim"], b["close"] or "-", (b["park"] or {}).get("reason", "-"), b["lead"],
-                  b["closes"], b["off_scope"] if isinstance(b["off_scope"], str) else len(b["off_scope"]),
-                  b["verdict"] or "-", *[b["lines"].get(k, 0) for k in CATS]] for b in data["beads"]]
+    bead_rows = [
+        [
+            b["id"],
+            b["claim"],
+            b["close"] or "-",
+            (b["park"] or {}).get("reason", "-"),
+            b["lead"],
+            b["closes"],
+            b["off_scope"] if isinstance(b["off_scope"], str) else len(b["off_scope"]),
+            b["verdict"] or "-",
+            *[b["lines"].get(k, 0) for k in CATS],
+        ]
+        for b in data["beads"]
+    ]
     css = (ASSETS / "loom.css").read_text(encoding="utf-8")
     page = (ASSETS / "metrics-page.html").read_text(encoding="utf-8")  # str.format slots; {{ }} is a brace
     return page.format(
