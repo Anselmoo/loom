@@ -1,0 +1,67 @@
+# Release on merge: a pull request merged into main with the label release:patch, release:minor
+# or release:major raises the version in plugin.json, marketplace.json, pyproject.toml and
+# CITATION.cff, adds a CHANGELOG section, commits to main, tags vX.Y.Z and creates the GitHub
+# release. The changelog text is the bullet list under a "## Changelog" heading in the pull
+# request body, or the pull request title when there is none.
+#
+# This job creates the release itself because a tag pushed with GITHUB_TOKEN starts no other
+# workflow, so the tag-triggered release job in ci.yml does not run for it. Pushing a v* tag by
+# hand still goes through ci.yml as before.
+name: release
+# pull_request_target, not pull_request: a pull request from a fork gets only a read-only token
+# under pull_request. This is safe here because the job checks out main and never runs code from
+# the pull request.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true && (
+        contains(github.event.pull_request.labels.*.name, 'release:patch') ||
+        contains(github.event.pull_request.labels.*.name, 'release:minor') ||
+        contains(github.event.pull_request.labels.*.name, 'release:major'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # main has no required status checks, so a pull request can be merged with red CI.
+      # Ship only when the tox job of ci.yml passed on the pull request's last commit.
+      - name: Require a passing tox check on the merged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=tox&filter=latest" \
+            --jq '.check_runs[0].conclusion // "missing"')
+          echo "tox on $HEAD_SHA: $conclusion"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::not releasing: the tox check is '$conclusion', not 'success'; fix CI and release by pushing a v* tag"
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Bump version, changelog, tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # passed through the environment, never inlined into the script, because
+          # the title and body are text anyone opening a pull request controls
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .github/scripts/release.py
