@@ -106,6 +106,8 @@ def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = Non
                 verdict.gaps.append(f"{ref} (source of {req}) is not a success criterion in {root.name}/BRIEF.md")
             elif ref.startswith("Q-"):
                 answering = sorted(d for d, dec in g.decisions.items() if ref in ids_in(dec.get("answers", "")))
+                if not answering and any(r.startswith("D-") for r in refs):
+                    continue  # `source: D-008; Q-19`: the D-entry beside it answers it and is checked below
                 if not answering:
                     verdict.gaps.append(f"{ref} (source of {req}) has no decision: /loom:loom-decide")
                 for d_id in answering:
