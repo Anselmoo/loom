@@ -38,10 +38,10 @@ Writes: nothing by hand. `L claim` writes `<root>/evidence/<id>/`; you write pro
 ## Example
 The user says "claim tally-1" (one file prints one JSON object).
 1. You plan: `tally --json notes.txt` prints plain text today; add a JSON branch in `src/tally/cli.py`.
-2. You run the claim, keeping plain output as the neighbour:
+2. You run the claim, keeping plain output as the neighbour. `tests/test_json.py` does not exist yet, so pytest exits 4:
 ```
 L claim tally-1 --predict src/tally/cli.py --neighbour 'pytest tests/test_plain.py'
-before: exit 1 (pytest tests/test_json.py -k single: 1 failed)
+opened loom/evidence/tally-1 (before: exit 4)
 Next: build test-first, then /loom:loom-close tally-1
 ```
 

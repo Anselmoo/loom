@@ -38,7 +38,8 @@ An explanation read first decides what you look for, and you then find what it t
 |---|---|
 | `before.exit` is 0 and `expect_pass` is false | BLOCKING: the test passed before the change |
 | `after.exit`, neighbour_exit or a criteria `after_exit` is not 0 | BLOCKING: a run failed after the change |
-| the before tail shows a failure unrelated to the REQ | BLOCKING: before proves nothing |
+| the before tail says the file or test that `run` names was not found, and the after tail shows that same test passing | valid before: the test did not exist yet |
+| the before tail shows any other failure, such as an import error elsewhere or a different test | BLOCKING: before proves nothing |
 | the command tests a mock, a flag or a toy fixture | BLOCKING: it does not test the REQ |
 | the diff changes only records, tests or tooling | BLOCKING: no product change |
 | `pace.off_scope_reason` does not explain `pace.off_scope` | BLOCKING |

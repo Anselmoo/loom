@@ -26,9 +26,9 @@ turns on the product code, not on loom.
 | verdict BLOCKING | one fix, close again, one round on that close; seal waits for it |
 | the second close fails, or a second BLOCKING | `L park <id> --reason "<failing lines>"`; add `--owner` when only the owner can decide |
 
-1. Claim (mark the bead yours on this branch) with `/loom:loom-claim <id>` -> verify: `L status` names the bead.
-2. The before state fails. Claim refuses a passing acceptance, because it proves nothing -> verify: `grep -A3 '^\[before\]' <root>/evidence/<id>/record.toml` shows `exit = 1`.
-3. Plan in ten lines in the chat. Name what a user types today, where it breaks, the smallest change, the `--predict` files and one `--neighbour` -> verify: `L bead show <id>` matches the plan.
+1. Plan in ten lines in the chat. Name what a user types today, where it breaks, the smallest change, the `--predict` files and one `--neighbour` -> verify: `L bead show <id>` matches the plan.
+2. Claim (mark the bead yours on this branch) with the plan's values: `/loom:loom-claim <id> --predict <path> --neighbour '<cmd>'` -> verify: `L status` names the bead.
+3. The before state fails with a non-zero exit. Claim refuses a passing acceptance, because it proves nothing. A test file that does not exist yet counts, such as pytest's exit 4 -> verify: `grep -A3 '^\[before\]' <root>/evidence/<id>/record.toml` shows an `exit` other than 0.
 4. Write the failing test a user would recognise. Make the real call on a small real-looking input. Write the expected value out -> verify: `<test cmd>` exits 1 for the reason the bead names, not an import error.
 5. Lock it before building: `L amend <id> --run '<test cmd>' --why test-first`. Close refuses a changed or vanished locked test -> verify: `L amend` exits 0.
 6. Build the smallest change to green, where the fault lives. Leave the test alone unless it was wrong, and nearby code unless the fix calls for it. A fix that breaks a neighbour is not a fix -> verify: `<test cmd>`, `<neighbour cmd>` and the module's existing tests exit 0.
