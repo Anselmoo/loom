@@ -23,6 +23,7 @@ import re
 import secrets
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ VERSION_FILES = {
     "pyproject.toml": r'^(version\s*=\s*")(\d+\.\d+\.\d+)(")',
     "CITATION.cff": r"^(version:\s*)(\d+\.\d+\.\d+)()",
 }
+DELIMITER_DRAWS = 5
 BULLET = re.compile(r"^\s*[-*] ")
 
 
@@ -95,21 +97,39 @@ def labels_of(pr: dict) -> list[str]:
     return [label["name"] for label in pr.get("labels") or []]
 
 
-def outputs_for(pr: dict | None, delimiter: str) -> str:
+def new_delimiter() -> str:
+    """A random end marker for a multi-line $GITHUB_OUTPUT value."""
+    return f"EOF_{secrets.token_hex(16)}"
+
+
+def delimiter_for(values: list[str], draw: Callable[[], str] = new_delimiter) -> str:
+    """A delimiter from `draw` that occurs in none of `values`; up to DELIMITER_DRAWS tries.
+
+    Raises:
+        ValueError: every draw occurred in one of the values.
+    """
+    for _ in range(DELIMITER_DRAWS):
+        delimiter = draw()
+        if not any(delimiter in value for value in values):
+            return delimiter
+    raise ValueError(f"release: no output delimiter after {DELIMITER_DRAWS} draws")
+
+
+def outputs_for(pr: dict | None, draw: Callable[[], str] = new_delimiter) -> str:
     """The $GITHUB_OUTPUT lines for a pull request; `part` stays empty without a release:* label.
 
-    The body is written as a multi-line value between `delimiter` lines, so the delimiter must not
-    occur in it.
+    Title and body come from the pull request author, so both are written as multi-line values
+    between delimiter lines: a line break in them cannot start another output key. Number, labels
+    (JSON) and part cannot hold a line break and stay single-line.
     """
     if pr is None:
         return "part=\n"
     labels = labels_of(pr)
-    body = pr.get("body") or ""
-    if delimiter in body:
-        raise ValueError("release: output delimiter occurs in the pull request body")
+    title, body = str(pr["title"]), pr.get("body") or ""
+    delimiter = delimiter_for([title, body], draw)
     return (
-        f"number={pr['number']}\n"
-        f"title={pr['title']}\n"
+        f"number={int(pr['number'])}\n"
+        f"title<<{delimiter}\n{title}\n{delimiter}\n"
         f"labels={json.dumps(labels)}\n"
         f"part={part_from(labels) or ''}\n"
         f"body<<{delimiter}\n{body}\n{delimiter}\n"
@@ -152,8 +172,7 @@ def find_pr() -> int:
     sha = os.environ["GITHUB_SHA"]
     pulls = gh_api(f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{sha}/pulls")
     pr = pr_from(pulls if isinstance(pulls, list) else [], sha)
-    delimiter = f"EOF_{secrets.token_hex(16)}"
-    text = outputs_for(pr, delimiter)
+    text = outputs_for(pr)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write(text)
     if pr is None or part_from(labels_of(pr)) is None:

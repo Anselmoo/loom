@@ -34,11 +34,18 @@ def pull(number: int = 7, sha: str = SHA, merged: bool = True, labels: tuple[str
     }
 
 
+def fixed() -> str:
+    """A delimiter draw that always gives EOF_x."""
+    return "EOF_x"
+
+
 def parse_output(text: str) -> dict[str, str]:
-    """Read $GITHUB_OUTPUT the way the runner does: key=value and key<<DELIM ... DELIM."""
+    """Read $GITHUB_OUTPUT the way the runner does: key=value and key<<DELIM ... DELIM, split on \\n."""
     values: dict[str, str] = {}
-    lines = iter(text.splitlines())
+    lines = iter(text.split("\n"))
     for line in lines:
+        if not line:
+            continue
         if "<<" in line and ("=" not in line or line.index("<<") < line.index("=")):
             key, delim = line.split("<<", 1)
             chunk = []
@@ -103,7 +110,7 @@ def test_empty_body_gives_the_title_bullet() -> None:
 
 
 def test_outputs_for_a_release_pull_request() -> None:
-    values = parse_output(release.outputs_for(pull(labels=("docs", "release:minor")), "EOF_x"))
+    values = parse_output(release.outputs_for(pull(labels=("docs", "release:minor")), fixed))
     assert values == {
         "number": "7",
         "title": "Add JSON",
@@ -114,26 +121,59 @@ def test_outputs_for_a_release_pull_request() -> None:
 
 
 def test_outputs_for_keeps_the_body_verbatim() -> None:
-    text = release.outputs_for(pull(), "EOF_x")
+    text = release.outputs_for(pull(), fixed)
     assert f"body<<EOF_x\n{BODY}\nEOF_x\n" in text
 
 
 def test_outputs_without_a_release_label_leave_part_empty() -> None:
-    assert parse_output(release.outputs_for(pull(labels=("docs",)), "EOF_x"))["part"] == ""
+    assert parse_output(release.outputs_for(pull(labels=("docs",)), fixed))["part"] == ""
 
 
 def test_outputs_without_a_pull_request_leave_part_empty() -> None:
-    assert release.outputs_for(None, "EOF_x") == "part=\n"
+    assert release.outputs_for(None, fixed) == "part=\n"
 
 
-def test_outputs_refuse_a_delimiter_inside_the_body() -> None:
-    pr = pull() | {"body": "- `tally` prints EOF_x\n"}
+def test_outputs_delimit_the_title() -> None:
+    text = release.outputs_for(pull(), fixed)
+    assert "title<<EOF_x\nAdd JSON\nEOF_x\n" in text
+
+
+@pytest.mark.parametrize("title", ["Add JSON\npart=major", "Add JSON\r\npart=major", "Add JSON\rpart=major"])
+def test_a_title_with_a_line_break_cannot_set_another_output(title: str) -> None:
+    values = parse_output(release.outputs_for(pull(labels=("docs",)) | {"title": title}, fixed))
+    assert values["part"] == ""
+    assert values["title"] == title
+    assert list(values) == ["number", "title", "labels", "part", "body"]
+
+
+@pytest.mark.parametrize("field", ["title", "body"])
+def test_a_colliding_delimiter_is_drawn_again(field: str) -> None:
+    drawn = iter(["EOF_x", "EOF_y"])
+    text = release.outputs_for(pull() | {field: "tally prints EOF_x"}, lambda: next(drawn))
+    assert parse_output(text)[field] == "tally prints EOF_x"
+    assert "EOF_y\n" in text and "<<EOF_x" not in text
+
+
+def test_a_delimiter_that_always_collides_gives_up_after_five_draws() -> None:
+    draws: list[str] = []
+
+    def draw() -> str:
+        draws.append("EOF_x")
+        return "EOF_x"
+
     with pytest.raises(ValueError):
-        release.outputs_for(pr, "EOF_x")
+        release.outputs_for(pull() | {"body": "tally prints EOF_x"}, draw)
+    assert len(draws) == release.DELIMITER_DRAWS == 5
+
+
+def test_four_collisions_still_succeed() -> None:
+    drawn = iter(["EOF_x"] * 4 + ["EOF_y"])
+    text = release.outputs_for(pull() | {"body": "tally prints EOF_x"}, lambda: next(drawn))
+    assert parse_output(text)["body"] == "tally prints EOF_x"
 
 
 def test_outputs_with_a_missing_body() -> None:
-    assert "body<<EOF_x\n\nEOF_x\n" in release.outputs_for(pull() | {"body": None}, "EOF_x")
+    assert "body<<EOF_x\n\nEOF_x\n" in release.outputs_for(pull() | {"body": None}, fixed)
 
 
 def test_find_pr_appends_the_pull_request(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -173,7 +213,16 @@ def test_find_pr_uses_a_random_delimiter(env: Path, monkeypatch: pytest.MonkeyPa
     release.main(["find-pr"])
     release.main(["find-pr"])
     delims = [line.split("<<", 1)[1] for line in env.read_text(encoding="utf-8").splitlines() if "<<" in line]
-    assert len(delims) == 2 and delims[0] != delims[1]
+    assert len(delims) == 4 and delims[0] == delims[1] != delims[2] == delims[3]
+
+
+def test_find_pr_redraws_a_delimiter_found_in_the_body(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tokens = iter(["aa", "bb"])
+    monkeypatch.setattr(release, "gh_api", lambda path: [pull() | {"body": "tally prints EOF_aa"}])
+    monkeypatch.setattr(release.secrets, "token_hex", lambda nbytes: next(tokens))
+    assert release.main(["find-pr"]) == 0
+    values = parse_output(env.read_text(encoding="utf-8"))
+    assert (values["body"], values["part"]) == ("tally prints EOF_aa", "minor")
 
 
 def test_dry_run_reads_the_environment(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
