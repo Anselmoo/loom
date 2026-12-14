@@ -83,7 +83,7 @@ GLOSSARY = [
 WHEN_NOT = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?when not to use(?:\*\*)?:", re.I)
 EXAMPLE_HEADING = re.compile(r"^#{2,6}\s+(?:worked\s+)?example\b", re.I)
 EXAMPLE_CAP = 10
-BUDGETS = {"skill": 80, "agent": 50, "command": 34}
+BUDGETS = {"skill": 500, "agent": 500, "command": 500}  # Anthropic: SKILL.md body under 500 lines
 
 REQUIRED_RULES = (
     "banned-word",

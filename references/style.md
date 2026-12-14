@@ -54,9 +54,36 @@ Give every file exactly one section headed `## Example` (or `## Worked example`)
 10 lines or fewer, not counting blank lines. Show one real input and the output it gives.
 
 ## length
-A body is every line after the frontmatter. Keep SKILL.md bodies at 80 lines or fewer, agent bodies at 50, and command
-bodies at 34 . A skill uses the room for how and why, not for more rules. Move record formats, the reason for each step,
-flag lists and examples over 10 lines to `references/`.
+A body is every line after the frontmatter. Keep every station body at 500 lines or fewer: Anthropic's
+limit for a SKILL.md body ("Skill authoring best practices"). No official number exists for agents or
+commands, so the same ceiling applies. Short is not the goal; each line has to earn its tokens.
+- Ask of every paragraph: does the agent already know this? Cut what it knows.
+- Move record formats, flag lists and examples over 10 lines to `references/`.
+- Link every reference file straight from the station, one level deep. A reference linked from
+  another reference is often read only in part.
+- Give a reference file over 100 lines a contents list at the top.
+
+## form
+Pick the form from the failure you saw in a baseline run (superpowers writing-skills):
+
+| The agent... | Write | Not |
+|---|---|---|
+| skips a rule under pressure | the rule, its reason, a rationalization table | soft advice |
+| produces the wrong shape | the shape itself: parts, in order | a list of things not to do |
+| leaves out a required part | a required slot in the template | a reminder near the template |
+| has a step that applies only in some cases | a condition on something it can see | a rule with exceptions |
+
+Match freedom to risk: prose for judgement calls, an exact command in a fenced block for a step
+that breaks when done differently.
+
+## code-fence
+Put every command, file layout and template the agent copies in a fenced block. Fenced text is
+not prose: it does not count for long-sentence. Use one real, runnable example from the running
+example story, not one per language and not a fill-in template. Templates live in `assets/templates/`.
+
+## agents
+Give an agent one job. Its description says when to hand work to it. Grant only the tools that job
+needs; a reviewing agent gets read-only tools. End its body with the exact shape of its report.
 
 ## Modal verbs
 Explain the reason instead of a heavy-handed `MUST` (skill-creator SKILL.md:139, :302).
