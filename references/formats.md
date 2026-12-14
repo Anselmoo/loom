@@ -85,6 +85,9 @@ Loose ends, each reported with the record and the one thing missing:
 | `pm-without-change` | a post-mortem whose `change:` is empty |
 | `dangling` | a REQ or D that points to an id that does not exist |
 
+An entry from before `mode:` existed has no mode line. With `owner` set in the repo's `[tool.loom]`,
+`decided by: <owner>` or a `status:` clause `confirmed by <owner>` confirms it; see `references/decide.md`.
+
 ## Example
 The owner answers Q-01 of the tally Brief, "Are the JSON key names a public interface?".
 `/loom:loom-decide` writes `loom/decisions/D-001.md`; trace follows `answers:` back to Q-01.

@@ -42,23 +42,29 @@ def req_closure(g: Graph, reqs: list[str]) -> list[str]:
     return seen
 
 
+# a word ends at the end of the text, a space, `,`, `;` or `(`: `Ada` is not `Ada-Lovelace` or `Ada.Smith`
+WORD_END = r"(?=$|[\s,;(])"
+
+
 def one_way(dec: dict) -> bool:
-    """a door that is not plainly two-way counts as one-way; `two-way (why)` is two-way."""
-    return re.match(r"two-way\b", dec.get("door", "").strip().lower()) is None
+    """only `two-way` or `two-way (why)` is two-way; any other door, `two-way, unless ..` too, is one-way."""
+    return re.fullmatch(r"two-way(\s*\(.*\))?", dec.get("door", "").strip().lower()) is None
 
 
 def confirmed(dec: dict, owner: str = "") -> bool:
-    """`mode: confirmed (..)`; without a `mode:` line, also an entry the owner decided
-    (`decided by: <owner>..`) or confirmed (`status: .. confirmed by <owner>`)."""
-    mode = dec.get("mode", "").strip().lower()
-    if mode:
-        return mode.startswith("confirmed")
+    """`mode: confirmed (..)`; without a `mode:` line (an empty one is still one), also an entry
+    the owner decided (`decided by: <owner>..`) or confirmed (a `status:` clause that begins
+    `confirmed by <owner>`, so `to be confirmed by <owner>` is not one)."""
+    if "mode" in dec:
+        return dec["mode"].strip().lower().startswith("confirmed")
+    owner = owner.strip().lower()
     if not owner:
         return False
-    name = re.escape(owner.strip().lower())
-    decided = re.match(rf"{name}\b", dec.get("decided by", "").strip().lower())
-    status = re.search(rf"\bconfirmed by {name}\b", dec.get("status", "").lower())
-    return bool(decided or status)
+    owner_word = re.escape(owner) + WORD_END
+    if re.match(owner_word, dec.get("decided by", "").strip().lower()):
+        return True
+    clauses = re.split(r"[,;]", dec.get("status", "").lower())
+    return any(re.match(rf"confirmed by {owner_word}", clause.strip()) for clause in clauses)
 
 
 def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str = "") -> None:
@@ -80,7 +86,7 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str =
 
 def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = None) -> Verdict:
     g = g if g is not None else build(repo, root)
-    owner = settings(repo).owner
+    owner = settings(repo).owner  # from the repo file only: see config.settings
     verdict = Verdict()
     spec = [r for r in ids_in(bead.get("spec_id", "")) if r.startswith("REQ-")]
     if not spec:
@@ -106,10 +112,12 @@ def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = Non
                 verdict.gaps.append(f"{ref} (source of {req}) is not a success criterion in {root.name}/BRIEF.md")
             elif ref.startswith("Q-"):
                 answering = sorted(d for d, dec in g.decisions.items() if ref in ids_in(dec.get("answers", "")))
-                if not answering and any(r.startswith("D-") for r in refs):
-                    continue  # `source: D-008; Q-19`: the D-entry beside it answers it and is checked below
                 if not answering:
-                    verdict.gaps.append(f"{ref} (source of {req}) has no decision: /loom:loom-decide")
+                    # a D-entry beside the Q (`source: SC-1, D-001, Q-01`) may answer it, but only its
+                    # `answers:` line says so: name it, and leave the rest to /loom:loom-decide
+                    beside = [r for r in refs if r.startswith("D-") and r in g.decisions]
+                    hint = f"add `answers: {ref}` to {beside[0]} if it answers it, or " if beside else ""
+                    verdict.gaps.append(f"{ref} (source of {req}) has no decision: {hint}/loom:loom-decide")
                 for d_id in answering:
                     check_decision(d_id, g, f"answers {ref}", verdict, owner)
             elif ref.startswith("D-"):

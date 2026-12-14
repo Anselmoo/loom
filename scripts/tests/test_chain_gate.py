@@ -159,15 +159,96 @@ def test_owner_two_way_door_with_a_reason_is_two_way(repo: Path, capsys: pytest.
     assert "provisional, two-way" in capsys.readouterr().out
 
 
-def test_question_named_beside_its_decision_in_the_source_is_answered_by_it(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    set_d001(repo, None, answers=None)  # no `answers:` line names Q-01 any more
-    assert "Q-01 (source of REQ-IO-01) has no decision" in refusal(repo, capsys, "tl-b1n.1")
+def test_question_beside_a_decision_still_needs_its_own_answer(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # a D-entry on the same source line does not answer the question by itself: the refusal
+    # names the D-entry to extend and /loom:loom-decide, so an agent can settle it
+    set_d001(repo, None, answers=None)
     edit_req(repo, "- source: SC-1, Q-01\n", "- source: SC-1, D-001, Q-01\n")
-    capsys.readouterr()
-    assert claim("tl-b1n.1") == 0  # the D-entry on the same source line answers the question
-    loom.main(["release", "tl-b1n.1"])
-    (repo / "loom" / "evidence" / "tl-b1n.1" / "record.toml").unlink()
-    set_d001(repo, None, door="one-way", mode="provisional")  # and that D-entry is still gated
-    assert "D-001 (source of REQ-IO-01)" in refusal(repo, capsys, "tl-b1n.1")
+    out = refusal(repo, capsys, "tl-b1n.1")
+    assert "Q-01 (source of REQ-IO-01) has no decision" in out
+    assert "`answers: Q-01` to D-001" in out
+    assert "/loom:loom-decide" in out
+    set_d001(repo, None, answers="Q-01")  # the answers: line settles it
+    assert claim("tl-b1n.1") == 0
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"mode": "", "decided by": "Ada"},  # an empty `- mode:` line is a mode line: the owner rule does not apply
+        {"status": "provisional, to be confirmed by Ada"},
+        {"status": "not confirmed by Ada"},
+        {"status": "unconfirmed by Ada"},
+        {"decided by": "Ada-Lovelace"},
+        {"decided by": "Ada.Smith"},
+        {"decided by": "Claude; Ada to confirm"},  # the owner named later on the line decided nothing
+    ],
+)
+def test_owner_rule_refuses_near_misses(repo: Path, capsys: pytest.CaptureFixture[str], fields: dict[str, str]) -> None:
+    base = {"door": "one-way", "mode": None, "decided by": "Claude", "status": None}
+    set_d001(repo, "Ada", **{**base, **fields})
+    assert "D-001" in refusal(repo, capsys, "tl-b1n.1")
+
+
+def test_owner_rule_confirms_through_a_decision_named_in_the_source(repo: Path) -> None:
+    edit_req(repo, "- source: SC-1, Q-01\n", "- source: SC-1, D-001\n")
+    set_d001(repo, "Ada", **ONE_WAY_WITHOUT_MODE, **{"decided by": "Ada (D-001)"})
+    assert claim("tl-b1n.1") == 0
+
+
+def test_owner_is_read_from_the_repo_only(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # a process that sets the plugin option must not be able to name itself owner
+    monkeypatch.setenv("CLAUDE_PLUGIN_OPTION_OWNER", "Claude")
+    set_d001(repo, None, **ONE_WAY_WITHOUT_MODE, **{"decided by": "Claude"})
+    assert "D-001" in refusal(repo, capsys, "tl-b1n.1")
+    set_d001(repo, "Ada", **ONE_WAY_WITHOUT_MODE, **{"decided by": "Claude"})
+    assert "D-001" in refusal(repo, capsys, "tl-b1n.1")
+
+
+def test_confirmed_with_a_blank_owner_confirms_nothing() -> None:
+    from loomlib.chain import confirmed
+
+    assert not confirmed({"decided by": "Ada"}, "   ")
+    assert not confirmed({"decided by": "Ada"}, "")
+    assert not confirmed({}, "")
+    assert not confirmed({"decided by": ""}, "   ")
+    assert not confirmed({"decided by": "(see chat)", "status": "confirmed by "}, "")
+
+
+@pytest.mark.parametrize(
+    ("door", "is_one_way"),
+    [
+        ("two-way", False),
+        ("Two-Way (the format is versioned)", False),
+        ("two-way, cheap", True),  # only `two-way` or `two-way (reason)` is two-way
+        ("two-way or one-way?", True),
+        ("two-way, unless the format is public", True),
+        ("two-wayish", True),
+        ("two-way-ish", True),
+        ("one-way", True),
+        ("", True),
+    ],
+)
+def test_one_way_reads_only_a_plain_two_way_door(door: str, is_one_way: bool) -> None:
+    from loomlib.chain import one_way
+
+    assert one_way({"door": door}) is is_one_way
+
+
+def test_status_line_shows_the_owner_and_its_source(repo: Path) -> None:
+    from loomlib.config import settings
+
+    assert "owner = (none) (default)" in settings(repo).describe()
+    (repo / ".loom.toml").write_text('[tool.loom]\nowner = "Ada"\n')
+    assert "owner = Ada (repo [tool.loom])" in settings(repo).describe()
+
+
+def test_owner_is_not_read_from_the_cached_options(repo: Path) -> None:
+    from loomlib.config import options_cache, settings
+
+    cache = options_cache(repo)
+    assert cache is not None
+    cache.write_text('owner = "Claude"\n')
+    assert settings(repo).owner == ""
