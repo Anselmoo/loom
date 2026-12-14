@@ -31,7 +31,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import git, loom
+from conftest import git, hook, loom
 
 from loomlib import evidence, metrics, scope
 
@@ -252,3 +252,30 @@ def test_guard_invariant_every_watched_changed_file_is_attributed(tmp_path: Path
     found = scope.classify(tmp_path, tmp_path / "loom", {"bead": "t-1", "before": {"sha": base}}, paths=None)
     assert found.attributed == ["lib/c.py", "src/a.py", "src/base.py", "src/deep/b.py"]
     assert found.outside == ["other/d.py"]
+
+
+def test_metrics_page_survives_a_claim_commit_that_is_gone(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A squash-merged or rebased claim commit leaves the bead's row unmeasured, never a crash."""
+    folder = repo / "loom" / "evidence" / "tl-b1n.1"
+    folder.mkdir(parents=True)
+    folder.joinpath("record.toml").write_text(
+        'schema = "evidence/2"\nbead = "tl-b1n.1"\n\n[before]\nsha = "0000000000000000000000000000000000000001"\n'
+        'exit = 1\nat = "2026-12-13T10:00:00Z"\n'
+    )
+    assert loom.main(["metrics", "--html"]) == 0
+    assert "open: loom/reports/METRICS.html" in capsys.readouterr().out
+    assert hook(repo, "session-start", {}).code == 0
+
+
+def test_seal_after_close_ignores_edits_to_outside_files(with_notes: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = with_notes
+    assert loom.main(["open", "tl-b1n.1", "--run", "test -f src/feature.txt"]) == 0
+    (repo / "src" / "feature.txt").write_text("done\n")
+    stray_files(repo)
+    assert loom.main(["close", "tl-b1n.1"]) == 0
+    (repo / "notes.local.json").write_text('{"edited": "again after close"}\n')
+    git(repo, "add", "src/feature.txt")
+    git(repo, "commit", "-qm", "feat: feature")
+    assert loom.main(["seal", "tl-b1n.1"]) == 0
+    (repo / "src" / "feature.txt").write_text("changed after close\n")
+    assert loom.main(["seal", "tl-b1n.1"]) == 1
