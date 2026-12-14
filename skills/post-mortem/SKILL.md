@@ -38,6 +38,16 @@ hook, gate or STANDARD line, so the same kind of miss cannot pass again.
 | the finding is that someone forgot a case | people repeat what the system lets through; name the gap in the system |
 | the actions can wait for later | an action without a bead does not run, and trace keeps the loose end open |
 
+**Red flags**
+- a `finding:` that names a person or says someone forgot
+- an adopted action whose bead id is missing from `beads:`
+
+| when | read |
+|---|---|
+| a PM field is unclear | `${CLAUDE_PLUGIN_ROOT}/assets/templates/postmortem.md` |
+| the timeline columns are unclear | `${CLAUDE_PLUGIN_ROOT}/assets/templates/timeline.md` |
+| the hypothesis check of step 3 | `${CLAUDE_PLUGIN_ROOT}/skills/debug/SKILL.md` |
+
 ## Files you write
 - The post-mortem file `L pm new` creates, and nothing else under `<root>/`.
 
