@@ -26,9 +26,14 @@ def trace_page(repo: Path) -> str:
 
 
 def page_data(html: str) -> dict:
-    match = re.search(r"const DATA = (\{.*?\});\n", html, re.S)
+    """The page script's data island: lineage records, missing ids, the first record and filter labels."""
+    match = re.search(r'<script type="application/json" id="trace-data">(.*?)</script>', html, re.S)
     assert match
     return json.loads(match.group(1))
+
+
+def page_script() -> str:
+    return (ASSETS / "report-template.html").read_text().split("<script>")[-1]
 
 
 def own_css(template: str) -> str:
@@ -39,14 +44,14 @@ def own_css(template: str) -> str:
 
 
 def test_trace_html_flow_one_chain_per_success_criterion(repo: Path) -> None:
-    """SC -> Q -> D -> REQ -> bead -> evidence, first missing link marked."""
-    data = page_data(trace_page(repo))
-    chains = {c["sc"]: c for c in data["flow"]["chains"]}
-    assert set(chains) == {"SC-1"}
-    steps = {s["stage"]: s for s in chains["SC-1"]["steps"]}
-    assert steps["Questions"]["ids"] == ["Q-01"] and steps["Decisions"]["ids"] == ["D-001"]
-    assert steps["Requirements"]["ids"] == ["REQ-IO-01", "REQ-IO-02"]
-    assert chains["SC-1"]["first_missing"] == 4  # no passing evidence yet: the evidence step is next
+    """SC -> Q -> D -> REQ -> bead -> evidence, first missing link marked in the drawn chain."""
+    html = trace_page(repo)
+    chains = re.findall(r'<div class="chain">.*?</svg></div>', html, re.S)
+    assert len(chains) == 1
+    assert 'aria-label="SC-1, a CSV reads: next step: Evidence"' in chains[0]
+    for sample in ("Q-01", "D-001", "REQ-IO-01, REQ-IO-02", "tl-b1n.1, tl-two"):
+        assert f'text-anchor="middle">{sample}</text>' in chains[0], sample
+    assert chains[0].count(">next step here</text>") == 1  # no passing evidence yet: the evidence step is next
 
 
 def test_trace_matrix_lists_each_id_once_per_cell(repo: Path) -> None:
@@ -57,18 +62,20 @@ def test_trace_matrix_lists_each_id_once_per_cell(repo: Path) -> None:
             "- source: SC-1, Q-01\n", "- source: SC-1, D-001, Q-01, D-001 (tally header), SC-1\n", 1
         )
     )
-    rows = {r["req"]: r for r in page_data(trace_page(repo))["matrix"]}
-    assert rows["REQ-IO-01"]["source"] == ["SC-1", "D-001", "Q-01"]
-    assert rows["REQ-IO-01"]["decisions"] == ["D-001"]
-
-
-def test_trace_html_flow_view_sankey_timeline_and_lineage(repo: Path) -> None:
-    """SVG Sankey and timeline from loom.py, the lineage graph drawn by the page itself, offline."""
     html = trace_page(repo)
-    data = page_data(html)
-    assert data["flow"]["sankey"].startswith("<svg") and "Sankey" in data["flow"]["sankey"]
-    assert data["flow"]["timeline"].startswith("<svg")
-    assert {n["id"] for n in data["flow"]["lineage"]["nodes"]} >= {"SC-1", "Q-01", "D-001", "REQ-IO-01", "tl-b1n.1"}
+    row = re.search(r'<tr id="r-REQ-IO-01".*?</tr>', html, re.S)
+    assert row
+    cells = re.findall(r"<td>(.*?)</td>", row.group(0), re.S)
+    assert [re.findall(r'data-id="([^"]+)"', c) for c in cells if "data-id" in c] == [["SC-1", "D-001", "Q-01"]]
+
+
+def test_trace_html_flow_view_sankey_lead_times_and_lineage(repo: Path) -> None:
+    """The flow and the lead times are drawn by loom.py, the lineage by the page itself, offline."""
+    html = trace_page(repo)
+    assert re.search(r'<svg id="sankey" role="img" aria-labelledby="sankey-cap" viewBox=', html)
+    assert "<h2>How long requirements take</h2>" in html and 'id="open-list"' in html
+    ids = {r[0] for r in page_data(html)["records"]}
+    assert ids >= {"SC-1", "Q-01", "D-001", "REQ-IO-01", "tl-b1n.1"}
     assert "function drawLineage" in html and "d3." not in html, "the lineage graph needs no library"
     assert not (ASSETS / "vendor").exists(), "loom ships no vendored code"
     assert not NETWORK.search(html), "the page loads something from the network"
@@ -125,11 +132,13 @@ def test_page_design_critique_priorities(repo: Path) -> None:
     pages = generated_pages(repo)
     trace = pages["trace"]
     # 1 plain names before codes: stage tiles in words, requirement title before its id
-    for stage in ("Goals &amp; questions", "Decisions", "Requirements", "Work packages", "Evidence"):
-        assert stage in trace or stage.replace("&amp;", "&") in trace
-    assert "<b>${esc(r.title)}</b><br><code" in trace
-    # 4 "Needs you" vs "Status", one rule for bars (no bar when nothing is expected)
-    assert "<h2>Needs you</h2>" in trace and "<h2>Status</h2>" in trace and "none expected" in trace
+    for stage in ("Goals and questions", "Decisions", "Requirements", "Work packages"):
+        assert f'<div class="stage"><b>{stage}</b>' in trace, stage
+    assert '<th scope="row"><b>Read the header row</b><br><button type="button" class="chip' in trace
+    # 4 "Needs you" holds real errors; the rest folds under "Also open, not urgent"; the state overview follows
+    assert '<h2 id="h-needs" class="sr-only">Needs you</h2>' in trace
+    assert '<details class="need quiet"><summary>Also open, not urgent: ' in trace
+    assert trace.index("Also open, not urgent") < trace.index('<h2 id="h-state">Where the requirements are</h2>')
     review = pages["questions"]
     # 2 two-layer proposals: plain change first, exact wording folded
     assert (
@@ -137,7 +146,9 @@ def test_page_design_critique_priorities(repo: Path) -> None:
         and "<details><summary>Exact wording" in review
     )
     # 3 layout: captions outside the drawings, chain labels shortened, Sankey labels on two rows
-    assert "<figcaption>" in review and "s.ids.slice(0, 2)" in trace
+    assert "<figcaption>" in review
+    assert re.search(r'</svg><figcaption id="sankey-cap">', trace), "the flow caption sits outside the drawing"
+    assert 'text-anchor="middle">REQ-IO-01, REQ-IO-02</text>' in trace, "chain labels name two ids, then +n"
     # 5 button weights: accept-all filled, reset quiet with a confirm, copy disabled until a choice
     assert "#all{background:var(--take)" in review.replace("\n", "").replace(" ", "")
     assert 'confirm("Clear every choice?")' in review and '<button id="copy" disabled>' in review
@@ -198,65 +209,54 @@ def test_metrics_page_buttons_at_least_24px() -> None:
     assert COARSE.search(css.group(1))
 
 
-def test_trace_template_one_tab_stop_per_widget() -> None:
-    """Lineage nodes and strip squares rove behind one tab stop each; arrow keys move between them."""
-    text = (ASSETS / "report-template.html").read_text()
-    script = text.split("<script>")[-1]
+def test_trace_template_one_tab_stop_per_widget(repo: Path) -> None:
+    """Id chips, strip tiles and table chips rove behind one tab stop per group; arrow keys move inside it."""
+    script = page_script()
     assert ROVE.search(script)
-    assert re.search(r"tabindex:\s*-1", script), "lineage nodes start out of the tab order"
-    assert not re.search(r"tabindex:\s*0", script)
-    assert '<a tabindex="-1" href="#r-' in script, "strip squares start out of the tab order"
-    assert re.search(r"rove\(\s*svg\b", script) and re.search(r"rove\(\s*strip\b", script)
     for key in ROVE_KEYS:
         assert key in script, key
-    dag = re.search(r'<svg id="dag"[^>]*>', text)
-    assert dag and "tabindex" not in dag.group(0), "the lineage svg is no extra tab stop"
-    assert "arrow keys" in dag.group(0) and "Tab to a record" not in text
-    strip = re.search(r'<nav class="strip" id="strip"[^>]*>', text)
-    assert strip and "arrow keys" in strip.group(0)
+    html = trace_page(repo)
+    body = re.sub(r"<script\b.*?</script>", "", html, flags=re.S)
+    strip = re.search(r'<nav class="strip"[^>]*data-rove>(.*?)</nav>', body, re.S)
+    assert strip and "Arrow keys move" in html[html.index('<nav class="strip"') :][:200]
+    assert re.findall(r'tabindex="(-?\d)"', strip.group(1)) == ["0", "-1"], "two requirements: one stop"
+    table = re.search(r'<tbody id="mx" data-rove>(.*?)</tbody>', body, re.S)
+    assert table and table.group(1).count('tabindex="0"') == 1
+    lin = re.search(r'<svg id="lin-svg"[^>]*>', body)
+    assert lin and "tabindex" not in lin.group(0), "the lineage drawing is no tab stop"
 
 
 def test_trace_template_rove_adds_no_listener_that_makes_the_box_focusable() -> None:
-    """Chrome makes a bare <svg> with a focusin listener a tab stop; rove listens for focus on the items."""
-    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
-    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
-    assert rove
-    assert "focusin" not in rove.group(0) and "focusout" not in rove.group(0)
-    assert re.search(r'items\.forEach\(el => el\.addEventListener\("focus"', rove.group(0))
+    """Chrome makes a bare <svg> with a focusin listener a tab stop; rove only sets tabindex on items."""
+    rove = re.search(r"function rove\(.*?\n}\n", page_script(), re.S)
+    assert rove and "addEventListener" not in rove.group(0)
+    assert "document.addEventListener('keydown'" in page_script(), "one key handler for every group"
 
 
 def test_trace_template_strip_leaves_enter_to_the_link() -> None:
-    """Strip links keep the browser's Enter (Shift+Enter opens a new window); rove adds only Space."""
-    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
-    assert re.search(r"function rove\(box, items, onEnter, keys = \[\"Enter\", \" \"\]\)", script)
-    assert re.search(r"onEnter && keys\.includes\(e\.key\)", script)
-    assert 'rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);' in script
-    assert "rove(svg, nodes, g => show(L.nodes[nodes.indexOf(g)]));" in script, "lineage keeps Enter and Space"
+    """Strip tiles are links: the key handler takes arrows, Home and End only, so Enter stays the browser's."""
+    keys = re.search(r"const to = \{(.*?)\}\[e\.key\]", page_script())
+    assert keys and "Enter" not in keys.group(1) and "' '" not in keys.group(1)
+    assert set(re.findall(r"(\w+):", keys.group(1))) == set(ROVE_KEYS)
 
 
 def test_trace_template_rove_leaves_modified_keys_to_the_browser() -> None:
-    """Alt, Ctrl and Meta with any key stay with the browser; Shift does only for arrows, Home and End.
-
-    Shift+Enter and Shift+Space still activate the item, as they click a native button.
-    """
-    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
-    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
-    assert rove
-    body = rove.group(0)
-    enter = body.index("onEnter(e.target)")
-    for mod in ("altKey", "ctrlKey", "metaKey"):
-        assert -1 < body.find(f"e.{mod}") < enter, mod
-    assert body.find("e.shiftKey") > enter, "Shift is checked only after Enter/Space were handled"
+    """Alt, Ctrl, Meta and Shift with any key stay with the browser."""
+    script = page_script()
+    handler = script[script.index("document.addEventListener('keydown'") :]
+    guard = handler[: handler.index("const items")]
+    for mod in ("altKey", "ctrlKey", "metaKey", "shiftKey"):
+        assert f"e.{mod}" in guard, mod
 
 
-def test_trace_template_copy_button_outside_summary() -> None:
-    """No interactive element inside <summary>: the Copy button sits next to the details, not in it."""
-    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
-    summaries = re.findall(r"<summary>(.*?)</summary>", script, re.S)
+def test_trace_template_copy_button_outside_summary(repo: Path) -> None:
+    """No interactive element inside <summary>: each Copy button sits beside its row, not in a summary."""
+    html = trace_page(repo)
+    summaries = re.findall(r"<summary\b[^>]*>(.*?)</summary>", html, re.S)
     assert summaries
     for inner in summaries:
-        assert "cmd(" not in inner and "<button" not in inner, inner
-    assert re.search(r"</details>\$\{cmd\(c\)\}</div>", script), "the copy button follows the details"
+        assert "<button" not in inner and "data-copy" not in inner, inner
+    assert '<span class="act"><code class="cmd">/loom:loom-decide</code><button type="button" class="btn"' in html
 
 
 def test_trace_template_buttons_at_least_24px() -> None:
