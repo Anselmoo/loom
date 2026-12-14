@@ -29,6 +29,7 @@ SCHEMA = "evidence/2"
 READABLE_SCHEMAS = ("evidence/1", SCHEMA)  # past runs stay checkable
 TAIL_LINES = 40
 MAX_CLOSE_RUNS = 2  # at most two closes, then park
+MAX_BLOCKING = 2  # park plus claim resets close runs, so the verdict history caps the rounds
 VERDICTS = ("PASS", "CONCERNS", "BLOCKING")
 
 
@@ -182,6 +183,46 @@ def close_runs(record: dict) -> int:
     return runs if isinstance(runs, int) else 0
 
 
+def blocking_verdicts(record: dict) -> int:
+    """BLOCKING verdicts this bead ever got: `[[verdicts]]` plus the current `[verdict]`.
+
+    The history is only appended to, so unlike `[close] runs` park plus claim never resets it.
+    """
+    history = [v for v in record.get("verdicts", []) if v.get("value") == "BLOCKING"]
+    return len(history) + (record.get("verdict", {}).get("value") == "BLOCKING")
+
+
+def blocking_cap(repo: Path, root: Path, record: dict, bead: str) -> tuple[bool, str]:
+    """Whether the two-BLOCKING cap stops close or verdict, and the override that lifts it.
+
+    Below MAX_BLOCKING nothing happens. At the cap only an active override covering the
+    branch lets the bead through (a paths-only override never matches a None path, as in the
+    claim gate); the allowance is printed, the refusal goes to stderr.
+
+    Args:
+        repo: the repository root.
+        root: the loom root, where the overrides live.
+        record: the loaded record.toml.
+        bead: the bead id named in the messages.
+
+    Returns:
+        tuple[bool, str]: (refused, describe() of the allowing override or "").
+    """
+    if blocking_verdicts(record) < MAX_BLOCKING:
+        return False, ""
+    branch = current_branch(repo)
+    entry = overrides.matching(root, None, branch)
+    if entry:
+        print(f"loom: {bead}: two BLOCKING verdicts, allowed by {entry.describe()}")
+        return False, entry.describe()
+    print(
+        f"loom: {bead} has two BLOCKING verdicts; the owner decides: park it with --owner, "
+        f"or the owner records an override for this branch (loom.py override --branch {branch} ...)",
+        file=sys.stderr,
+    )
+    return True, ""
+
+
 def refuse_extra_close(record: dict, bead: str) -> bool:
     """Print the one-line refusal when the record already used its MAX_CLOSE_RUNS.
 
@@ -256,9 +297,10 @@ def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bo
 def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Rerun the acceptance, neighbour and criteria and record the after state.
 
-    Refusals exit 2 and leave record.toml untouched and uncounted: a third run (two closes per bead), a
-    changed, vanished or unlocked acceptance test and changed files
-    outside the bead's paths without --off-scope. Every other run counts in
+    Refusals exit 2 and leave record.toml untouched and uncounted: two BLOCKING verdicts
+    without a branch override (see `blocking_cap`; an allowing override lands in
+    `[close] override`), a third run (two closes per bead), a changed, vanished or unlocked
+    acceptance test and changed files outside the bead's paths without --off-scope. Every other run counts in
     `[close] runs`, mirrored in `[pace] closes`. A close ends a resume: `[resumed]` is dropped,
     so a later amend refuses again.
 
@@ -269,7 +311,8 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     from .metrics import format_lines, format_pace, record_for_close, run_lines
 
     record = load_record(root, args.bead)
-    if refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, root, record, args.bead):
+    capped, allowed_by = blocking_cap(repo, root, record, args.bead)
+    if capped or refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, root, record, args.bead):
         return 2
     measured = record_for_close(repo, root, args.bead)
     off = measured["pace"]["off_scope"]
@@ -284,7 +327,10 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
         measured["pace"]["off_scope_reason"] = args.off_scope
     if args.ci and (args.exit is None or not args.sha):
         raise LoomError("--ci needs --sha <commit the pipeline ran on> and --exit <its result>")
-    record["close"] = {"runs": close_runs(record) + 1}
+    close: dict[str, object] = {"runs": close_runs(record) + 1}
+    if allowed_by:
+        close["override"] = allowed_by
+    record["close"] = close
     measured["pace"]["closes"] = record["close"]["runs"]
     refresh_bead_export(repo, root)
     folder = record_path(root, args.bead).parent
@@ -458,6 +504,7 @@ def cmd_park(args: argparse.Namespace, repo: Path, root: Path) -> int:
 def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Store the verifier's report for the current close.
 
+    Two BLOCKING verdicts without a branch override refuse with exit 2 (see `blocking_cap`).
     One verdict per close: a second verdict on the close an existing verdict judged exits 2
     and writes nothing. A verdict on a later close moves the old `[verdict]` to the end of
     `[[verdicts]]`, a history that is only appended to; verdict.md is overwritten (git keeps
@@ -466,6 +513,8 @@ def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
     record = load_record(root, args.bead)
     if "after" not in record:
         raise LoomError("close the evidence before a verdict: the verifier judges the after state")
+    if blocking_cap(repo, root, record, args.bead)[0]:
+        return 2
     existing = record.get("verdict")
     if existing and judges_current_close(existing, record["after"]):
         print(

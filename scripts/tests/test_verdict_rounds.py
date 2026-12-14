@@ -221,3 +221,82 @@ def test_check_still_requires_pass_on_the_current_close(
     capsys.readouterr()
     assert check_require_verdict(repo) == 1
     assert f"verdict is {value}, PASS required" in capsys.readouterr().out
+
+
+CAP_MESSAGE = (
+    f"loom: {BEAD} has two BLOCKING verdicts; the owner decides: park it with --owner, "
+    "or the owner records an override for this branch (loom.py override --branch slice/tl-b1n.1 ...)"
+)
+
+
+def round_with(repo: Path, tmp_path: Path, value: str) -> None:
+    """Close the resumed or fresh claim, record `value`, park and claim again."""
+    assert loom.main(["close", BEAD]) == 0
+    assert verdict(tmp_path, value) == 0
+    assert loom.main(["park", BEAD, "--reason", "next round"]) == 0
+    assert loom.main(["claim", BEAD]) == 0
+
+
+def two_blocking_rounds(repo: Path, tmp_path: Path) -> None:
+    assert loom.main(["claim", BEAD]) == 0
+    built(repo)
+    round_with(repo, tmp_path, "BLOCKING")
+    round_with(repo, tmp_path, "BLOCKING")
+
+
+def test_two_blocking_verdicts_refuse_a_further_close(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_blocking_rounds(repo, tmp_path)
+    before = (repo / RECORD).read_bytes()
+    capsys.readouterr()
+    assert loom.main(["close", BEAD]) == 2
+    assert CAP_MESSAGE in capsys.readouterr().err
+    assert (repo / RECORD).read_bytes() == before
+
+
+def test_a_branch_override_lets_the_close_run_and_is_recorded(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_blocking_rounds(repo, tmp_path)
+    args = ["override", "--who", "owner", "--why", "one more round", "--hours", "1", "--branch", "slice/tl-b1n.1"]
+    assert loom.main(args) == 0
+    capsys.readouterr()
+    assert loom.main(["close", BEAD]) == 0
+    out = capsys.readouterr().out
+    allowed = record(repo)["close"]["override"]
+    assert allowed.startswith("branch slice/tl-b1n.1 — owner: one more round (until ")
+    assert f"loom: {BEAD}: two BLOCKING verdicts, allowed by {allowed}" in out
+    assert verdict(tmp_path, "PASS") == 0
+
+
+def test_a_paths_only_override_does_not_lift_the_cap(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_blocking_rounds(repo, tmp_path)
+    assert loom.main(["override", "--who", "owner", "--why", "x", "--hours", "1", "--paths", "src/"]) == 0
+    capsys.readouterr()
+    assert loom.main(["close", BEAD]) == 2
+    assert CAP_MESSAGE in capsys.readouterr().err
+
+
+def test_one_blocking_then_pass_has_no_cap(repo: Path, tmp_path: Path) -> None:
+    assert loom.main(["claim", BEAD]) == 0
+    built(repo)
+    round_with(repo, tmp_path, "BLOCKING")
+    round_with(repo, tmp_path, "PASS")
+    assert loom.main(["close", BEAD]) == 0
+    assert "override" not in record(repo)["close"]
+
+
+def test_a_verdict_after_two_blocking_is_refused(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_blocking_rounds(repo, tmp_path)
+    assert loom.main(["override", "--who", "owner", "--why", "x", "--hours", "1", "--branch", "slice/*"]) == 0
+    assert loom.main(["close", BEAD]) == 0
+    (repo / "loom" / "overrides.toml").unlink()
+    capsys.readouterr()
+    assert verdict(tmp_path, "PASS") == 2
+    assert CAP_MESSAGE in capsys.readouterr().err
+    assert record(repo)["verdict"]["value"] == "BLOCKING"
