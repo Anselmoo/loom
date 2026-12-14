@@ -1,12 +1,11 @@
 """Release from a merged pull request that carries a release:patch, release:minor or release:major label.
 
-.github/workflows/release.yml runs on every push to main and calls this script three times:
+The `release-on-merge` job of .github/workflows/ci.yml runs on a push to main, after tox passed on the
+pushed commit, and calls this script twice:
 
 - `find-pr` looks up the pull request merged as $GITHUB_SHA (`gh api .../commits/<sha>/pulls`) and
   appends number, title, labels, part and body to $GITHUB_OUTPUT. A push without a merged pull
   request, or one without a release:* label, writes an empty `part` and the release stops there.
-- `wait-tox` polls the check runs of $GITHUB_SHA until the latest `tox` run has finished; it exits 0
-  only on success, so a red or missing CI run never releases.
 - no subcommand raises the version in every file that holds it, writes a CHANGELOG section, commits
   to main, tags vX.Y.Z, pushes both and creates the GitHub release. It reads the pull request from
   the environment (PR_NUMBER, PR_TITLE, PR_BODY, LABELS). `--dry-run` prints the new version and
@@ -24,7 +23,6 @@ import re
 import secrets
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -36,8 +34,6 @@ VERSION_FILES = {
     "pyproject.toml": r'^(version\s*=\s*")(\d+\.\d+\.\d+)(")',
     "CITATION.cff": r"^(version:\s*)(\d+\.\d+\.\d+)()",
 }
-TOX_POLL_SECONDS = 30
-TOX_POLLS = 40
 BULLET = re.compile(r"^\s*[-*] ")
 
 
@@ -120,21 +116,6 @@ def outputs_for(pr: dict | None, delimiter: str) -> str:
     )
 
 
-def tox_state(check_runs: dict) -> str:
-    """'success', 'wait' or the failing conclusion of the latest 'tox' check run; 'missing' without one.
-
-    Any run that has not completed yet (queued runs have no start time) means 'wait'; otherwise the
-    run that started last decides.
-    """
-    runs = check_runs.get("check_runs") or []
-    if not runs:
-        return "missing"
-    if any(run.get("status") != "completed" for run in runs):
-        return "wait"
-    latest = max(runs, key=lambda run: run.get("started_at") or "")
-    return latest.get("conclusion") or "missing"
-
-
 def set_versions(old: str, new: str) -> None:
     for name, pattern in VERSION_FILES.items():
         path = ROOT / name
@@ -180,26 +161,6 @@ def find_pr() -> int:
     return 0
 
 
-def wait_tox(polls: int = TOX_POLLS, seconds: float = TOX_POLL_SECONDS) -> int:
-    """Wait for the latest 'tox' check run on $GITHUB_SHA; exit 0 only when it succeeded."""
-    sha = os.environ["GITHUB_SHA"]
-    path = f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{sha}/check-runs?check_name=tox&filter=latest"
-    state = "missing"
-    for poll in range(polls):
-        if poll:
-            time.sleep(seconds)
-        state = tox_state(gh_api(path))
-        if state == "success":
-            print(f"release: tox on {sha} succeeded")
-            return 0
-        if state not in ("wait", "missing"):
-            break
-    if state == "wait":
-        state = "still running"
-    print(f"::error::not releasing: tox on {sha} is '{state}'")
-    return 1
-
-
 def release(argv: list[str]) -> int:
     """Bump, write the changelog, commit, tag, push and publish; `--dry-run` only prints."""
     part = part_from(json.loads(os.environ.get("LABELS", "[]")))
@@ -225,11 +186,9 @@ def release(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    """Dispatch on the first argument: `find-pr`, `wait-tox`, or the release itself."""
+    """Dispatch on the first argument: `find-pr` or the release itself."""
     if argv[:1] == ["find-pr"]:
         return find_pr()
-    if argv[:1] == ["wait-tox"]:
-        return wait_tox()
     return release(argv)
 
 

@@ -1,7 +1,7 @@
-"""How `.github/scripts/release.py` finds the merged pull request and waits for tox after a push to main.
+"""How `.github/scripts/release.py` finds the merged pull request after a push to main.
 
-`find-pr` writes the pull request merged as the pushed commit to $GITHUB_OUTPUT, `wait-tox` releases
-only after the latest `tox` check run on that commit succeeded. `gh api` is replaced by a stub.
+`find-pr` writes the pull request merged as the pushed commit to $GITHUB_OUTPUT; the release itself
+reads it back from the environment. `gh api` is replaced by a stub.
 """
 
 from __future__ import annotations
@@ -31,14 +31,6 @@ def pull(number: int = 7, sha: str = SHA, merged: bool = True, labels: tuple[str
         "merged_at": "2026-12-01T10:00:00Z" if merged else None,
         "merge_commit_sha": sha,
         "labels": [{"name": name} for name in labels],
-    }
-
-
-def runs(*items: tuple[str, str | None, str]) -> dict:
-    """A check-runs answer from (status, conclusion, started_at) triples."""
-    return {
-        "total_count": len(items),
-        "check_runs": [{"status": s, "conclusion": c, "started_at": t} for s, c, t in items],
     }
 
 
@@ -87,37 +79,6 @@ def test_pr_from_without_pull_requests_is_none() -> None:
 
 def test_pr_from_with_another_sha_is_none() -> None:
     assert release.pr_from([pull(sha="b" * 40)], SHA) is None
-
-
-@pytest.mark.parametrize(
-    ("check_runs", "state"),
-    [
-        (runs(), "missing"),
-        ({}, "missing"),
-        (runs(("queued", None, "")), "wait"),
-        (runs(("in_progress", None, "2026-12-01T10:00:00Z")), "wait"),
-        (runs(("completed", "success", "2026-12-01T10:00:00Z")), "success"),
-        (runs(("completed", "failure", "2026-12-01T10:00:00Z")), "failure"),
-        (runs(("completed", "cancelled", "2026-12-01T10:00:00Z")), "cancelled"),
-        (runs(("completed", None, "2026-12-01T10:00:00Z")), "missing"),
-    ],
-)
-def test_tox_state(check_runs: dict, state: str) -> None:
-    assert release.tox_state(check_runs) == state
-
-
-def test_tox_state_takes_the_latest_run() -> None:
-    old_red_new_green = runs(
-        ("completed", "failure", "2026-12-01T10:00:00Z"),
-        ("completed", "success", "2026-12-01T11:00:00Z"),
-    )
-    old_green_new_running = runs(
-        ("completed", "success", "2026-12-01T10:00:00Z"),
-        ("in_progress", None, "2026-12-01T11:00:00Z"),
-    )
-    assert release.tox_state(old_red_new_green) == "success"
-    assert release.tox_state(old_green_new_running) == "wait"
-    assert release.tox_state(runs(("completed", "success", "t1"), ("queued", None, ""))) == "wait"
 
 
 def test_star_bullets_and_a_lower_case_heading_count() -> None:
@@ -213,61 +174,6 @@ def test_find_pr_uses_a_random_delimiter(env: Path, monkeypatch: pytest.MonkeyPa
     release.main(["find-pr"])
     delims = [line.split("<<", 1)[1] for line in env.read_text(encoding="utf-8").splitlines() if "<<" in line]
     assert len(delims) == 2 and delims[0] != delims[1]
-
-
-def stub_polls(monkeypatch: pytest.MonkeyPatch, answers: list[dict]) -> list[str]:
-    """Answer `gh api` from `answers`, skip the sleeps, and return the paths asked for."""
-    asked: list[str] = []
-    feed = iter(answers)
-    monkeypatch.setattr(release, "gh_api", lambda path: asked.append(path) or next(feed))
-    monkeypatch.setattr(release.time, "sleep", lambda seconds: None)
-    return asked
-
-
-def test_wait_tox_succeeds_after_waiting(
-    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    answers = [runs(), runs(("in_progress", None, "t1")), runs(("completed", "success", "t1"))]
-    asked = stub_polls(monkeypatch, answers)
-    assert release.main(["wait-tox"]) == 0
-    assert asked == [f"repos/tally/tally/commits/{SHA}/check-runs?check_name=tox&filter=latest"] * 3
-    assert "::error::" not in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "timed_out", "skipped", "neutral"])
-def test_wait_tox_stops_on_any_other_conclusion(
-    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], conclusion: str
-) -> None:
-    asked = stub_polls(monkeypatch, [runs(("completed", conclusion, "t1"))] * 5)
-    assert release.main(["wait-tox"]) == 1
-    assert len(asked) == 1
-    assert capsys.readouterr().out == f"::error::not releasing: tox on {SHA} is '{conclusion}'\n"
-
-
-def test_wait_tox_times_out_without_a_run(
-    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    asked = stub_polls(monkeypatch, [runs()] * release.TOX_POLLS)
-    assert release.main(["wait-tox"]) == 1
-    assert len(asked) == release.TOX_POLLS == 40
-    assert capsys.readouterr().out == f"::error::not releasing: tox on {SHA} is 'missing'\n"
-
-
-def test_wait_tox_times_out_while_running(
-    env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    stub_polls(monkeypatch, [runs(("in_progress", None, "t1"))] * 3)
-    assert release.wait_tox(polls=3, seconds=0) == 1
-    assert capsys.readouterr().out == f"::error::not releasing: tox on {SHA} is 'still running'\n"
-
-
-def test_wait_tox_sleeps_between_polls_only(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    slept: list[float] = []
-    feed = iter([runs(), runs(), runs(("completed", "success", "t1"))])
-    monkeypatch.setattr(release, "gh_api", lambda path: next(feed))
-    monkeypatch.setattr(release.time, "sleep", slept.append)
-    assert release.wait_tox() == 0
-    assert slept == [release.TOX_POLL_SECONDS] * 2 and release.TOX_POLL_SECONDS == 30
 
 
 def test_dry_run_reads_the_environment(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
