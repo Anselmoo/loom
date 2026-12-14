@@ -508,9 +508,12 @@ def problems_of(record: dict, repo: Path, root: Path, require_verdict: bool) -> 
     if stale:
         found.append(f"stale: {len(stale)} file(s) changed after close, e.g. {stale[0]}; close again")
     if require_verdict:
-        verdict = record.get("verdict", {}).get("value")
-        if verdict != "PASS":
-            found.append(f"verdict is {verdict or 'missing'}, PASS required")
+        verdict = record.get("verdict", {})
+        value = verdict.get("value")
+        if verdict and not judges_current_close(verdict, after):
+            found.append("verdict judged an earlier close; PASS on this close required")
+        elif value != "PASS":
+            found.append(f"verdict is {value or 'missing'}, PASS required")
     return found
 
 

@@ -133,10 +133,10 @@ def test_non_blocking_verdict_on_the_current_close_seals(repo: Path, tmp_path: P
     assert loom.main(["seal", BEAD]) == 0
 
 
-def legacy_verdict(repo: Path, at: str) -> None:
+def legacy_verdict(repo: Path, at: str, value: str = "BLOCKING") -> None:
     """A verdict written before `after_at` existed: value, sha and at only."""
     text = (repo / RECORD).read_text()
-    (repo / RECORD).write_text(text + f'\n[verdict]\nvalue = "BLOCKING"\nsha = "abc"\nat = "{at}"\n')
+    (repo / RECORD).write_text(text + f'\n[verdict]\nvalue = "{value}"\nsha = "abc"\nat = "{at}"\n')
 
 
 @pytest.mark.parametrize(
@@ -157,3 +157,51 @@ def test_legacy_verdict_counts_for_the_close_it_follows(
         assert loom.main(["seal", BEAD]) == 1
     assert verdict(tmp_path, "PASS") == second_verdict
     assert loom.main(["seal", BEAD]) == seal
+
+
+def check_require_verdict(repo: Path) -> int:
+    """Commit the evidence, as the close flow does, then run the CI gate with --require-verdict."""
+    git(repo, "add", "loom")  # the evidence only; the verifier reports lie loose in the toy repo
+    git(repo, "commit", "-qm", "docs: evidence")
+    return loom.main(["check", "--base", "main", "--bead", BEAD, "--require-verdict"])
+
+
+def test_check_refuses_a_pass_that_judged_an_earlier_close(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    claimed_and_closed(repo)
+    assert verdict(tmp_path, "PASS") == 0
+    assert loom.main(["close", BEAD]) == 0
+    capsys.readouterr()
+    assert check_require_verdict(repo) == 1
+    assert "verdict judged an earlier close; PASS on this close required" in capsys.readouterr().out
+
+
+def test_check_accepts_a_pass_on_the_second_close(repo: Path, tmp_path: Path) -> None:
+    claimed_and_closed(repo)
+    assert verdict(tmp_path, "PASS") == 0
+    assert loom.main(["close", BEAD]) == 0
+    assert verdict(tmp_path, "PASS") == 0
+    assert check_require_verdict(repo) == 0
+
+
+@pytest.mark.parametrize(("offset", "code"), [(0, 0), (1, 0), (-1, 1)], ids=["at-equals", "after", "before"])
+def test_check_reads_a_legacy_pass_as_before(repo: Path, offset: int, code: int) -> None:
+    """A legacy PASS without after_at counts for the close it follows (verdict.at >= after.at)."""
+    assert loom.main(["open", BEAD, "--run", FAILING_TEST]) == 0
+    built(repo)
+    assert loom.main(["close", BEAD]) == 0
+    after = dt.datetime.fromisoformat(record(repo)["after"]["at"].replace("Z", "+00:00"))
+    legacy_verdict(repo, (after + dt.timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M:%SZ"), "PASS")
+    assert check_require_verdict(repo) == code
+
+
+@pytest.mark.parametrize("value", ["CONCERNS", "BLOCKING"])
+def test_check_still_requires_pass_on_the_current_close(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], value: str
+) -> None:
+    claimed_and_closed(repo)
+    assert verdict(tmp_path, value) == 0
+    capsys.readouterr()
+    assert check_require_verdict(repo) == 1
+    assert f"verdict is {value}, PASS required" in capsys.readouterr().out
