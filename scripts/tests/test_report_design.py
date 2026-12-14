@@ -49,6 +49,19 @@ def test_trace_html_flow_one_chain_per_success_criterion(repo: Path) -> None:
     assert chains["SC-1"]["first_missing"] == 4  # no passing evidence yet: the evidence step is next
 
 
+def test_trace_matrix_lists_each_id_once_per_cell(repo: Path) -> None:
+    """A source line that names D-001 twice still shows one D-001 chip, in first-seen order."""
+    reqs = repo / "loom" / "requirements" / "io.md"
+    reqs.write_text(
+        reqs.read_text().replace(
+            "- source: SC-1, Q-01\n", "- source: SC-1, D-001, Q-01, D-001 (tally header), SC-1\n", 1
+        )
+    )
+    rows = {r["req"]: r for r in page_data(trace_page(repo))["matrix"]}
+    assert rows["REQ-IO-01"]["source"] == ["SC-1", "D-001", "Q-01"]
+    assert rows["REQ-IO-01"]["decisions"] == ["D-001"]
+
+
 def test_trace_html_flow_view_sankey_timeline_and_lineage(repo: Path) -> None:
     """SVG Sankey and timeline from loom.py, the lineage graph drawn by the page itself, offline."""
     html = trace_page(repo)
