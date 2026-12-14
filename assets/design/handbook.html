@@ -122,8 +122,8 @@ svg text{font-family:var(--font);fill:var(--ink)}
 <div class="wrap">
 <nav class="side" aria-label="Sections">
 <h4>Foundations</h4><a href="#principles">Principles</a><a href="#color">Color</a><a href="#type">Typography</a><a href="#layout">Layout and spacing</a><a href="#mode">Colour mode</a><a href="#voice">Voice and tone</a>
-<h4>Patterns</h4><a href="#p-summary">Summary before list</a><a href="#p-round">Decision round</a><a href="#p-chain">Chain per criterion</a>
-<h4>Components</h4><a href="#c-strip">State strip</a><a href="#c-item">Item card</a><a href="#c-choices">Choice buttons</a><a href="#c-chips">Chips</a><a href="#c-next">Next-step row</a><a href="#c-stage">Stage tile</a><a href="#c-mini">Mini graph</a><a href="#c-theme">Theme toggle</a>
+<h4>Patterns</h4><a href="#p-summary">Summary before list</a><a href="#p-round">Decision round</a><a href="#p-chain">Chain per criterion</a><a href="#p-chart">Chart with its data table</a>
+<h4>Components</h4><a href="#c-strip">State strip</a><a href="#c-item">Item card</a><a href="#c-choices">Choice buttons</a><a href="#c-chips">Chips</a><a href="#c-next">Next-step row</a><a href="#c-stage">Stage tile</a><a href="#c-mini">Mini graph</a><a href="#c-theme">Theme toggle</a><a href="#c-frame">Page frame</a><a href="#c-copy">Copy pattern</a><a href="#c-duration">Duration bars and event lanes</a>
 <h4>Build</h4><a href="#impl">Implementation prompt</a>
 </nav>
 <main>
@@ -344,12 +344,12 @@ details.next summary{display:grid;grid-template-columns:48px minmax(0,1fr) auto;
 </section>
 
 <section class="e" id="c-theme"><span class="kicker">Components</span><h2>Theme toggle</h2>
-<p>Top right on every page. Three segments, the active one filled ink.</p>
+<p>In the top bar of the page frame, after the page switch, with the visible label "Colour mode". Three segments, Auto, Light, Dark, the active one filled ink.</p>
 <div class="states"><figure><div class="theme"><button aria-pressed="true">Auto</button><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button></div><figcaption>default (Auto)</figcaption></figure><figure><div class="theme"><button aria-pressed="false">Auto</button><button aria-pressed="false" style="outline:2px solid var(--keep)">Light</button><button aria-pressed="false">Dark</button></div><figcaption>focus-visible</figcaption></figure></div>
-<pre>&lt;div class="theme" role="group" aria-label="Colour mode"&gt;&lt;button data-t="auto"&gt;Auto&lt;/button&gt;&lt;button data-t="light"&gt;Light&lt;/button&gt;&lt;button data-t="dark"&gt;Dark&lt;/button&gt;&lt;/div&gt;
-&lt;script&gt;{const r=document.documentElement,K='loom-theme';const set=t=&gt;{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;
-document.querySelectorAll('.theme button').forEach(b=&gt;b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};
-let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=&gt;b.onclick=()=&gt;set(b.dataset.t));set(t)}&lt;/script&gt;</pre>
+<pre>&lt;div class="theme" role="group" aria-labelledby="theme-label"&gt;&lt;span id="theme-label"&gt;Colour mode&lt;/span&gt;&lt;span class="seg"&gt;&lt;button type="button" data-t="auto" aria-pressed="true"&gt;Auto&lt;/button&gt;&lt;button type="button" data-t="light" aria-pressed="false"&gt;Light&lt;/button&gt;&lt;button type="button" data-t="dark" aria-pressed="false"&gt;Dark&lt;/button&gt;&lt;/span&gt;&lt;/div&gt;
+&lt;script&gt;
+{const r=document.documentElement,K='loom-theme';const set=t=&gt;{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('.theme button').forEach(b=&gt;b.setAttribute('aria-pressed',String(b.dataset.t===t)));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=new URLSearchParams(location.search).get('theme')||localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=&gt;b.onclick=()=&gt;set(b.dataset.t));set(t)}
+&lt;/script&gt;</pre>
 </section>
 
 <section class="e" id="impl"><span class="kicker">Build</span><h2>Implementation prompt — copy this into your coding agent</h2>
@@ -418,6 +418,46 @@ ACCEPTANCE (testable)
 - Pages load nothing from the network.</pre>
 </section>
 </main></div>
+<section class="e" id="c-frame"><span class="kicker">Components</span><h2>Page frame</h2>
+<p>One frame around every report page, so TRACE and METRICS read as one product. It lives once in <code>assets/page-frame.html</code>; <code>report.frame()</code> fills it. Reference: <code>metrics-reference.html</code>.</p>
+<p>Anatomy, top to bottom: skip link, Selvedge header band, top bar ("loom · tally", the page switch "Trace · Metrics", the colour mode toggle), H1, meta line, page content, footer line, Selvedge footer, live region.</p>
+<div class="demo"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span style="font:12.5px var(--mono);color:var(--mut)">loom · tally</span><span style="font-size:14px;color:var(--mut)"><span style="text-decoration:underline">Trace</span> · <b style="color:var(--ink)">Metrics</b></span><span style="margin-left:auto;font-size:13px;color:var(--mut)">Colour mode</span><div class="theme"><button aria-pressed="true">Auto</button><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button></div></div>
+<p style="font-size:14px;color:var(--mut);margin-top:10px">tally · <code>loom/</code> · generated 2026-12-14 09:12 by <code>loom.py metrics --html</code></p></div>
+<p class="a11y"><b>Accessibility.</b> Landmarks <code>header</code>, <code>main</code> and <code>footer</code>; the skip link jumps to <code>main</code>. The current page is a span with <code>aria-current="page"</code>, the other a link. Header and footer art are <code>aria-hidden</code>. One <code>role=status</code> live region takes copy, filter and highlight messages.</p>
+<div class="dd"><div class="do"><div class="t">Do</div>Put a new page into the frame and add it to the page switch.<div class="why">The reader keeps one top bar and one toggle on every page.</div></div><div class="dont"><div class="t">Don't</div>Copy the shared CSS block into a page and change it there.<div class="why">The block is byte-identical on every framed page; a test holds it to the reference.</div></div></div>
+<pre>&lt;nav class="pages" aria-label="loom pages"&gt;&lt;a href="TRACE.html"&gt;Trace&lt;/a&gt;&lt;span aria-hidden="true"&gt;·&lt;/span&gt;&lt;span aria-current="page"&gt;Metrics&lt;/span&gt;&lt;/nav&gt;
+&lt;p class="meta"&gt;tally · &lt;code&gt;loom/&lt;/code&gt; · generated 2026-12-14 09:12 by &lt;code&gt;loom.py metrics --html&lt;/code&gt;&lt;/p&gt;
+&lt;footer class="page"&gt;&lt;p&gt;Written by loom.py metrics --html from git log, evidence records, the override log and friction.md. No model, no network.&lt;/p&gt;&lt;/footer&gt;</pre>
+</section>
+
+<section class="e" id="c-copy"><span class="kicker">Components</span><h2>Copy pattern</h2>
+<p>Wherever a page names the next command: the command in mono, a Copy button beside it.</p>
+<div class="demo"><span style="display:inline-flex;gap:6px;align-items:center"><code class="cmd">/loom:loom-claim tally-13</code><button class="md-export-btn" style="font:14px var(--font)">Copy</button></span></div>
+<p class="a11y"><b>Accessibility.</b> The button is named "Copy /loom:loom-claim tally-13" and writes "Copied …" into the live region. It sits outside any <code>&lt;summary&gt;</code>, because a control inside a summary is invalid.</p>
+<pre>&lt;span class="act"&gt;&lt;code class="cmd"&gt;/loom:loom-claim tally-13&lt;/code&gt;&lt;button type="button" class="btn" data-copy="/loom:loom-claim tally-13" aria-label="Copy /loom:loom-claim tally-13"&gt;Copy&lt;/button&gt;&lt;/span&gt;</pre>
+</section>
+
+<section class="e" id="p-chart"><span class="kicker">Patterns</span><h2>Chart with its data table</h2>
+<p>Every METRICS chart is a picture plus a folded table with the same rows. The table is the keyboard and screen-reader route, so the chart takes no tab stop.</p>
+<ul>
+<li>The <code>svg</code> is <code>role=img</code>, named by its heading (<code>aria-labelledby</code>) and described by its one-sentence <code>figcaption</code> (<code>aria-describedby</code>). The caption names the table.</li>
+<li>Points, bars and ticks carry <code>data-tip</code> for a mouse-only tooltip; none has a <code>tabindex</code>.</li>
+<li>The table sits in <code>&lt;details class="data"&gt;</code>, its summary says the row count ("Data: commits (102 rows)"). Inside: a focusable scroll region labelled by the caption, <code>th scope</code> on header and row cells.</li>
+<li>A category chip hides its layer, its column and the rows with no lines left; summaries and captions say "n of m rows".</li>
+</ul>
+<pre>&lt;figure&gt;&lt;svg id="area" role="img" aria-labelledby="h-area" aria-describedby="cap-area"&gt;…&lt;/svg&gt;&lt;figcaption id="cap-area"&gt;…The table "Data: commits" lists every commit.&lt;/figcaption&gt;&lt;/figure&gt;
+&lt;details class="data"&gt;&lt;summary id="s-commits"&gt;Data: commits (102 rows)&lt;/summary&gt;&lt;div class="tablewrap" role="region" aria-labelledby="c-commits" tabindex="0"&gt;&lt;table&gt;&lt;caption id="c-commits"&gt;…&lt;/caption&gt;…&lt;/table&gt;&lt;/div&gt;&lt;/details&gt;</pre>
+</section>
+
+<section class="e" id="c-duration"><span class="kicker">Components</span><h2>Duration bars and event lanes</h2>
+<p>Duration bars answer "which beads took longest, and how much was waiting?": one bar each, longest first, the wait before the first product commit hatched, the duration at the bar end, a parked one ending in two red strokes. A click highlights one bead in every chart and shows "Clear highlight"; the tables stay as they are.</p>
+<div class="demo"><svg viewBox="0 0 420 60" role="img" aria-label="Two duration bars: tally-8 6 h 35 min, a third of it waiting; tally-13 parked after 2 h"><defs><pattern id="hb-lead" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--card)"/><line x1="0" y1="0" x2="0" y2="6" stroke-width="2" style="stroke:var(--mut)"/></pattern></defs>
+<text x="70" y="18" text-anchor="end" font-size="12" style="font-family:var(--mono)">tally-8</text><rect x="78" y="7" width="250" height="14" rx="3" style="fill:var(--open);stroke:var(--mut);stroke-width:.6"/><rect x="78" y="7" width="85" height="14" rx="3" fill="url(#hb-lead)"/><text x="334" y="18" font-size="12" style="fill:var(--mut)">6 h 35 min</text>
+<text x="70" y="44" text-anchor="end" font-size="12" style="font-family:var(--mono)">tally-13</text><rect x="78" y="33" width="80" height="14" rx="3" style="fill:var(--open);stroke:var(--mut);stroke-width:.6"/><path d="M159 31l-4 18M164 31l-4 18" style="stroke:var(--risk-h);stroke-width:2"/><text x="174" y="44" font-size="12" style="fill:var(--mut)">2 h 00 min · parked</text></svg></div>
+<p>Event lanes answer "what happened during the run?": one thin lane per kind that occurs, its label with the count, a short tick per event. Quiet stretches over 2 hours shrink to a fixed gap labelled "N h quiet". The verdicts of all closes sit right of the close lane ("9 PASS · 3 CONCERNS · 2 BLOCKING · 3 none"). Parks and overrides become one needs-you card, newest first, with the Copy pattern where a next command applies.</p>
+<p class="a11y"><b>Accessibility.</b> The highlight is mouse only; keyboard and screen-reader users read the same bead in its table row. The full event list lives only in the folded "Data: events" table, so there is no text list under the chart.</p>
+</section>
+
 <script type="text/plain" id="md-source"># loom page design — rationale
 
 ## Philosophy
@@ -439,7 +479,10 @@ Steps 4, 8, 12, 16, 24, 32 px; max width 1060-1120 px; radius 8 px for cards, fu
 Auto (default, follows the system), Light, Dark via light-dark() tokens and data-theme on html, stored in localStorage "loom-theme".
 
 ## Components
-State strip, item card, choice buttons, chips, next-step row, stage tile, mini graph, theme toggle. Each has a focus ring (2px keep), never shows state by colour alone, and uses native elements (button, details/summary) for keyboard support.
+State strip, item card, choice buttons, chips, next-step row, stage tile, mini graph, theme toggle, page frame, copy pattern, duration bars and event lanes. Each has a focus ring (2px keep), never shows state by colour alone, and uses native elements (button, details/summary) for keyboard support.
+
+## Page frame and METRICS
+Every report page sits in one frame: Selvedge header, top bar with "Trace · Metrics" and the colour mode toggle, H1, meta line, footer line, live region. METRICS charts are role=img pictures named by their heading and described by a one-sentence caption; the folded Data tables are the keyboard and screen-reader route. Records start hidden in the added-lines chart; beads show as duration bars, longest first; events as one lane per kind with quiet stretches cut.
 
 ## Voice and content
 Do: "3 requirements wait for beads. Next: /loom:loom-work-packages". Don't: 3 lines of "req-without-bead · ... create one or mark it deferred".

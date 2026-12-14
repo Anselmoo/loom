@@ -21,7 +21,7 @@
 #### Operable
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl and Meta with any key, and Shift with an arrow, Home or End, stay with the browser. Enter/Space (also with Shift, as on a native button) shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl and Meta with any key, and Shift with an arrow, Home or End, stay with the browser. Enter/Space (also with Shift, as on a native button) shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS (accepted standard, 2026-12-14): chart points, duration bars and event ticks are not focusable. Each chart is `role=img`, named by its heading and described by its one-sentence caption (`aria-describedby`), which names its "Data:" table. Those tables (caption, `th scope` on header and row cells, focusable labelled scroll region, row count in the summary) are the keyboard and screen-reader route. |
 | 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
 | 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | FIXED: buttons are at least 24×24 px; TRACE, QUESTIONS and METRICS give 44 px hit areas on touch via `@media (pointer:coarse)`. |
 | 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
@@ -60,9 +60,14 @@
 | Choice buttons (accept/keep/later) | yes | toggles, aria-pressed | — | — |
 | "What needs doing" rows (details) | yes | open/close | — | — |
 | Flow DAG nodes | one stop: the current node (the first on load); the SVG is no stop | show chain | resets | previous/next node; Home/End first/last; Tab out and back returns to the same node |
-| Metrics charts (points, pins) | no: hover only | — | — | — |
+| Metrics charts (points, bars, ticks) | no: hover only; a click on a bar highlights that bead in every chart, mouse only, tables unchanged | — | — | — |
+| Metrics category chips (4) | yes | show or hide the category in charts and tables, aria-pressed, live message | — | — |
+| Metrics "Clear highlight" | yes, only while a highlight is set | clears it, live message | — | — |
+| Metrics park and override cards | one "more" summary per long reason, one Copy per open park | open the full reason; copy the next command | — | — |
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy; the live region announces "Copied /loom:…" (the button label stays "Copy") | — | — |
+
+Measured with headless Chrome on a generated METRICS.html (a synthetic tally run at scale): 16 tab stops by default, 19 with every fold open. The count grows only with park and override cards, never with commits, beads or closes. Order: skip link, Trace, Auto, Light, Dark, four category chips, each Data summary, then each card's "more" and Copy.
 
 Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still show a lineage node's chain. Strip links keep the browser's Enter (Shift+Enter opens a new window); the strip adds only Space, which follows the link.
 
