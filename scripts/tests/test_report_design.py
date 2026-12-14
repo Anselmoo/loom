@@ -173,20 +173,43 @@ def tally_metrics_page() -> str:
     return metrics_page.render(Path("tally"), Path("loom"), data)
 
 
-def test_metrics_page_one_tab_stop_per_chart() -> None:
-    """WCAG 2.1.1/2.4.3: chart points and pins rove; none is a static tab stop of its own."""
+def test_metrics_page_charts_are_images_with_no_focusable_children() -> None:
+    """Points and pins are mouse-only; each chart is role=img with a one-sentence summary of its data."""
     page = tally_metrics_page()
     items = re.findall(r'<(?:circle class="pt"|g class="pin")[^>]*>', page)
     assert len(items) == 4
-    assert all('tabindex="-1"' in tag for tag in items), items
-    assert 'tabindex="0"' not in page
+    assert not any("tabindex" in tag for tag in items), items
+    svgs = re.findall(r'<svg viewBox[^>]*aria-describedby="([^"]+)"[^>]*>', page)
+    assert svgs == ["data-commits", "data-beads", "data-events"]
+    for tag in re.findall(r"<svg viewBox[^>]*>", page):
+        assert 'role="img"' in tag, tag
+        svg = page[page.index(tag) : page.index("</svg>", page.index(tag))]
+        assert "tabindex" not in svg, "a role=img chart contains a focusable child"
+    assert 'aria-label="Cumulative added lines over 2 commits: code 4, tests 2, prose 0, records 0."' in page
+    assert 'aria-label="1 bead from claim to close, 1 closed."' in page
+    assert 'aria-label="2 events on the time axis: close 1, friction 1."' in page
     script = page.split("<script>")[-1]
-    assert ROVE.search(script) and re.search(
-        r"svg\"\)\]\.map\(s=>rove\(s,\[\.\.\.s\.querySelectorAll\(\"\.pt,\.pin\"\)", script
-    ), "one shared helper, applied to every chart"
-    for key in ROVE_KEYS:
-        assert key in script, key
-    assert '"focus"' in script, "focusing a point still shows its tooltip"
+    assert not ROVE.search(script) and '"focus"' not in script, "tooltips stay mouse-only"
+    tip = re.search(r'<div id="tip"[^>]*>', page)
+    assert tip and "role=" not in tip.group(0)
+
+
+def test_metrics_page_data_tables_are_the_keyboard_route() -> None:
+    """Each Data disclosure says its row count; tables carry a caption, column scopes and a labelled scroll stop."""
+    page = tally_metrics_page()
+    for ident, summary, caption, rows in (
+        ("data-commits", "Data: 2 commits", "Added lines per commit", 2),
+        ("data-beads", "Data: 1 bead", "Beads from claim to close", 1),
+        ("data-events", "Data: 2 events", "Events on the time axis", 2),
+    ):
+        block = re.search(rf'<details id="{ident}"><summary>{summary}</summary>(.*?)</details>', page, re.S)
+        assert block, ident
+        body = block.group(1)
+        assert body.startswith(f'<div class="scroll" role="region" tabindex="0" aria-label="{caption}"><table>')
+        assert f"<caption>{caption}</caption>" in body
+        assert "<th>" not in body and '<th scope="col">' in body
+        assert body.count("<tr>") == rows + 1, ident
+    assert page.count('tabindex="0"') == 3, "the three scroll regions are the only tab stops besides buttons"
 
 
 def test_metrics_page_buttons_at_least_24px() -> None:

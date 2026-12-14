@@ -2,7 +2,8 @@
 
 Reads only what exists: the run's commits (git log --numstat), the evidence records, the override
 log and the date-stamped lines of <root>/reports/friction.md. Inline SVG, loom.css tokens, a few
-lines of vanilla JS for hover, focus and filter; nothing is loaded from the network.
+lines of vanilla JS for hover and filter; nothing is loaded from the network. Charts are role=img
+with a one-sentence label; their "Data:" tables are the keyboard and screen-reader route.
 """
 
 from __future__ import annotations
@@ -259,13 +260,14 @@ def area_chart(data: dict, axis: Axis) -> str:
         tip = f"{c['subject']} — {split}"
         cx, cy = axis.x(c["at"]), y(sum(cum[i].values()))
         dots.append(
-            f'<circle class="pt" tabindex="-1" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
+            f'<circle class="pt" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
             f'data-tip="{_esc(tip)}"><title>{_esc(tip)}</title></circle>'
         )
     svg_h = top + height + 24
+    split = ", ".join(f"{cat} {cum[-1][cat]}" for cat in CATS)
+    label = f"Cumulative added lines over {_count(len(rows), 'commit')}: {split}."
     return (
-        f'<svg viewBox="0 0 {W} {svg_h}" role="group" '
-        'aria-label="Cumulative added lines per category over time; arrow keys move between commits">'
+        f'<svg viewBox="0 0 {W} {svg_h}" role="img" aria-label="{_esc(label)}" aria-describedby="data-commits">'
         f"{_patterns()}{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>"
     )
 
@@ -309,8 +311,10 @@ def bead_chart(data: dict, axis: Axis) -> str:
             )
         out.append(f'<g data-bead="{_esc(b["id"])}">{"".join(parts)}</g>')
     h = 8 + len(rows) * row_h + 24
+    closed = sum(1 for b in rows if b["close"])
+    label = f"{_count(len(rows), 'bead')} from claim to close, {closed} closed."
     return (
-        f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="Each bead from claim to close">'
+        f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="{_esc(label)}" aria-describedby="data-beads">'
         f"{_patterns()}{''.join(out)}{axis.ticks(h - 24)}</svg>"
     )
 
@@ -326,13 +330,15 @@ def pin_chart(data: dict, axis: Axis) -> str:
     for i, p in enumerate(pins):
         x, y = axis.x(p["at"]), 14 + (i % 3) * 20
         out.append(
-            f'<g class="pin" tabindex="-1" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
+            f'<g class="pin" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
             f'data-tip="{_esc(p["text"])}" transform="translate({x:.1f},{y})">'
             f'<circle r="8" class="k-{p["kind"]}"/><text text-anchor="middle" y="4" class="pm">'
             f"{PIN_MARK[p['kind']]}</text><title>{_esc(p['kind'])}: {_esc(p['text'])}</title></g>"
         )
+    kinds = ", ".join(f"{kind} {n}" for kind in PIN_MARK if (n := sum(1 for p in pins if p["kind"] == kind)))
+    label = f"{_count(len(pins), 'event')} on the time axis: {kinds}."
     return (
-        f'<svg viewBox="0 0 {W} 100" role="group" aria-label="Events on the time axis; arrow keys move between events">'
+        f'<svg viewBox="0 0 {W} 100" role="img" aria-label="{_esc(label)}" aria-describedby="data-events">'
         f"{''.join(out)}{axis.ticks(76)}</svg>"
     )
 
@@ -340,10 +346,19 @@ def pin_chart(data: dict, axis: Axis) -> str:
 # ---------------------------------------------------------------- page
 
 
-def _table(head: list[str], rows: list[list[object]]) -> str:
-    th = "".join(f"<th>{_esc(h)}</th>" for h in head)
+def _count(n: int, word: str) -> str:
+    """'1 commit', '2 commits': the count a chart label or a Data summary says."""
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _table(caption: str, head: list[str], rows: list[list[object]]) -> str:
+    """A data table in a focusable, labelled scroll region: the keyboard and screen-reader route to a chart."""
+    th = "".join(f'<th scope="col">{_esc(h)}</th>' for h in head)
     body = "".join("<tr>" + "".join(f"<td>{_esc(c)}</td>" for c in r) + "</tr>" for r in rows)
-    return f"<table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>"
+    return (
+        f'<div class="scroll" role="region" tabindex="0" aria-label="{_esc(caption)}"><table>'
+        f"<caption>{_esc(caption)}</caption><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>"
+    )
 
 
 def render(repo: Path, root: Path, data: dict) -> str:
@@ -395,10 +410,19 @@ def render(repo: Path, root: Path, data: dict) -> str:
         beads=bead_chart(data, axis),
         pins=pin_chart(data, axis),
         pin_list=pin_list or '<li class="mut">none</li>',
-        t_commits=_table(["time", "commit", "subject", *CATS], commit_rows),
-        t_beads=_table(["bead", "claim", "close", "park", "lead", "closes", "off-scope", "verdict", *CATS], bead_rows),
+        n_commits=_count(len(data["commits"]), "commit"),
+        n_beads=_count(len(data["beads"]), "bead"),
+        n_pins=_count(len(data["pins"]), "event"),
+        t_commits=_table("Added lines per commit", ["time", "commit", "subject", *CATS], commit_rows),
+        t_beads=_table(
+            "Beads from claim to close",
+            ["bead", "claim", "close", "park", "lead", "closes", "off-scope", "verdict", *CATS],
+            bead_rows,
+        ),
         t_pins=_table(
-            ["time", "kind", "bead", "text"], [[p[k] for k in ("at", "kind", "bead", "text")] for p in data["pins"]]
+            "Events on the time axis",
+            ["time", "kind", "bead", "text"],
+            [[p[k] for k in ("at", "kind", "bead", "text")] for p in data["pins"]],
         ),
     )
 

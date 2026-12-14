@@ -17,12 +17,12 @@ svg{{width:100%;height:auto;overflow:visible}} svg text{{font-family:var(--font)
 .pin circle{{stroke:var(--ink);stroke-width:1}} .pin .pm{{font:700 10px var(--mono);fill:var(--on-fill)}}
 .k-close{{fill:var(--take)}} .k-park{{fill:var(--risk-m)}} .pin .k-park+.pm{{fill:var(--on-amber)}} .k-override{{fill:var(--keep)}}
 .k-off-scope{{fill:var(--risk-h)}} .k-friction{{fill:var(--later)}}
-.pin:focus,.pt:focus{{outline:3px solid var(--keep);outline-offset:2px}}
 .chips{{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}}
 .chip{{font:13px var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:3px 10px;cursor:pointer}}
 .chip[aria-pressed=false]{{opacity:.45;text-decoration:line-through}} .chip i{{display:inline-block;width:10px;height:10px;margin-right:5px}}
 .off{{display:none}} #tip{{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:4px;max-width:420px;display:none}}
 table{{border-collapse:collapse;font-size:13px;width:100%}} th,td{{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}}
+.scroll{{overflow-x:auto}} caption{{text-align:left;font-size:13px;color:var(--mut);padding:4px 0}}
 ul.pins{{font-size:14px;padding-left:18px}} .theme{{float:right}} .theme button{{font:12px var(--font)}}
 button{{min-height:24px;min-width:24px}}
 @media (pointer:coarse){{.chip,.theme button{{min-height:44px;min-width:44px}}}}
@@ -32,28 +32,18 @@ button{{min-height:24px;min-width:24px}}
 <div class="nums">{cards}</div>
 <div class="chips" role="group" aria-label="Filter">{chips}</div>
 <h2>Added lines over time</h2><div class="panel">{area}
-<details><summary>Data: commits</summary>{t_commits}</details></div>
+<details id="data-commits"><summary>Data: {n_commits}</summary>{t_commits}</details></div>
 <h2>Beads from claim to close</h2><p class="mut">Hatched: the lead before the first product commit. Two strokes: parked.</p>
-<div class="panel">{beads}<details><summary>Data: beads</summary>{t_beads}</details></div>
+<div class="panel">{beads}<details id="data-beads"><summary>Data: {n_beads}</summary>{t_beads}</details></div>
 <h2>Events</h2><p class="mut">C close · P park · O override · S off-scope · F friction</p>
-<div class="panel">{pins}<ul class="pins">{pin_list}</ul><details><summary>Data: events</summary>{t_pins}</details></div>
-</main><div id="tip" role="status"></div>
+<div class="panel">{pins}<ul class="pins">{pin_list}</ul><details id="data-events"><summary>Data: {n_pins}</summary>{t_pins}</details></div>
+</main><div id="tip" aria-hidden="true"></div>
 <script>
 const tip=document.getElementById("tip");
 const show=(e,el)=>{{tip.textContent=el.dataset.tip;tip.style.display="block";const r=el.getBoundingClientRect();tip.style.left=(r.left+12)+"px";tip.style.top=(r.top-34)+"px";}};
-document.querySelectorAll("[data-tip]").forEach(el=>{{["mouseenter","focus"].forEach(t=>el.addEventListener(t,e=>show(e,el)));["mouseleave","blur"].forEach(t=>el.addEventListener(t,()=>tip.style.display="none"));}});
-/* roving tabindex: each chart is one tab stop; arrows, Home and End move between visible items (focus shows the tip) */
-const STEP={{ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}};
-const rove=(box,items)=>{{if(!items.length)return()=>{{}};const shown=()=>items.filter(x=>x.getClientRects().length);let cur=items[0];
-const take=el=>{{if(cur!==el)cur.setAttribute("tabindex","-1");cur=el;el.setAttribute("tabindex","0");}};take(cur);
-box.addEventListener("focusin",e=>{{if(items.includes(e.target))take(e.target);}});
-box.addEventListener("keydown",e=>{{if(!items.includes(e.target)||e.altKey||e.ctrlKey||e.metaKey)return;const v=shown(),i=v.indexOf(e.target);
-const to=e.key==="Home"?0:e.key==="End"?v.length-1:e.key in STEP?i+STEP[e.key]:null;if(to===null||!v.length)return;
-e.preventDefault();const el=v[Math.max(0,Math.min(v.length-1,to))];take(el);el.focus();}});
-return()=>{{if(!cur.getClientRects().length){{const v=shown();if(v.length)take(v[0]);}}}};}};
-const syncs=[...document.querySelectorAll("svg")].map(s=>rove(s,[...s.querySelectorAll(".pt,.pin")]));
+document.querySelectorAll("[data-tip]").forEach(el=>{{el.addEventListener("mouseenter",e=>show(e,el));el.addEventListener("mouseleave",()=>tip.style.display="none");}});
 document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);
-document.querySelectorAll(`[data-${{b.dataset.f}}="${{CSS.escape(b.dataset.v)}}"]`).forEach(el=>el.classList.toggle("off",!on));syncs.forEach(f=>f());}});
+document.querySelectorAll(`[data-${{b.dataset.f}}="${{CSS.escape(b.dataset.v)}}"]`).forEach(el=>el.classList.toggle("off",!on));}});
 const theme=t=>{{if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=t;
 document.querySelectorAll(".theme button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));try{{localStorage.setItem("loom-theme",t)}}catch{{}}}};
 document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>theme(b.dataset.t));
