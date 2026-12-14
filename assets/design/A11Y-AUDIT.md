@@ -64,7 +64,7 @@
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy; the live region announces "Copied /loom:…" (the button label stays "Copy") | — | — |
 
-Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still activate the current item.
+Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still show a lineage node's chain. Strip links keep the browser's Enter (Shift+Enter opens a new window); the strip adds only Space, which follows the link.
 
 ### Screen Reader (expected, not yet tested on a device)
 | Element | Announced as | Issue |

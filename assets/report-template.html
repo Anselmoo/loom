@@ -121,7 +121,7 @@ const NEED = {
 };
 function cmd(c) { return c ? `<span class="cmd"><code>${esc(c)}</code><button data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>` : ""; }
 const STEP = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1};
-function rove(box, items, onEnter) {
+function rove(box, items, onEnter, keys = ["Enter", " "]) {
   if (!items.length) return;
   const shown = () => items.filter(x => x.getClientRects().length);
   let cur = items[0];
@@ -130,7 +130,7 @@ function rove(box, items, onEnter) {
   items.forEach(el => el.addEventListener("focus", () => take(el)));
   box.addEventListener("keydown", e => {
     if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (onEnter && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onEnter(e.target); return; }
+    if (onEnter && keys.includes(e.key)) { e.preventDefault(); onEnter(e.target); return; }
     if (e.shiftKey) return;
     const v = shown(), i = v.indexOf(e.target);
     const to = e.key === "Home" ? 0 : e.key === "End" ? v.length - 1 : e.key in STEP ? i + STEP[e.key] : null;
@@ -163,7 +163,7 @@ function render(d) {
   const state = r => r.loose.some(k => k !== "req-without-bead") ? "loose" : r.beads.length && r.beads.every(b => r.evidence[b] === "pass") ? "pass" : r.beads.length ? "open" : "none";
   const strip = document.getElementById("strip");
   strip.innerHTML = rows.map(r => `<a tabindex="-1" href="#r-${esc(r.req)}" data-s="${state(r)}" aria-label="${esc(r.req)}: ${esc(r.title)}, ${state(r)}"></a>`).join("");
-  rove(strip, [...strip.querySelectorAll("a")], a => a.click());
+  rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);
   document.getElementById("chains").innerHTML = f.chains.map(c => {
     const W = 880, dx = (W - 120) / (c.steps.length - 1);
     let g = "";

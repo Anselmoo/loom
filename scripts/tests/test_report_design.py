@@ -287,6 +287,15 @@ def test_trace_template_rove_adds_no_listener_that_makes_the_box_focusable() -> 
     assert re.search(r'items\.forEach\(el => el\.addEventListener\("focus"', rove.group(0))
 
 
+def test_trace_template_strip_leaves_enter_to_the_link() -> None:
+    """Strip links keep the browser's Enter (Shift+Enter opens a new window); rove adds only Space."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    assert re.search(r"function rove\(box, items, onEnter, keys = \[\"Enter\", \" \"\]\)", script)
+    assert re.search(r"onEnter && keys\.includes\(e\.key\)", script)
+    assert 'rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);' in script
+    assert "rove(svg, nodes, g => show(L.nodes[nodes.indexOf(g)]));" in script, "lineage keeps Enter and Space"
+
+
 def test_trace_template_rove_leaves_modified_keys_to_the_browser() -> None:
     """Alt, Ctrl and Meta with any key stay with the browser; Shift does only for arrows, Home and End.
 
