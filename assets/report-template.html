@@ -75,7 +75,7 @@ footer{margin-top:30px;color:var(--mut);font-size:13px}
   <p class="status" id="status"></p>
 
   <h2>Requirements at a glance</h2>
-  <nav class="strip" id="strip" aria-label="Requirements"></nav>
+  <nav class="strip" id="strip" aria-label="Requirements: the arrow keys, Home and End move between them"></nav>
   <div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
 
   <h2>One chain per goal</h2>
@@ -120,18 +120,16 @@ const NEED = {
   "friction-without-bead": ["", "Friction without a work package", "triage into beads or the next release", "/loom:loom-status"],
 };
 function cmd(c) { return c ? `<span class="cmd"><code>${esc(c)}</code><button data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>` : ""; }
-/* roving tabindex: the composite widget is one tab stop; arrows, Home and End move between visible items,
-   Enter and Space call onEnter. Returns sync(), which moves the stop off an item that became hidden. */
 const STEP = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1};
 function rove(box, items, onEnter) {
-  if (!items.length) return () => {};
+  if (!items.length) return;
   const shown = () => items.filter(x => x.getClientRects().length);
   let cur = items[0];
   const take = el => { if (cur !== el) cur.setAttribute("tabindex", "-1"); cur = el; el.setAttribute("tabindex", "0"); };
   take(cur);
-  box.addEventListener("focusin", e => { if (items.includes(e.target)) take(e.target); });
+  items.forEach(el => el.addEventListener("focus", () => take(el)));
   box.addEventListener("keydown", e => {
-    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (onEnter && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onEnter(e.target); return; }
     const v = shown(), i = v.indexOf(e.target);
     const to = e.key === "Home" ? 0 : e.key === "End" ? v.length - 1 : e.key in STEP ? i + STEP[e.key] : null;
@@ -140,7 +138,6 @@ function rove(box, items, onEnter) {
     const el = v[Math.max(0, Math.min(v.length - 1, to))];
     take(el); el.focus();
   });
-  return () => { if (!cur.getClientRects().length) { const v = shown(); if (v.length) take(v[0]); } };
 }
 function render(d) {
   if (!d) { document.getElementById("meta").textContent = "No data: open the TRACE.html that loom.py trace --html writes."; return; }

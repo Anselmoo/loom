@@ -130,8 +130,6 @@ def test_page_design_critique_priorities(repo: Path) -> None:
     assert 'confirm("Clear every choice?")' in review and '<button id="copy" disabled>' in review
 
 
-# ---------------------------------------------------------------- keyboard focus and target size
-
 ROVE = re.compile(r"(?:function rove\s*\(|const rove\s*=)")
 BUTTON_FLOOR = re.compile(r"(?<![\w-])button\{min-height:24px;min-width:24px\}")
 ROVE_KEYS = ("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End")
@@ -222,6 +220,24 @@ def test_metrics_page_data_tables_are_the_keyboard_route() -> None:
     assert page.count('tabindex="0"') == 3, "the three scroll regions are the only tab stops besides buttons"
 
 
+@pytest.mark.parametrize(("n", "said"), [(0, "0 commits"), (1, "1 commit"), (2, "2 commits")])
+def test_metrics_count_word_at_zero_one_and_two(n: int, said: str) -> None:
+    assert metrics_page._count(n, "commit") == said  # noqa: SLF001 - the helper behind every count label
+
+
+def test_metrics_page_empty_run_says_zero_rows() -> None:
+    """With nothing recorded, each Data disclosure says 0 and holds a table with only its header row."""
+    page = metrics_page.render(Path("tally"), Path("loom"), {"run": {}, "commits": [], "beads": [], "pins": []})
+    for ident, summary in (
+        ("data-commits", "Data: 0 commits"),
+        ("data-beads", "Data: 0 beads"),
+        ("data-events", "Data: 0 events"),
+    ):
+        block = re.search(rf'<details id="{ident}"><summary>{summary}</summary>(.*?)</details>', page, re.S)
+        assert block and block.group(1).count("<tr>") == 1, ident
+    assert "aria-describedby" not in page, "no chart is drawn, so nothing points at a table"
+
+
 def test_metrics_page_buttons_at_least_24px() -> None:
     """WCAG 2.5.8: theme and filter buttons are at least 24x24 px; 44 px on coarse pointers."""
     css = re.search(r"<style>(.*?)</style>", tally_metrics_page(), re.S)
@@ -244,6 +260,26 @@ def test_trace_template_one_tab_stop_per_widget() -> None:
     dag = re.search(r'<svg id="dag"[^>]*>', text)
     assert dag and "tabindex" not in dag.group(0), "the lineage svg is no extra tab stop"
     assert "arrow keys" in dag.group(0) and "Tab to a record" not in text
+    strip = re.search(r'<nav class="strip" id="strip"[^>]*>', text)
+    assert strip and "arrow keys" in strip.group(0)
+
+
+def test_trace_template_rove_adds_no_listener_that_makes_the_box_focusable() -> None:
+    """Chrome makes a bare <svg> with a focusin listener a tab stop; rove listens for focus on the items."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
+    assert rove
+    assert "focusin" not in rove.group(0) and "focusout" not in rove.group(0)
+    assert re.search(r'items\.forEach\(el => el\.addEventListener\("focus"', rove.group(0))
+
+
+def test_trace_template_rove_leaves_modified_keys_to_the_browser() -> None:
+    """Alt, Ctrl, Meta and Shift with an arrow, Home or End keep their browser meaning."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
+    assert rove
+    for mod in ("altKey", "ctrlKey", "metaKey", "shiftKey"):
+        assert f"e.{mod}" in rove.group(0), mod
 
 
 def test_trace_template_copy_button_outside_summary() -> None:
@@ -257,6 +293,7 @@ def test_trace_template_copy_button_outside_summary() -> None:
 
 
 def test_trace_template_buttons_at_least_24px() -> None:
+    """WCAG 2.5.8: theme and Copy buttons are at least 24x24 px; 44 px on coarse pointers."""
     css = own_css((ASSETS / "report-template.html").read_text())
     assert BUTTON_FLOOR.search(css)
     assert COARSE.search(css)

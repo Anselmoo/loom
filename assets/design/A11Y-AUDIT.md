@@ -21,9 +21,9 @@
 #### Operable
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`); arrows, Home and End move between nodes, Enter/Space shows the chain, Escape on the SVG resets. The trace state strip follows the same pattern. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl, Meta and Shift combinations stay with the browser. Enter/Space shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
 | 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
-| 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | Meets 24 px. Open: 44 px hit area on touch via `@media (pointer:coarse)`. |
+| 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | FIXED: buttons are at least 24×24 px; TRACE, QUESTIONS and METRICS give 44 px hit areas on touch via `@media (pointer:coarse)`. |
 | 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
 
 #### Understandable
@@ -34,7 +34,7 @@
 #### Robust
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 13 | "Copied" and "n accepted" changes are not announced | 4.1.3 | Major | Open: one `<div class="sr-only" role="status" aria-live="polite">` per page; copy and choice handlers write their message into it (`.sr-only` class is already in loom.css). |
+| 13 | "Copied" and "n accepted" changes are not announced | 4.1.3 | Major | FIXED: one `<div class="sr-only" role="status" aria-live="polite" id="live">` per page; copy and choice handlers write their message into it (TRACE: "Copied /loom:…"). |
 | — | Handbook heading order starts with sidebar h4 before h1 | 1.3.1 | (Minor, counted in 6) | Open: sidebar group titles as `<p>` inside `<nav aria-label="Sections">`. |
 | — | Selvedge demo had no landmark/h1 | 1.3.1 | — | FIXED: `<main>` + visually hidden h1. |
 
@@ -56,25 +56,27 @@
 | Element | Tab | Enter/Space | Escape | Arrows |
 |---|---|---|---|---|
 | Theme toggle (3 buttons) | yes | sets mode, aria-pressed | — | — (could be a radiogroup later) |
-| State strip (trace) | yes, one stop for the whole strip | jumps to item | — | previous/next item; Home/End first/last |
+| State strip (trace) | one stop: the current link (the first on load) | follows the link to its table row | — | previous/next link; Home/End first/last |
 | Choice buttons (accept/keep/later) | yes | toggles, aria-pressed | — | — |
 | "What needs doing" rows (details) | yes | open/close | — | — |
-| Flow DAG nodes | yes, one stop for the whole graph | show chain | resets | previous/next node; Home/End first/last |
+| Flow DAG nodes | one stop: the current node (the first on load); the SVG is no stop | show chain | resets | previous/next node; Home/End first/last; Tab out and back returns to the same node |
 | Metrics charts (points, pins) | no: hover only | — | — | — |
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy, label "Copied" 1.5 s | — | — |
+
+Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph.
 
 ### Screen Reader (expected, not yet tested on a device)
 | Element | Announced as | Issue |
 |---|---|---|
 | Strip item (trace) | "REQ-CHAIN-01: …, pass, link" | none after fix |
 | Flow node | "D-004, chain. Press Enter to show its chain, Escape to reset, button" | none after fix |
-| Copy feedback | nothing | #13 open |
+| Copy feedback | "Copied /loom:…" via the live region | none after fix (#13) |
 | Hero weave | "Woven field: requirements as warp, decisions as weft, image" | fine; header/footer are aria-hidden |
 
 ### Priority Fixes still open (for the report bead)
-1. **Live region for copy/choice feedback (#13)**: screen-reader users get no confirmation when they copy the answer block, which is the page's main action.
+1. Done: **live region for copy/choice feedback (#13)**.
 2. **lang="en" on generated question/review pages (#12)**: wrong pronunciation for every screen reader.
 3. **Handbook nav headings (—)** and **12 px text floor (#6)**.
-4. **44 px touch targets on coarse pointers (#10)** and **text next to every progress bar (#5)**.
+4. **Text next to every progress bar (#5)**; the 44 px touch targets (#10) are done.
 5. Manual pass: VoiceOver on macOS + 200 % zoom on all four pages before the report bead closes.
