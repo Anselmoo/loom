@@ -7,7 +7,9 @@ run scaled up ten times, so the tab-stop count can be shown not to grow with the
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -30,6 +32,7 @@ FOCUSABLE = re.compile(r"<(a\b[^>]*\shref|button|summary|input|select|textarea)\
 
 
 def iso(at: dt.datetime) -> str:
+    """A UTC time as the records write it: 2026-12-08T08:00:00Z."""
     return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -119,6 +122,7 @@ def tally_run(scale: int = 1, *, parks: int = 1, overrides: int = 2) -> dict:
 
 
 def page(data: dict | None = None) -> str:
+    """METRICS.html for `data` (default: one tally run), generated at a fixed time."""
     return metrics_page.render(Path("tally"), Path("tally/loom"), data or tally_run(), generated="2026-12-14T09:12:00Z")
 
 
@@ -127,10 +131,13 @@ def tab_stops(html: str) -> int:
     html = re.sub(r'<div class="grp" id="hl" hidden>.*?</div>', "", html, flags=re.S)
     html = re.sub(r"<script\b.*?</script>", "", html, flags=re.S)
     html = re.sub(r'(<details class="data"><summary[^>]*>.*?</summary>).*?</details>', r"\1", html, flags=re.S)
+    html = re.sub(
+        r'(<details class="cards-more"><summary>[^<]*</summary>)<ul class="rows">.*?</ul></details>',
+        r"\1",
+        html,
+        flags=re.S,
+    )
     return len(FOCUSABLE.findall(html))
-
-
-# ---------------------------------------------------------------- frame
 
 
 def test_frame_has_header_footer_page_switch_and_one_colour_mode_toggle() -> None:
@@ -208,9 +215,6 @@ def test_frame_never_reads_page_text_as_a_slot() -> None:
     assert "<p><!--FRAME_H1--> /*PAGE_CSS*/</p>" in html and "<h1>Where</h1>" in html
 
 
-# ---------------------------------------------------------------- added lines
-
-
 def test_records_are_hidden_by_default_and_the_chip_brings_them_back() -> None:
     html = page()
     chips = re.findall(r'<button type="button" class="fchip" data-cat="(\w+)" aria-pressed="(\w+)">', html)
@@ -242,9 +246,6 @@ def test_no_bead_filter_chips() -> None:
     html = page(tally_run(scale=3))
     assert 'data-f="bead"' not in html
     assert html.count('class="fchip"') == 4
-
-
-# ---------------------------------------------------------------- work packages
 
 
 def test_duration_chart_longest_first_with_wait_label_and_park_mark() -> None:
@@ -296,9 +297,6 @@ def test_highlight_is_mouse_only_and_never_filters_tables() -> None:
     script = html[html.index("/* METRICS page */") :]
     highlight = script[script.index("const setHighlight") : script.index("$('hl-clear')")]
     assert "tr.hidden" not in highlight and "applyFilter" not in highlight
-
-
-# ---------------------------------------------------------------- events
 
 
 def test_one_lane_per_occurring_kind_with_count() -> None:
@@ -408,9 +406,6 @@ def test_no_event_text_list_outside_the_data_table() -> None:
     assert html.count("a slow tally") == 2, "once as a tick tooltip, once in the Data: events table"
 
 
-# ---------------------------------------------------------------- structure
-
-
 def test_ids_are_unique() -> None:
     for data in (tally_run(), tally_run(scale=10), {"run": {}, "commits": [], "beads": [], "pins": []}):
         ids = re.findall(r'\sid="([^"]+)"', page(data))
@@ -455,7 +450,7 @@ def test_empty_run_says_zero_rows_and_draws_no_chart() -> None:
     assert "No commits in this run yet." in html and "No events yet." in html
 
 
-def test_tab_stops_are_bounded_by_cards_not_by_data() -> None:
+def test_tab_stops_do_not_grow_with_the_data() -> None:
     """skip, Trace, 3 theme, 4 chips, 3 Data summaries = 12, plus a "more" per card and a Copy per open park."""
     small, large = tally_run(), tally_run(scale=10)
     assert len(large["commits"]) == 10 * len(small["commits"])
@@ -527,9 +522,9 @@ def test_axis_labels_never_overlap_on_many_short_stretches() -> None:
     segs = metrics_page.broken_axis(_times(*(180 * k for k in range(12))), 130, 640)
     assert len(segs) == 12
     svg = metrics_page.axis_marks(segs, 100)
-    for row in ("120", "132"):
+    for row in ("120",):
         lefts = []
-        for x, anchor in re.findall(rf'<text x="([\d.]+)" y="{row}"(?: text-anchor="(\w+)")?', svg):
+        for x, anchor in re.findall(rf'<text x="([\d.]+)" y="{row}"(?: text-anchor="(\w+)")? class="sub">', svg):
             shift = {"middle": metrics_page.LABEL_W / 2, "end": metrics_page.LABEL_W}.get(anchor, 0)
             lefts.append(float(x) - shift)
         assert lefts, row
@@ -601,3 +596,274 @@ def test_event_caption_for_one_event_and_one_minute(minutes: tuple[float, ...], 
     segs = metrics_page.broken_axis(_times(*minutes), 130, 640)
     assert metrics_page.event_caption(pins, segs).startswith(said)
     assert metrics_page.axis_marks(segs, 100).count(">Tue 08:00<") == 1
+
+
+def _bead(bid: str, claim: str, close: str | None = None, **more: object) -> dict:
+    """A work package row as `beads()` returns it, with no lines and no lead unless given."""
+    row = {
+        "id": bid,
+        "title": "",
+        "claim": claim,
+        "close": close,
+        "park": None,
+        "lead": None,
+        "closes": 1 if close else 0,
+        "off_scope": [],
+        "off_scope_reason": "",
+        "verdict": "",
+        "lines": {},
+        "base": "",
+    }
+    return row | more
+
+
+def test_branch_beats_window_beats_subject() -> None:
+    """The bead's branch decides first; then the one claim-to-close window; then the id in the subject."""
+    beads = [
+        _bead("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z"),
+        _bead("tally-2", "2026-12-08T08:30:00Z", "2026-12-08T10:00:00Z"),
+    ]
+    commits = [
+        {"full": "a1", "at": "2026-12-08T08:10:00Z", "subject": "tally-2: parser"},  # branch says tally-2
+        {"full": "a2", "at": "2026-12-08T08:10:00Z", "subject": "tally-2: parser"},  # window says tally-1
+        {"full": "a3", "at": "2026-12-08T08:40:00Z", "subject": "tally-2: parser"},  # two windows: subject
+        {"full": "a4", "at": "2026-12-08T11:00:00Z", "subject": "tally-1 docs"},  # no window: subject
+        {"full": "a5", "at": "2026-12-08T11:00:00Z", "subject": "chore: format"},  # nothing links
+    ]
+    metrics_page.attribute(commits, beads, {"a1": "tally-2"})
+    assert [c["bead"] for c in commits] == ["tally-2", "tally-1", "tally-2", "tally-1", ""]
+
+
+@pytest.mark.parametrize(
+    ("at", "bead"),
+    [
+        ("2026-12-08T07:59:59Z", ""),
+        ("2026-12-08T08:00:00Z", "tally-1"),
+        ("2026-12-08T09:00:00Z", "tally-1"),
+        ("2026-12-08T09:00:01Z", ""),
+    ],
+)
+def test_window_includes_claim_and_close_exactly(at: str, bead: str) -> None:
+    commits = [{"at": at, "subject": "parser"}]
+    metrics_page.attribute(commits, [_bead("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z")])
+    assert commits[0]["bead"] == bead
+
+
+def _git(repo: Path, *args: str, at: str = "") -> str:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if at:
+        env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = at
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True, env=env).stdout
+
+
+def test_collect_links_commits_on_the_bead_branch(tmp_path: Path) -> None:
+    """Commits on bead/tally-1 belong to tally-1 though their subjects name no id and tally-2's window holds them."""
+    repo = tmp_path
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.email", "t@example.org")
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "config", "commit.gpgsign", "false")
+    (repo / ".loom.toml").write_text(
+        'root = "loom"\ntracker = "file"\n\n[metrics]\ncode = ["src/"]\ntests = ["tests/"]\n'
+    )
+    (repo / ".gitignore").write_text("loom/\n")
+    (repo / "src").mkdir()
+    (repo / "src" / "tally.py").write_text("x = 1\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "chore: init", at="2026-12-08T07:00:00Z")
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    _git(repo, "checkout", "-qb", "bead/tally-1")
+    for minutes, rel in ((20, "src/count.py"), (40, "tests/test_count.py")):
+        (repo / rel).parent.mkdir(exist_ok=True)
+        (repo / rel).write_text("a\nb\nc\n")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "count words", at=f"2026-12-08T08:{minutes:02d}:00Z")
+    _git(repo, "checkout", "-q", "main")
+    root = repo / "loom"
+    for bid, claim, close in (
+        ("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z"),
+        ("tally-2", "2026-12-08T08:10:00Z", "2026-12-08T08:50:00Z"),
+    ):
+        (root / "evidence" / bid).mkdir(parents=True)
+        (root / "evidence" / bid / "record.toml").write_text(
+            f'schema = "evidence/2"\nbead = "{bid}"\n\n[before]\nsha = "{base}"\nexit = 1\nat = "{claim}"\n\n'
+            f'[after]\nexit = 0\nat = "{close}"\n'
+        )
+    data = metrics_page.collect(repo, root)
+    linked = [(c["subject"], c["bead"]) for c in data["commits"]]
+    assert linked == [("count words", "tally-1"), ("count words", "tally-1")]
+    (row,) = [r for r in metrics_page.durations(metrics_page.with_leads(data), T0) if r["id"] == "tally-1"]
+    assert (row["minutes"], row["wait"]) == (60, 20), "the first product commit on the branch ends the wait"
+
+
+@pytest.mark.parametrize(
+    ("lead", "first", "wait"),
+    [(None, "2026-12-08T08:20:00Z", 20), ("not started", "2026-12-08T08:20:00Z", 20), (7, "2026-12-08T08:20:00Z", 7)],
+)
+def test_wait_comes_from_the_first_linked_product_commit_when_the_record_has_no_lead(
+    lead: object, first: str, wait: int
+) -> None:
+    data = {
+        "run": {},
+        "beads": [_bead("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z", lead=lead)],
+        "commits": [
+            {"at": "2026-12-08T08:05:00Z", "subject": "s", "bead": "tally-1", "split": {**SPLIT, "records": 9}},
+            {"at": first, "subject": "s", "bead": "tally-1", "split": {**SPLIT, "code": 3}},
+        ],
+        "pins": [],
+    }
+    (row,) = metrics_page.durations(metrics_page.with_leads(data), T0)
+    assert row["wait"] == wait
+
+
+def test_open_bar_tooltip_says_hours() -> None:
+    data = tally_run()
+    data["beads"].append(_bead("tally-99", "2026-12-12T00:00:00Z", lead="not started"))
+    html = page(data)
+    tip = re.search(r'data-bead="tally-99" data-tip="([^"]+)"', html)
+    assert tip and "from claim to now, 57 h 12 min of it waiting" in tip.group(1)
+
+
+@pytest.mark.parametrize(
+    ("peak", "step"),
+    [(0, 1), (1, 1), (4, 1), (5, 2), (8, 2), (9, 5), (20, 5), (21, 10), (35, 10), (40, 10), (41, 20), (2001, 1000)],
+)
+def test_nice_step_gives_at_most_five_ticks(peak: int, step: int) -> None:
+    assert metrics_page.nice_step(peak) == step
+    assert max(peak, 1) / step <= 4
+
+
+def test_added_lines_have_a_labelled_y_axis_that_follows_the_shown_lines() -> None:
+    """35 lines of code with records hidden read as 35, not as the height of the plot."""
+    data = tally_run()
+    for c in data["commits"]:
+        c["split"] = {**SPLIT, "records": 500}
+    data["commits"][0]["split"] = {**SPLIT, "code": 35, "records": 500}
+    html = page(data)
+    axis = re.search(r'<g id="area-y"[^>]*>(.*?)</g>', html, re.S)
+    assert axis
+    assert re.findall(r'class="sub">([\d,]+)</text>', axis.group(1)) == ["0", "10", "20", "30"]
+    assert ">lines</text>" in axis.group(1)
+    script = html[html.index("/* METRICS page */") :]
+    assert "niceStep" in script and "area-y" in script, "the page script redraws the y-axis after a chip toggle"
+
+
+@pytest.mark.parametrize("cuts", [1, 5, 11, 12, 13, 20, 40, 119])
+def test_broken_axis_stays_inside_its_width_for_any_number_of_cuts(cuts: int) -> None:
+    """Widths never go negative and x stays monotone in [x0, x1]; beyond MAX_CUTS the shortest cuts are joined."""
+    times = _times(*(180 * k + (k % 3) * 20 for k in range(cuts + 1)))
+    segs = metrics_page.broken_axis(times, 130, 640)
+    assert len(segs) == min(cuts, metrics_page.MAX_CUTS) + 1
+    assert all(s.x1 >= s.x0 for s in segs)
+    assert segs[0].x0 == 130 and segs[-1].x1 == pytest.approx(640)
+    edges = [e for s in segs for e in (s.x0, s.x1)]
+    assert edges == sorted(edges)
+    xs = [metrics_page.axis_x(segs, t) for t in times]
+    assert xs == sorted(xs) and 130 <= xs[0] and xs[-1] <= 640 + 1e-9
+
+
+def test_beyond_the_cap_the_longest_quiet_stretches_stay_cut() -> None:
+    hours = [3] * 12 + [30]  # 13 quiet stretches: the 30 h one must stay a cut
+    times, at = [T0], T0
+    for h in hours:
+        at += dt.timedelta(hours=h)
+        times.append(at)
+    segs = metrics_page.broken_axis(times, 130, 640)
+    gaps = [round((b.first - a.last).total_seconds() / 3600) for a, b in zip(segs, segs[1:], strict=False)]
+    assert len(gaps) == metrics_page.MAX_CUTS and 30 in gaps
+
+
+def _quiet_labels(svg: str) -> list[tuple[float, float, str]]:
+    """(row y, left edge, text) of every quiet label, from its centre and its text length."""
+    out = []
+    for x, y, text in re.findall(
+        r'<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" class="sub q">([^<]+)</text>', svg
+    ):
+        width = metrics_page.QUIET_W if text.endswith("quiet") else metrics_page.QUIET_SHORT_W
+        out.append((float(y), float(x) - width / 2, text))
+    return out
+
+
+@pytest.mark.parametrize("cuts", [1, 6, 7, 12, 13, 40])
+def test_every_cut_shows_its_quiet_label_without_overlap(cuts: int) -> None:
+    times = _times(*(180 * k for k in range(cuts + 1)))
+    segs = metrics_page.broken_axis(times, 130, 640)
+    svg = metrics_page.axis_marks(segs, 100)
+    labels = _quiet_labels(svg)
+    assert len(labels) == len(segs) - 1 == svg.count('class="brk"')
+    for row in {y for y, _left, _text in labels}:
+        lefts = sorted((left, text) for y, left, text in labels if y == row)
+        for (a, ta), (b, _tb) in zip(lefts, lefts[1:], strict=False):
+            width = metrics_page.QUIET_W if ta.endswith("quiet") else metrics_page.QUIET_SHORT_W
+            assert b - a >= width + 4, (row, lefts)
+
+
+@pytest.mark.parametrize(
+    ("width", "centred", "end_label"),
+    [(60, True, False), (60.5, False, False), (150, False, False), (150.5, False, True)],
+)
+def test_time_labels_switch_at_60_and_150_px(width: float, centred: bool, end_label: bool) -> None:
+    seg = metrics_page.Segment(T0, T0 + dt.timedelta(hours=1), T0, T0 + dt.timedelta(minutes=40), 3, 130, 130 + width)
+    svg = metrics_page.axis_marks([seg], 100)
+    assert ('text-anchor="middle" class="sub">Tue 08:00' in svg) is centred
+    assert (">Tue 08:40<" in svg) is end_label
+
+
+@pytest.mark.parametrize(
+    ("longest", "step"),
+    [
+        (1, 15),
+        (90, 15),
+        (91, 30),
+        (180, 30),
+        (181, 60),
+        (360, 60),
+        (361, 120),
+        (10080 * 6, 10080),
+        (10080 * 6 + 1, 10080),
+    ],
+)
+def test_axis_step_keeps_the_duration_axis_to_six_ticks(longest: int, step: int) -> None:
+    assert metrics_page._axis_step(longest) == step
+    if longest <= 10080 * 6:
+        assert longest // step <= 6
+
+
+@pytest.mark.parametrize(
+    ("minutes", "said"), [(0, "0"), (15, "15 min"), (59, "59 min"), (60, "1 h"), (61, "1 h 01 min"), (120, "2 h")]
+)
+def test_tick_text_says_whole_hours_short(minutes: int, said: str) -> None:
+    assert metrics_page._tick_text(minutes) == said
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "pct"), [(0, 0, 0), (1, 8, 13), (1, 200, 1), (1, 201, 0), (3, 8, 38), (8, 8, 100)]
+)
+def test_pct_rounds_half_up(part: int, whole: int, pct: int) -> None:
+    assert metrics_page._pct(part, whole) == pct
+
+
+def test_cards_beyond_four_fold_behind_one_show_all() -> None:
+    data = tally_run(scale=4, parks=12, overrides=20)
+    html = page(data)
+    cards = re.search(r'<section class="need att" aria-labelledby="g-ev">(.*)</section>', html, re.S)
+    assert cards
+    shown = cards.group(1).split('<details class="cards-more">')[0]
+    assert shown.count('<li class="row">') == metrics_page.CARD_LIMIT
+    assert '<details class="cards-more"><summary>Show all 32</summary>' in cards.group(1)
+    assert cards.group(1).count('<li class="row">') == 32
+
+
+@pytest.mark.parametrize(("parks", "overrides"), [(0, 0), (1, 2), (4, 0), (12, 20), (24, 60)])
+def test_default_tab_stops_stay_bounded_however_many_cards(parks: int, overrides: int) -> None:
+    """12 frame and chart stops, at most 4 cards with "more" and Copy each, one "Show all"."""
+    html = page(tally_run(scale=10, parks=parks, overrides=overrides))
+    assert tab_stops(html) <= 12 + 2 * metrics_page.CARD_LIMIT + 1 == 21
+
+
+def test_clear_highlight_hands_focus_to_the_work_package_chart() -> None:
+    html = page()
+    assert re.search(r'<figure id="fig-wps" tabindex="-1">', html)
+    script = html[html.index("/* METRICS page */") :]
+    clear = script[script.index("$('hl-clear').addEventListener") :]
+    assert "$('fig-wps').focus()" in clear.split("\n")[0]

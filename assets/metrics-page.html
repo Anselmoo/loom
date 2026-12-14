@@ -63,6 +63,13 @@ const pct = (part, whole) => whole ? Math.round(100 * part / whole) : 0;
 const rowsSaid = (n, total) => n === total ? plural(total, 'row') : `${n} of ${plural(total, 'row')}`;
 
 /* the area chart re-stacks the shown categories; Python draws the same for the default filter */
+const niceStep = peak => { for (let scale = 1; ; scale *= 10) for (const base of [1, 2, 5]) if (Math.max(peak, 1) / (base * scale) <= 4) return base * scale; };
+function yAxis(peak, y) {
+  const L = A.left, step = niceStep(peak);
+  let g = `<line x1="${L}" x2="${L}" y1="${A.top}" y2="${A.top + A.h}" class="ax"/><text x="${L - 8}" y="${A.top - 2}" text-anchor="end" class="sub">lines</text>`;
+  for (let v = 0; v <= peak; v += step) g += `<line x1="${L - 4}" x2="${L}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="ax"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="sub">${v.toLocaleString('en')}</text>`;
+  $('area-y').innerHTML = g;
+}
 function stack() {
   if (!A) return;
   const shown = CATS.filter(k => filter.cats.has(k));
@@ -75,6 +82,7 @@ function stack() {
     base = upper;
   }
   document.querySelectorAll('#area .pt').forEach((c, i) => c.setAttribute('cy', y(base[i]).toFixed(1)));
+  yAxis(peak, y);
   const whole = CATS.reduce((s, k) => s + A.total[k], 0), hidden = CATS.filter(k => !filter.cats.has(k));
   $('cap-area').textContent = `${whole.toLocaleString('en')} lines were added in ${plural(A.n, 'commit')}: ${CATS.map(k => `${k} ${pct(A.total[k], whole)} %`).join(', ')}.` +
     (hidden.length ? ` The chart shows ${shown.join(', ') || 'nothing'}; ${hidden.join(', ')} ${hidden.length === 1 ? 'is' : 'are'} hidden.` : '') + ' The table "Data: commits" lists every commit.';
@@ -110,7 +118,7 @@ const setHighlight = id => {
   say(filter.bead ? `Highlighting ${filter.bead} in the charts.` : 'Highlight cleared.');
 };
 if ($('wps')) $('wps').addEventListener('click', e => { const g = e.target.closest('[data-bead]'); if (g) setHighlight(g.dataset.bead); });
-$('hl-clear').addEventListener('click', () => setHighlight(filter.bead));
+$('hl-clear').addEventListener('click', () => { const had = document.activeElement === $('hl-clear'); setHighlight(filter.bead); if (had) $('fig-wps').focus(); });
 const tip = $('tip');
 document.querySelectorAll('figure svg').forEach(svg => {
   svg.addEventListener('mousemove', e => { const el = e.target.closest('[data-tip]'); if (!el) { tip.style.display = 'none'; return; } tip.textContent = el.dataset.tip; tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });

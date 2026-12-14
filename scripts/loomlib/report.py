@@ -6,7 +6,9 @@ graph is plain SVG drawn by the page's own script. It loads nothing from the net
 
 `frame` wraps a page in the shared frame of assets/page-frame.html (header and footer art,
 top bar with the page switch and the colour-mode toggle, meta line, footer line). METRICS uses
-it; TRACE keeps its own layout until it moves into the frame.
+it; TRACE keeps its own layout until it moves into the frame. PAGES lists the page switch as
+(key, label, file in the same reports folder); HERO is the cropped, aria-hidden Selvedge hero a
+framed page places below its headline.
 """
 
 from __future__ import annotations
@@ -22,10 +24,8 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets"
 TEMPLATE = ASSETS / "report-template.html"
 SLOT = "/*LOOM_DATA*/null"
 FRAME = ASSETS / "page-frame.html"
-# The page switch in the frame's top bar: (key, label, file in the same reports folder).
 PAGES = (("trace", "Trace", "TRACE.html"), ("metrics", "Metrics", "METRICS.html"))
 FRAME_SLOT = re.compile(r"<!--([A-Z][A-Z0-9_]*)-->|/\*([A-Z][A-Z0-9_]*)\*/")
-# The cropped Selvedge hero a framed page places below its headline (aria-hidden decoration).
 HERO = (
     '<svg class="hero" viewBox="0 112 1200 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true" '
     'focusable="false"><use href="#loom-hero" width="1200" height="352"/></svg>'

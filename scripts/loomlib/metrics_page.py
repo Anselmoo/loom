@@ -4,12 +4,15 @@ Reads only what exists: the run's commits (git log --numstat), the evidence reco
 log and the date-stamped lines of <root>/reports/friction.md. The page sits in the shared frame of
 assets/page-frame.html and follows the METRICS reference page (assets/design/metrics-reference.html):
 
-- added lines over time as stacked areas, records hidden by default, one chip per category;
+- added lines over time as stacked areas on a labelled lines axis, records hidden by default,
+  one chip per category;
 - one duration bar per work package from claim to close, longest first, the wait before the first
   product commit hatched, parked ones marked; a mouse click highlights one work package in every
-  chart and never filters a table;
-- one tick lane per kind of event that occurs, with quiet stretches over two hours cut to a fixed
-  gap; parks and overrides become cards, newest first.
+  chart and never filters a table. A commit belongs to a work package by its branch, else by the
+  claim-to-close window, else by the id in its subject (`attribute`);
+- one tick lane per kind of event that occurs, with quiet stretches over QUIET cut to a gap (at
+  most MAX_CUTS cuts, each labelled); parks and overrides become cards, newest first, the newest
+  CARD_LIMIT shown and the rest behind one fold.
 
 Every chart is `role=img`, named by its heading and described by its one-sentence caption. Its
 folded "Data:" table (caption, `th scope`, a focusable labelled scroll region) is the keyboard and
@@ -48,7 +51,9 @@ AREA_LEFT, AREA_RIGHT, AREA_TOP, AREA_H = 110, 20, 10, 220
 QUIET = dt.timedelta(hours=2)
 PAD = dt.timedelta(minutes=12)
 GAP_W = 44
-MIN_SEG = 24  # px: with GAP_W, neighbouring cut centres stay 68 px apart, room for a quiet label each
+MIN_SEG = 24
+MAX_CUTS = 12
+CARD_LIMIT = 4
 FRICTION = re.compile(r"^- (\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?)\s+(.*)$")
 SENTENCE_END = re.compile(r"(?<=\.)\s+")
 SOURCES = "git log, evidence records, the override log and friction.md"
@@ -64,31 +69,92 @@ def _git(repo: Path, *args: str) -> str:
     return metrics._git(repo, *args)  # noqa: SLF001 - same package
 
 
-# ---------------------------------------------------------------- data
+def commits(repo: Path, base: str, cats: dict[str, list[str]], tips: tuple[str, ...] = ()) -> list[dict]:
+    """The run's commits from `base` to HEAD and to each tip, oldest first, with added lines per category.
 
-
-def commits(repo: Path, base: str, cats: dict[str, list[str]]) -> list[dict]:
-    """The run's commits from `base` to HEAD, oldest first, with added lines per category.
+    A tip is a work package's branch: its commits count even before they are merged into HEAD.
+    A commit reachable from several ranges is listed once.
 
     Args:
         repo (Path): the repository root.
         base (str): the run's base commit (the oldest claim commit).
         cats (dict[str, list[str]]): category -> path prefixes.
+        tips (tuple[str, ...]): further branch names whose commits after `base` belong to the run.
 
     Returns:
-        list[dict]: one dict per commit with sha, at, subject and split.
+        list[dict]: one dict per commit with sha (10 characters), full, at, subject and split.
     """
-    log = _git(repo, "log", "--reverse", "--format=@%H%x09%aI%x09%s", "--numstat", f"{base}..HEAD")
-    found: list[dict] = []
-    for line in log.splitlines():
-        if line.startswith("@"):
-            sha, at, subject = (line[1:].split("\t", 2) + ["", ""])[:3]
-            found.append({"sha": sha[:10], "at": at, "subject": subject, "split": dict.fromkeys(CATS, 0)})
-        elif line.count("\t") == 2 and found:
-            split = metrics.split_numstat(line, cats)
-            for cat in CATS:
-                found[-1]["split"][cat] += split[cat]
-    return found
+    found: dict[str, dict] = {}
+    for tip in ("HEAD", *tips):
+        log = _git(repo, "log", "--reverse", "--format=@%H%x09%aI%x09%s", "--numstat", f"{base}..{tip}")
+        current: dict | None = None
+        for line in log.splitlines():
+            if line.startswith("@"):
+                sha, at, subject = (line[1:].split("\t", 2) + ["", ""])[:3]
+                split_0: dict[str, int] = dict.fromkeys(CATS, 0)
+                fresh = {"sha": sha[:10], "full": sha, "at": at, "subject": subject, "split": split_0}
+                current = None if sha in found else fresh
+                if current is not None:
+                    found[sha] = current
+            elif line.count("\t") == 2 and current is not None:
+                split = metrics.split_numstat(line, cats)
+                for cat in CATS:
+                    split_0[cat] += split[cat]
+    return list(found.values())
+
+
+def _id_pattern(bead_id: str, *, in_branch: bool = False) -> re.Pattern[str]:
+    """A work package id as a whole token: tally-1 is not found in tally-10.
+
+    In a branch name the id may be followed by a hyphenated suffix (bead/tally-1-parser).
+    """
+    after = r"(?![\w]|\.\w)" if in_branch else r"(?![\w-]|\.\w)"
+    return re.compile(rf"(?<![\w.-]){re.escape(bead_id)}{after}")
+
+
+def bead_branches(repo: Path, root: Path, bead_rows: list[dict]) -> dict[str, list[str]]:
+    """Work package id -> the local branches that work on it.
+
+    A branch belongs to the work package whose id it names as a whole token (bead/tally-1,
+    tally-1, feat/tally-1-parser), the longest id winning when it names several; a claim file
+    under <root>/.state/claims also names its branch. Branches are read with `git for-each-ref`.
+    """
+    refs = _git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+    ids = sorted((b["id"] for b in bead_rows), key=len, reverse=True)
+    found: dict[str, list[str]] = {bid: [] for bid in ids}
+    for ref in refs:
+        owner = next((bid for bid in ids if _id_pattern(bid, in_branch=True).search(ref)), None)
+        if owner:
+            found[owner].append(ref)
+    for path in sorted((root / ".state" / "claims").glob("*.toml")):
+        try:
+            claim = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        branch, bid = claim.get("branch"), claim.get("bead")
+        if branch in refs and bid in found and branch not in found[bid]:
+            found[bid].append(branch)
+    return {bid: refs_ for bid, refs_ in found.items() if refs_}
+
+
+def branch_owners(repo: Path, bead_rows: list[dict], branches: dict[str, list[str]]) -> dict[str, str]:
+    """Full commit sha -> work package id, for commits on a work package's branch after its claim commit.
+
+    A commit on the branches of two work packages (one branch started from the other) belongs to
+    neither here; the window and the subject decide it.
+    """
+    base = {b["id"]: b.get("base", "") for b in bead_rows}
+    owners: dict[str, str] = {}
+    shared: set[str] = set()
+    for bid, refs in branches.items():
+        if not base.get(bid):
+            continue
+        shas = {sha for ref in refs for sha in _git(repo, "rev-list", f"{base[bid]}..{ref}").split()}
+        for sha in shas:
+            if owners.get(sha, bid) != bid:
+                shared.add(sha)
+            owners[sha] = bid
+    return {sha: bid for sha, bid in owners.items() if sha not in shared}
 
 
 def beads(repo: Path, root: Path) -> list[dict]:
@@ -110,6 +176,7 @@ def beads(repo: Path, root: Path) -> list[dict]:
         rows.append(
             {
                 "id": rec["bead"],
+                "base": rec["before"].get("sha", ""),
                 "title": rec.get("title", ""),
                 "claim": rec["before"]["at"],
                 "close": rec.get("after", {}).get("at"),
@@ -191,28 +258,59 @@ def _end(bead: dict) -> str | None:
     return bead.get("close") or (bead.get("park") or {}).get("at")
 
 
-def attribute(commit_rows: list[dict], bead_rows: list[dict]) -> None:
+def attribute(commit_rows: list[dict], bead_rows: list[dict], by_branch: dict[str, str] | None = None) -> None:
     """Set `bead` on each commit: the work package it belongs to, or "" for none.
 
-    A commit whose subject names a work package id belongs to it. Otherwise it belongs to the one
-    work package whose claim-to-end window holds the commit's time; an open work package's window
-    has no end. Inside two windows, or inside none, it belongs to nobody. Ids match whole: tally-1
-    is not found in tally-10.
+    Three rules, in this order:
+
+    1. Branch: a commit on one work package's branch after its claim commit belongs to it
+       (`by_branch`, from `branch_owners`).
+    2. Window: otherwise the one work package whose claim-to-end window holds the commit's time,
+       both ends included; an open work package's window has no end.
+    3. Subject: otherwise the one work package whose id the subject names as a whole token.
+
+    A commit that no rule decides (two windows and no id, or nothing at all) belongs to nobody.
 
     Args:
-        commit_rows (list[dict]): commits with at and subject; changed in place.
+        commit_rows (list[dict]): commits with at, subject and optionally full; changed in place.
         bead_rows (list[dict]): work packages with id, claim, close and park.
+        by_branch (dict[str, str] | None): full commit sha -> work package id.
     """
-    named = [(b["id"], re.compile(rf"(?<![\w.-]){re.escape(b['id'])}(?![\w-]|\.\w)")) for b in bead_rows]
+    named = [(b["id"], _id_pattern(b["id"])) for b in bead_rows]
     windows = [(b["id"], _time(b["claim"]), _time(e) if (e := _end(b)) else None) for b in bead_rows]
     for c in commit_rows:
-        by_name = [bid for bid, pattern in named if pattern.search(c.get("subject", ""))]
-        if len(by_name) == 1:
-            c["bead"] = by_name[0]
+        on_branch = (by_branch or {}).get(c.get("full", ""))
+        if on_branch:
+            c["bead"] = on_branch
             continue
         at = _time(c["at"])
         inside = [bid for bid, start, end in windows if start <= at and (end is None or at <= end)]
-        c["bead"] = inside[0] if len(inside) == 1 else ""
+        if len(inside) == 1:
+            c["bead"] = inside[0]
+            continue
+        by_name = [bid for bid, pattern in named if pattern.search(c.get("subject", ""))]
+        c["bead"] = by_name[0] if len(by_name) == 1 else ""
+
+
+def with_leads(data: dict) -> list[dict]:
+    """The work packages with a lead in minutes wherever a linked commit gives one.
+
+    A record's own lead (minutes, stored by close) stays. A missing lead or one in words
+    ("not started", "in progress", measured on a branch that does not hold the work) becomes the
+    minutes from claim to the first linked commit with code, tests or prose, when there is one.
+    """
+    first: dict[str, dt.datetime] = {}
+    for c in data["commits"]:
+        bid = c.get("bead")
+        if bid and any(c["split"].get(k, 0) for k in ("code", "tests", "prose")):
+            at = _time(c["at"])
+            first[bid] = min(first.get(bid, at), at)
+    rows = []
+    for b in data["beads"]:
+        if not isinstance(b.get("lead"), int) and b["id"] in first:
+            b = {**b, "lead": max(0, int((first[b["id"]] - _time(b["claim"])).total_seconds() // 60))}
+        rows.append(b)
+    return rows
 
 
 def collect(repo: Path, root: Path) -> dict:
@@ -220,8 +318,10 @@ def collect(repo: Path, root: Path) -> dict:
     cats = metrics.categories(repo, root)
     base = metrics.run_base(root)
     bead_rows = beads(repo, root)
-    commit_rows = commits(repo, base, cats) if base else []
-    attribute(commit_rows, bead_rows)
+    branches = bead_branches(repo, root, bead_rows)
+    tips = tuple(dict.fromkeys(ref for refs in branches.values() for ref in refs))
+    commit_rows = commits(repo, base, cats, tips) if base else []
+    attribute(commit_rows, bead_rows, branch_owners(repo, bead_rows, branches))
     return {
         "run": metrics.run_lines(repo, root),
         "commits": commit_rows,
@@ -253,9 +353,6 @@ def headline(data: dict) -> list[dict]:
             "say": "median wait from claim to the first product commit.",
         },
     ]
-
-
-# ---------------------------------------------------------------- small pure helpers
 
 
 def _esc(text: object) -> str:
@@ -351,14 +448,38 @@ class Segment:
         return self.x0 + (self.x1 - self.x0) * (at - self.start).total_seconds() / span
 
 
-def broken_axis(times: list[dt.datetime], x0: float, x1: float) -> list[Segment]:
-    """Time to x with every quiet stretch over QUIET cut to a fixed GAP_W.
+def _stretches(times: list[dt.datetime]) -> list[Segment]:
+    """Events at most QUIET apart in one stretch; beyond MAX_CUTS cuts, the shortest cuts are joined.
 
-    Events at most QUIET apart share a stretch; each stretch is padded by PAD on both sides. The
-    room left after the gaps is shared out half by each stretch's share of time and half by its
-    share of events, so a dense burst stays readable beside a long calm stretch. Every stretch
-    first gets MIN_SEG px (less only when the stretches cannot fit otherwise), so each cut keeps
-    room for its "N h quiet" label.
+    A joined cut stays inside its stretch at time scale, so at most MAX_CUTS + 1 stretches share the
+    axis however long the run is. Equal quiet stretches keep the later ones as cuts.
+    """
+    segs: list[Segment] = []
+    for at in sorted(times):
+        if segs and at - segs[-1].last <= QUIET:
+            segs[-1].last, segs[-1].count = at, segs[-1].count + 1
+        else:
+            segs.append(Segment(at, at, at, at, 1))
+    gaps = sorted(range(len(segs) - 1), key=lambda i: (segs[i + 1].first - segs[i].last, i), reverse=True)
+    keep = set(gaps[:MAX_CUTS])
+    joined: list[Segment] = segs[:1]
+    for i, seg in enumerate(segs[1:]):
+        if i in keep:
+            joined.append(seg)
+        else:
+            joined[-1].last, joined[-1].count = seg.last, joined[-1].count + seg.count
+    for seg in joined:
+        seg.start, seg.end = seg.first - PAD, seg.last + PAD
+    return joined
+
+
+def broken_axis(times: list[dt.datetime], x0: float, x1: float) -> list[Segment]:
+    """Time to x with every quiet stretch over QUIET cut to a gap of at most GAP_W px.
+
+    Each stretch first gets MIN_SEG px; the rest is shared out half by each stretch's share of time
+    and half by its share of events, so a dense burst stays readable beside a long calm stretch.
+    When MAX_CUTS + 1 stretches of MIN_SEG and GAP_W do not fit, the gaps shrink first, then the
+    floor, so every width stays at least 0 and x runs from x0 to x1 without going back.
 
     Args:
         times (list[dt.datetime]): event times, in any order.
@@ -368,25 +489,21 @@ def broken_axis(times: list[dt.datetime], x0: float, x1: float) -> list[Segment]
     Returns:
         list[Segment]: the stretches left to right; empty for no times.
     """
-    segs: list[Segment] = []
-    for at in sorted(times):
-        if segs and at - segs[-1].last <= QUIET:
-            segs[-1].last, segs[-1].count = at, segs[-1].count + 1
-        else:
-            segs.append(Segment(at, at, at, at, 1))
+    segs = _stretches(times)
     if not segs:
         return []
-    for s in segs:
-        s.start, s.end = s.first - PAD, s.last + PAD
-    active = sum((s.end - s.start).total_seconds() for s in segs)
-    room = x1 - x0 - GAP_W * (len(segs) - 1)
-    floor = max(0.0, min(MIN_SEG, room / len(segs)))
-    share = room - floor * len(segs)
+    n, total = len(segs), x1 - x0
+    gap = min(GAP_W, max(0.0, (total - MIN_SEG * n) / (n - 1))) if n > 1 else 0.0
+    room = total - gap * (n - 1)
+    floor = min(MIN_SEG, room / n)
+    share = room - floor * n
+    active = sum((seg.end - seg.start).total_seconds() for seg in segs)
     at_x = x0
-    for s in segs:
-        s.x0 = at_x
-        s.x1 = at_x + floor + share * (0.5 * (s.end - s.start).total_seconds() / active + 0.5 * s.count / len(times))
-        at_x = s.x1 + GAP_W
+    for seg in segs:
+        weight = 0.5 * (seg.end - seg.start).total_seconds() / active + 0.5 * seg.count / len(times)
+        seg.x0, seg.x1 = at_x, at_x + floor + share * weight
+        at_x = seg.x1 + gap
+    segs[-1].x1 = x1
     return segs
 
 
@@ -436,9 +553,6 @@ def cards(pins: list[dict], bead_rows: list[dict]) -> list[dict]:
     return out
 
 
-# ---------------------------------------------------------------- svg
-
-
 def defs() -> str:
     """The category patterns and the lead hatch, once per page in a zero-size svg."""
     pats = [
@@ -466,10 +580,15 @@ def swatch(cat: str) -> str:
 
 
 def _figure(svg_id: str, key: str, view_h: float, body: str, caption: str, extra: str = "") -> str:
-    """A chart figure: role=img named by its heading h-<key>, described by its caption cap-<key>."""
+    """A chart figure: role=img named by its heading h-<key>, described by its caption cap-<key>.
+
+    The figure is `fig-<svg_id>` with tabindex=-1: no tab stop, but the page script can hand focus
+    to it, e.g. after "Clear highlight" hides the button that had focus.
+    """
     name, cap = f"h-{key}", f"cap-{key}"
     return (
-        f'<figure><svg id="{svg_id}" role="img" aria-labelledby="{name}" aria-describedby="{cap}" '
+        f'<figure id="fig-{svg_id}" tabindex="-1">'
+        f'<svg id="{svg_id}" role="img" aria-labelledby="{name}" aria-describedby="{cap}" '
         f'viewBox="0 0 {W} {view_h:.0f}">{body}</svg>'
         f'<figcaption id="{cap}">{_esc(caption)}</figcaption>{extra}</figure>'
     )
@@ -501,6 +620,7 @@ def area_model(data: dict) -> dict:
         "cum": cum,
         "total": {k: (cum[k][-1] if cum[k] else 0) for k in CATS},
         "n": len(data["commits"]),
+        "left": AREA_LEFT,
         "top": AREA_TOP,
         "h": AREA_H,
         "t0": t0.isoformat(),
@@ -541,6 +661,36 @@ def _stack(model: dict, shown: tuple[str, ...]) -> tuple[dict[str, str], list[fl
     return points, [y(b) for b in base]
 
 
+def nice_step(peak: int) -> int:
+    """Lines between y ticks: the first of 1, 2, 5, 10, 20, 50 ... that gives at most 4 steps up to `peak`."""
+    scale = 1
+    while True:
+        for base in (1, 2, 5):
+            if max(peak, 1) / (base * scale) <= 4:
+                return base * scale
+        scale *= 10
+
+
+def y_axis(model: dict, shown: tuple[str, ...]) -> str:
+    """The lines axis of the area chart for the shown categories: 0 and every nice step up to the top.
+
+    The page script draws the same after a chip toggle (`niceStep` and `yAxis` there).
+    """
+    peak = max(1, sum(model["total"][k] for k in shown))
+    step = nice_step(peak)
+    out = [
+        f'<line x1="{AREA_LEFT}" x2="{AREA_LEFT}" y1="{AREA_TOP}" y2="{AREA_TOP + AREA_H}" class="ax"/>',
+        f'<text x="{AREA_LEFT - 8}" y="{AREA_TOP - 2}" text-anchor="end" class="sub">lines</text>',
+    ]
+    for v in range(0, peak + 1, step):
+        y = AREA_TOP + AREA_H - AREA_H * v / peak
+        out.append(
+            f'<line x1="{AREA_LEFT - 4}" x2="{AREA_LEFT}" y1="{y:.1f}" y2="{y:.1f}" class="ax"/>'
+            f'<text x="{AREA_LEFT - 8}" y="{y + 4:.1f}" text-anchor="end" class="sub">{v:,}</text>'
+        )
+    return f'<g id="area-y" aria-hidden="true">{"".join(out)}</g>'
+
+
 def _ticks(t0: dt.datetime, t1: dt.datetime, y: float) -> str:
     """Five time ticks under the area chart."""
     out = [f'<line x1="{AREA_LEFT}" x2="{W - AREA_RIGHT}" y1="{y}" y2="{y}" class="ax"/>']
@@ -577,7 +727,12 @@ def area_chart(data: dict, model: dict) -> str:
         f'<span data-cat="{k}"{"" if k in SHOWN else ' class="off"'}>{swatch(k)}{k} {model["total"][k]:,}</span>'
         for k in CATS
     )
-    body = layers + "".join(dots) + _ticks(_time(model["t0"]), _time(model["t1"]), AREA_TOP + AREA_H)
+    body = (
+        layers
+        + "".join(dots)
+        + y_axis(model, SHOWN)
+        + _ticks(_time(model["t0"]), _time(model["t1"]), AREA_TOP + AREA_H)
+    )
     extra = f'<div class="legend" id="leg-area" aria-hidden="true">{legend}</div>'
     return _figure("area", "area", AREA_TOP + AREA_H + 26, body, area_caption(model, SHOWN), extra)
 
@@ -611,7 +766,10 @@ def duration_chart(rows: list[dict]) -> str:
         x1 = max(xd(r["minutes"]), left + 2)
         xl = min(xd(r["wait"]), x1)
         end = {"closed": "close", "parked": "park", "open": "now"}[r["state"]]
-        tip = f"{r['id']} {r['title']}: {fmt_minutes(r['minutes'])} from claim to {end}, {r['wait']} min of it waiting"
+        tip = (
+            f"{r['id']} {r['title']}: {fmt_minutes(r['minutes'])} from claim to {end}, "
+            f"{fmt_minutes(r['wait'])} of it waiting"
+        )
         mark = {"parked": " · parked", "open": " · open"}.get(r["state"], "")
         parts = [
             f'<rect x="0" y="{y}" width="{W}" height="{row_h}" fill="transparent"/>',
@@ -658,7 +816,9 @@ def duration_caption(rows: list[dict]) -> str:
     return text + ' The table "Data: work packages" lists each one.'
 
 
-LABEL_W = 60  # px an axis label takes at 12 px: "Tue 19:53" or "10 h quiet"
+LABEL_W = 60
+QUIET_W = 60
+QUIET_SHORT_W = 28
 
 
 def _place(row: list[float], left: float) -> bool:
@@ -669,36 +829,68 @@ def _place(row: list[float], left: float) -> bool:
     return True
 
 
+def _rows_fit(centres: list[float], width: float, rows: int) -> bool:
+    """True when labels `width` px wide at these centres, dealt round-robin over `rows` rows, clear by 4 px."""
+    return all(
+        b - a >= width + 4
+        for r in range(rows)
+        for a, b in zip(centres[r::rows], centres[r + rows :: rows], strict=False)
+    )
+
+
+def quiet_labels(cuts: list[tuple[float, int]], y: float) -> str:
+    """Every cut's quiet label, never one left out.
+
+    The first layout that fits wins: "N h quiet" in one row, "N h quiet" in two staggered rows,
+    "N h" in one row, "N h" in two rows. A label is 60 px wide in full and 28 px short, at 12 px.
+    With MAX_CUTS and MIN_SEG the two-row short form always fits a 510 px axis.
+
+    Args:
+        cuts (list[tuple[float, int]]): (centre x, quiet hours) per cut, left to right.
+        y (float): the baseline of the first row; the second row sits 12 px lower.
+
+    Returns:
+        str: the SVG text elements.
+    """
+    centres = [x for x, _h in cuts]
+    layouts = ((QUIET_W, 1, " h quiet"), (QUIET_W, 2, " h quiet"), (QUIET_SHORT_W, 1, " h"), (QUIET_SHORT_W, 2, " h"))
+    _width, rows, word = next((lay for lay in layouts if _rows_fit(centres, lay[0], lay[1])), layouts[-1])
+    return "".join(
+        f'<text x="{x:.1f}" y="{y + 12 * (i % rows)}" text-anchor="middle" class="sub q">{hours}{word}</text>'
+        for i, (x, hours) in enumerate(cuts)
+    )
+
+
 def axis_marks(segs: list[Segment], height: float) -> str:
-    """The broken axis under the lanes: a line per stretch, its start and end time, "N h quiet" per cut.
+    """The broken axis under the lanes: a line per stretch, its start and end time, a quiet label per cut.
 
     A stretch wider than 60 px puts its start label at its left edge, a narrower one centres it; a
-    stretch wider than 150 px also names its end. A label that would overlap the one before it in
-    its row is left out, so a run of short stretches never prints labels over each other.
+    stretch wider than 150 px also names its end. A time label that would overlap the one before it
+    is left out. Every cut keeps its break mark and its quiet label (see `quiet_labels`).
     """
     out: list[str] = []
     times: list[float] = []
-    quiet: list[float] = []
-    y, yq = height + 20, height + 32
-    for i, s in enumerate(segs):
-        width = s.x1 - s.x0
-        out.append(f'<line x1="{s.x0:.1f}" x2="{s.x1:.1f}" y1="{height + 4}" y2="{height + 4}" class="ax"/>')
-        if width > 60 and _place(times, s.x0):
-            out.append(f'<text x="{s.x0:.1f}" y="{y}" class="sub">{short(s.first)}</text>')
-        elif width <= 60 and _place(times, (s.x0 + s.x1 - LABEL_W) / 2):
+    cuts: list[tuple[float, int]] = []
+    y = height + 20
+    for i, seg in enumerate(segs):
+        width = seg.x1 - seg.x0
+        out.append(f'<line x1="{seg.x0:.1f}" x2="{seg.x1:.1f}" y1="{height + 4}" y2="{height + 4}" class="ax"/>')
+        if width > 60 and _place(times, seg.x0):
+            out.append(f'<text x="{seg.x0:.1f}" y="{y}" class="sub">{short(seg.first)}</text>')
+        elif width <= 60 and _place(times, (seg.x0 + seg.x1 - LABEL_W) / 2):
             out.append(
-                f'<text x="{(s.x0 + s.x1) / 2:.1f}" y="{y}" text-anchor="middle" class="sub">{short(s.first)}</text>'
+                f'<text x="{(seg.x0 + seg.x1) / 2:.1f}" y="{y}" text-anchor="middle" class="sub">'
+                f"{short(seg.first)}</text>"
             )
-        if width > 150 and short(s.last) != short(s.first) and _place(times, s.x1 - LABEL_W):
-            out.append(f'<text x="{s.x1:.1f}" y="{y}" text-anchor="end" class="sub">{short(s.last)}</text>')
+        if width > 150 and short(seg.last) != short(seg.first) and _place(times, seg.x1 - LABEL_W):
+            out.append(f'<text x="{seg.x1:.1f}" y="{y}" text-anchor="end" class="sub">{short(seg.last)}</text>')
         if i < len(segs) - 1:
-            mx = s.x1 + GAP_W / 2
-            hours = round((segs[i + 1].first - s.last).total_seconds() / 3600)
+            mx = (seg.x1 + segs[i + 1].x0) / 2
+            cuts.append((mx, round((segs[i + 1].first - seg.last).total_seconds() / 3600)))
             out.append(
                 f'<path class="brk" d="M{mx - 6:.1f} {height + 9}l5 -10M{mx + 1:.1f} {height + 9}l5 -10" fill="none"/>'
             )
-            if _place(quiet, mx - LABEL_W / 2):
-                out.append(f'<text x="{mx:.1f}" y="{yq}" text-anchor="middle" class="sub">{hours} h quiet</text>')
+    out.append(quiet_labels(cuts, height + 32))
     return "".join(out)
 
 
@@ -729,7 +921,7 @@ def event_chart(pins: list[dict]) -> str:
         if kind == "close" and (line := verdict_line(items)):
             out.append(f'<text x="{W - right + 12}" y="{y + 17}">{_esc(line)}</text>')
     out.append(axis_marks(segs, height))
-    return _figure("events", "ev", height + 38, "".join(out), event_caption(pins, segs))
+    return _figure("events", "ev", height + 50, "".join(out), event_caption(pins, segs))
 
 
 def event_caption(pins: list[dict], segs: list[Segment]) -> str:
@@ -748,7 +940,11 @@ def event_caption(pins: list[dict], segs: list[Segment]) -> str:
 
 
 def event_cards(found: list[dict]) -> str:
-    """Parks and overrides as one needs-you card, a row each, the Copy pattern where a command applies."""
+    """Parks and overrides as one needs-you card, a row each, the Copy pattern where a command applies.
+
+    The newest CARD_LIMIT rows show; the rest fold behind one "Show all N", so the card adds at
+    most 2 * CARD_LIMIT + 1 tab stops ("more" and Copy per row, the fold) however long the run is.
+    """
     if not found:
         return ""
     n_park = sum(1 for c in found if c["kind"] == "park")
@@ -773,14 +969,17 @@ def event_cards(found: list[dict]) -> str:
             f'<span class="mut small">{stamp(c["at"])}</span>'
             f"</div><div>{_esc(c['first'])}</div>{more}</div>{act}</li>"
         )
+    rest = (
+        f'<details class="cards-more"><summary>Show all {len(found)}</summary>'
+        f'<ul class="rows">{"".join(rows[CARD_LIMIT:])}</ul></details>'
+        if len(rows) > CARD_LIMIT
+        else ""
+    )
     return (
         f'<section class="need att" aria-labelledby="g-ev"><div class="need-head"><span class="n" aria-hidden="true">'
         f'{len(found)}</span><div><h3 id="g-ev">{title}</h3><p>Newest first. Closes have no card; every event is in '
-        f'the table below.</p></div></div><ul class="rows">{"".join(rows)}</ul></section>'
+        f'the table below.</p></div></div><ul class="rows">{"".join(rows[:CARD_LIMIT])}</ul>{rest}</section>'
     )
-
-
-# ---------------------------------------------------------------- tables
 
 
 def _rows_said(shown: int, total: int) -> str:
@@ -881,9 +1080,6 @@ def _tables(data: dict) -> dict[str, str]:
     }
 
 
-# ---------------------------------------------------------------- page
-
-
 def _parts(text: str) -> tuple[str, str, str]:
     """The page's CSS, main markup and script from assets/metrics-page.html."""
     css = re.search(r"<style>\n?(.*?)</style>", text, re.S)
@@ -916,7 +1112,7 @@ def render(repo: Path, root: Path, data: dict, generated: str | None = None) -> 
         "HERO": report.HERO,
         "CHIPS": chips,
         "AREA": area_chart(data, model) if model else area_chart(data, {}),
-        "WPS": duration_chart(durations(data["beads"], _time(stamp_now))),
+        "WPS": duration_chart(durations(with_leads(data), _time(stamp_now))),
         "EVENTS": event_chart(data["pins"]),
         "CARDS": event_cards(cards(data["pins"], data["beads"])),
         "DATA": json.dumps({"cats": CATS, "shown": SHOWN, "area": model}).replace("</", "<\\/"),
