@@ -161,6 +161,9 @@ def lock_notes(root: Path, paths: list[str]) -> list[str]:
 
 
 def cmd_override(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    for flag, value in (("--who", args.who), ("--why", args.why)):
+        if not value.strip():
+            raise LoomError(f"{flag} is empty: an override without who and why is never active")
     if not (args.paths or args.branch or args.all):
         raise LoomError("scope the override: --paths P [P ...], --branch NAME, or --all")
     if bool(args.expires) == bool(args.hours):

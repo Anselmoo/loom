@@ -126,3 +126,18 @@ def test_an_expired_override_is_refused_without_a_note(locked: Path, capsys: pyt
     args = ["override", "--who", "owner", "--why", "x", "--expires", "2020-01-01", "--paths", "tests/test_x.py"]
     assert loom.main(args) == 1
     assert "locked test" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("field", ["--who", "--why"])
+def test_override_refuses_an_empty_who_or_why(locked: Path, field: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """An entry without who or why is never active, so writing it would only mislead."""
+    args = {"--who": "owner", "--why": "x"} | {field: "  "}
+    capsys.readouterr()
+    code = loom.main(
+        ["override", *[w for kv in args.items() for w in kv], "--hours", "1", "--paths", "tests/test_x.py"]
+    )
+    assert code == 1
+    captured = capsys.readouterr()
+    assert f"{field} is empty" in captured.err
+    assert "covers locked test" not in captured.err
+    assert not (locked / "loom" / "overrides.toml").exists()
