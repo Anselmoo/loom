@@ -3,158 +3,854 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loom trace (reference)</title>
-<meta name="claude:search" content="Reference design for loom's TRACE.html: where the Brief to requirement to decision to bead to evidence chain stands, with stage summary, grouped next steps, one chain per success criterion and a requirement matrix. Similar to a traceability dashboard or requirements coverage report.">
+<title>loom trace (reference page)</title>
+<meta name="claude:search" content="Reference page for loom's TRACE.html: the needs-you list first, broken links grouped by missing target, a segmented state bar whose counts filter the table, the flow between stages, the lineage of one record or of all records, open-first lead times and a requirements table with a mini graph per row. Synthetic tally data at about 350 requirements and 1,000 lineage records.">
 <style>
+/* shared:begin (identical on every framed page) */
 :root{color-scheme:light dark;
 --bg:light-dark(#fbfaf7,#15171c);--card:light-dark(#ffffff,#1d2027);--ink:light-dark(#18202e,#e8eaef);
 --mut:light-dark(#5b6475,#9aa3b5);--line:light-dark(#e3e1da,#2e323c);
 --open:light-dark(#c9ced8,#4a5160);--take:light-dark(#1f7a66,#4fc4a6);--keep:light-dark(#3b5bdb,#8ea6ff);--later:light-dark(#8a8f99,#7d8494);
---risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);--on-fill:light-dark(#ffffff,#111111);
+--risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);
 --cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
---radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+--on-fill:light-dark(#ffffff,#111111);--on-amber:#111111;
+--radius-s:4px;--radius:8px;--radius-pill:99px;
+--fs-h1:clamp(30px,4.4vw,44px);--fs-h2:22px;--fs-h3:17px;--fs-body:16px;--fs-small:14px;--fs-label:12.5px;--fs-mono:13px;
+--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
-main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
-h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:0 0 8px}
-h2{font-size:22px;font-weight:500;margin:34px 0 4px}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-body)/1.55 var(--font)}
+.skip{position:absolute;left:12px;top:-80px;z-index:40;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:var(--radius-s);text-decoration:none;font-size:var(--fs-small)}
+.skip:focus{top:12px}
+header.top{max-width:1120px;margin:0 auto;padding:8px 20px 0;display:flex;align-items:center;gap:16px}
+.art{display:block;width:100%;height:auto;color:var(--ink)}
+.theme{margin-left:auto}
+header.top .brand{font:var(--fs-label) var(--mono);color:var(--mut);white-space:nowrap}
+nav.pages{display:flex;gap:6px;align-items:center;font-size:var(--fs-small);color:var(--mut);white-space:nowrap}
+nav.pages a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+nav.pages [aria-current=page]{color:var(--ink);font-weight:700}
+.theme{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.theme .seg{display:flex;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);padding:2px}
+.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:var(--radius-pill);cursor:pointer;font:inherit;min-height:24px}
+.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{max-width:1120px;margin:0 auto;padding:8px 20px 48px}
+main:focus{outline:none}
+h1{font-size:var(--fs-h1);line-height:1.05;font-weight:500;margin:10px 0 10px}
+h2{font-size:var(--fs-h2);font-weight:500;margin:40px 0 6px}
+h3{font-size:var(--fs-h3);font-weight:700;margin:0}
 p{margin:0 0 8px;max-width:72ch}
-.mut{color:var(--mut)}
-code{font:13px var(--mono)}
-.sample{display:inline-block;font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;color:var(--mut);margin-left:6px}
-/* stage summary */
-.stages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0 6px}
-@media(max-width:760px){.stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;position:relative}
-.stage b{display:block;font-size:28px;font-weight:500;line-height:1.1}
-.stage span{font-size:13.5px;color:var(--mut)}
-.stage .bar{height:6px;background:var(--open);border-radius:3px;margin-top:8px;overflow:hidden;display:flex}
-.stage .bar i{display:block;height:100%}
-.stage small{font-size:12px;color:var(--mut)}
-.stage:not(:last-child)::after{content:"→";position:absolute;right:-9px;top:14px;color:var(--mut);font-size:14px}
-@media(max-width:760px){.stage::after{display:none}}
-/* strip */
-.strip{display:flex;gap:3px;flex-wrap:wrap;margin:14px 0 4px}
-.strip a{width:30px;height:26px;border-radius:4px;display:block}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--mut)}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-/* next steps */
-details.next{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--open);border-radius:var(--radius);margin:8px 0;padding:0}
-details.next.err{border-left-color:var(--risk-h)}details.next.att{border-left-color:var(--risk-m)}details.next.ok{border-left-color:var(--take)}
-details.next summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px}
-details.next summary::-webkit-details-marker{display:none}
-.n{font-size:26px;font-weight:500;text-align:center}
-.what b{display:block;font-weight:700}
-.what span{font-size:14px;color:var(--mut)}
-.cmd{font:13px var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
-details.next ul{margin:0;padding:0 14px 12px 78px;columns:2;column-gap:30px;font-size:14px}
-@media(max-width:700px){details.next ul{columns:1;padding-left:20px}details.next summary{grid-template-columns:40px minmax(0,1fr)}.cmd{grid-column:2}}
-details.next li{break-inside:avoid;margin:2px 0;list-style:none}
-details.next li code{color:var(--mut)}
-/* chains */
-.chain{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-@media(max-width:700px){.chain{grid-template-columns:1fr}}
-.chain .sc b{display:block}.chain .sc span{font-size:13.5px;color:var(--mut)}
-.chain svg{width:100%;height:auto;display:block}
-svg text{font-family:var(--font);fill:var(--ink)}
-/* matrix */
-.scroll{overflow-x:auto}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
-th{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
-td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr.area td{padding-top:16px;font-weight:700;border-bottom:0}
-tr.area td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
-td.id{font:12.5px var(--mono);white-space:nowrap}
-.chip{display:inline-block;font:12px var(--mono);padding:1px 8px;border-radius:99px;margin:1px 3px 1px 0;border:1px solid var(--line);white-space:nowrap}
+.mut{color:var(--mut)}.small{font-size:var(--fs-small)}
+code{font:var(--fs-mono) var(--mono)}
+.sample{display:inline-block;font-size:var(--fs-label);border:1px solid var(--line);border-radius:var(--radius-pill);padding:1px 10px;color:var(--mut);margin-left:6px}
+.chip{display:inline-block;font:12.5px var(--mono);padding:1px 8px;border-radius:var(--radius-pill);margin:1px 3px 1px 0;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap;line-height:1.5}
+button.chip{cursor:pointer}button.chip:hover{border-color:var(--ink)}
 .chip.take{background:var(--take);border-color:var(--take);color:var(--on-fill)}
 .chip.keep{background:var(--keep);border-color:var(--keep);color:var(--on-fill)}
-.chip.att{background:var(--risk-m);border-color:var(--risk-m);color:#111}
+.chip.att{background:var(--risk-m);border-color:var(--risk-m);color:var(--on-amber)}
 .chip.err{background:var(--risk-h);border-color:var(--risk-h);color:var(--on-fill)}
 .chip.none{color:var(--mut);border-style:dashed}
-footer{margin-top:30px;font-size:14px;color:var(--mut)}
-.theme{position:fixed;top:12px;right:12px;z-index:20;display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font:13px var(--font,system-ui)}.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-
-/* a11y (WCAG 2.1 AA audit 2026-12-12) */
-:where(a,button,summary,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:4px}
-.strip a,.strip button{box-shadow:inset 0 0 0 1px var(--mut)}
+.chip[aria-current=true]{outline:2px solid var(--ink);outline-offset:1px}
+.btn{font:var(--fs-small) var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:4px 12px;cursor:pointer;min-height:28px}
+.btn:hover{border-color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=search],input[type=text]{font:var(--fs-small) var(--font);color:var(--ink);background:var(--card);border:1px solid var(--mut);border-radius:6px;padding:5px 10px;min-height:30px}
+label{font-size:var(--fs-small)}
+figure{margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:var(--fs-small);color:var(--mut);margin-top:8px}
+svg text{font-family:var(--font);fill:var(--ink);font-size:12px}
+svg .sub{fill:var(--mut)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--fs-small)}
+caption{text-align:left;font-size:var(--fs-small);color:var(--mut);padding:0 0 8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.05em;color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card);z-index:1}
+tbody th{font-weight:400}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.tablewrap caption{padding:10px 8px 8px}
+footer.page{max-width:1120px;margin:0 auto;padding:0 20px 8px;font-size:var(--fs-small);color:var(--mut)}
+.meta{font-size:var(--fs-small);color:var(--mut)}
+:where(a,button,summary,input,select,[tabindex]):focus-visible{outline:2px solid var(--keep);outline-offset:2px;border-radius:var(--radius-s)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media (pointer:coarse){.theme button,.btn,button.chip,summary,input{min-height:44px;min-width:44px}}
+.hint{font-size:var(--fs-small);color:var(--mut)}
+.need{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--risk-h);border-radius:var(--radius);margin:10px 0;padding:12px 16px}
+.need.quiet{border-left-color:var(--open)}
+.need-head{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:baseline}
+.need-head .n{font-size:26px;font-weight:500;text-align:center}
+.need-head p{margin:2px 0 0;font-size:var(--fs-small);color:var(--mut)}
+.rows{list-style:none;margin:10px 0 0;padding:0 0 0 56px}
+@media(max-width:700px){.rows{padding-left:0}}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:10px 0;border-top:1px solid var(--line)}
+.row .what{font-size:15px}
+.row .what .refs{margin-top:4px}
+.act{display:flex;gap:6px;align-items:center;align-self:start}
+.cmd{font:var(--fs-mono) var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.new{display:inline-block;font-size:var(--fs-label);font-weight:700;border:1px solid var(--keep);color:var(--keep);border-radius:var(--radius-pill);padding:0 8px;margin-left:6px;vertical-align:1px}
+details.more{margin-top:6px}
+details.more summary{cursor:pointer;font-size:var(--fs-small);color:var(--mut);width:max-content}
+details.more>div{margin-top:6px}
+.need.att{border-left-color:var(--risk-m)}
+.hero{display:block;width:100%;height:96px;margin:28px 0 12px;color:var(--ink)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:var(--radius-s);max-width:420px;display:none;z-index:30}
+select{font:var(--fs-small) var(--font);color:var(--ink);background:var(--card);border:1px solid var(--mut);border-radius:6px;padding:5px 8px;min-height:30px}
+/* shared:end */
+
+/* TRACE */
+.lead{font-size:19px;margin:0 0 4px}
+.lead b{font-weight:700}
+details.quiet summary{cursor:pointer;font-size:15px}
+details.quiet ul{margin:8px 0 0;padding-left:20px;font-size:var(--fs-small)}
+details.quiet li{margin:6px 0}
+/* state overview */
+.overview{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:10px 0}
+.segbar{display:flex;gap:2px;height:22px;border-radius:var(--radius-s);overflow:hidden}
+.segbar span{flex:var(--n) 0 0;min-width:4px;display:flex;align-items:center;padding:0 4px;white-space:nowrap;overflow:hidden;box-shadow:inset 0 0 0 1px var(--mut)}
+.segbar em{font:normal 600 12px var(--font);background:var(--card);color:var(--ink);border-radius:var(--radius-s);padding:0 5px;line-height:16px}
+.s-done{background:var(--take);color:var(--on-fill)}
+.s-progress{background:repeating-linear-gradient(135deg,var(--keep) 0 6px,color-mix(in srgb,var(--keep) 62%,var(--card)) 6px 9px);color:var(--on-fill)}
+.s-waiting{background:var(--open);color:var(--ink)}
+.s-deferred{background:radial-gradient(circle at 3px 3px,color-mix(in srgb,var(--later) 40%,var(--card)) 1.3px,transparent 1.6px) 0 0/6px 6px,var(--later);color:var(--on-amber)}
+.s-broken{background:repeating-linear-gradient(45deg,transparent 0 4px,color-mix(in srgb,var(--risk-h) 55%,var(--card)) 4px 5.5px),repeating-linear-gradient(-45deg,transparent 0 4px,color-mix(in srgb,var(--risk-h) 55%,var(--card)) 4px 5.5px),var(--risk-h);color:var(--on-fill)}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.cnt{display:flex;align-items:center;gap:7px;font:var(--fs-small) var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--radius-pill);padding:4px 12px 4px 6px;cursor:pointer;min-height:30px}
+.cnt:hover{border-color:var(--ink)}
+.cnt[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.cnt i{display:inline-block;width:18px;height:18px;border-radius:var(--radius-s);box-shadow:inset 0 0 0 1px var(--mut)}
+.cnt b{font-weight:700}
+.delta{font:var(--fs-label) var(--mono);color:var(--mut)}
+.since{font-size:var(--fs-small);color:var(--mut);margin:4px 0 0}
+.strip{display:flex;gap:3px;flex-wrap:wrap;margin:12px 0 4px}
+.strip.dense a{width:16px;height:16px;border-radius:3px}
+.strip a{width:30px;height:26px;border-radius:var(--radius-s);display:block;box-shadow:inset 0 0 0 1px var(--mut)}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.stage b{display:block;font-size:15px}.stage span{font-size:13px;color:var(--mut)}
+.stage .bar{height:6px;background:var(--open);border-radius:3px;margin-top:6px;box-shadow:inset 0 0 0 1px var(--mut);overflow:hidden}
+.stage .bar i{display:block;height:100%;background:var(--take)}
+.chain{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.chain{grid-template-columns:1fr}}
+.chain .sc b{display:block}.chain .sc span{font-size:var(--fs-small);color:var(--mut)}
+.chain svg{width:100%;height:auto;display:block;overflow:visible}
+/* lineage */
+.picker{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0}
+.picker input{width:min(360px,100%)}
+.views{display:inline-flex;gap:4px}
+#lin-svg .node text{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.linwrap{max-height:640px;overflow:auto}
+#lin-svg .e{fill:none;stroke:var(--mut);stroke-width:.7;opacity:.35}
+#lin-svg .e.miss{stroke:var(--risk-h);stroke-dasharray:3 2;opacity:.6}
+#lin-svg.active .e{opacity:.1}
+#lin-svg.active .e.on{opacity:.9;stroke:var(--ink);stroke-width:1.2}
+#lin-svg.active .e.miss.on{stroke:var(--risk-h)}
+#lin-svg.active .node:not(.on){opacity:.35}
+#lin-svg .node{cursor:pointer}
+#lin-svg .node.hl circle{stroke:var(--keep);stroke-width:3}
+#lin-svg.active #lab-static{display:none}
+#lin-svg text.lab{font:12px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+#lin-svg text.lab.sel{font-weight:700;font-size:13px}
+#sankey .seg{cursor:pointer}#sankey .seg.nolink{cursor:default}
+#sankey .band{opacity:.28}#sankey .band:hover{opacity:.6}
+#sankey text.lab{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
+.mini{display:block;width:304px;max-width:none;height:auto}
+td.links{min-width:320px}
+.mini text{font:12px var(--mono)}
+.mini .pill{cursor:pointer}
+.mini .hl rect{stroke:var(--keep);stroke-width:2.5}
+.chip.hl{box-shadow:0 0 0 2px var(--keep)}
+tr.flash>*{animation:flash 1.8s}
+@keyframes flash{from{background:color-mix(in srgb,var(--keep) 22%,var(--card))}to{background:var(--card)}}
+.bystage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0}
+@media(max-width:860px){.bystage{grid-template-columns:1fr 1fr}}
+.bystage section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.bystage h3{font-size:15px;margin:0 0 6px}
+.bystage ul{list-style:none;margin:0;padding:0;font-size:13.5px}
+.bystage li{margin:4px 0;line-height:1.35}
+.bystage li .t{display:block;color:var(--mut);font-size:13px}
+/* lead times */
+.lt{list-style:none;margin:8px 0;padding:0}
+.lt li{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.6fr) 150px;gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:var(--fs-small)}
+@media(max-width:700px){.lt li{grid-template-columns:1fr}}
+.lt .bar{height:10px;border-radius:3px;background:var(--open);box-shadow:inset 0 0 0 1px var(--mut)}
+.lt code{color:var(--mut)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.cols{grid-template-columns:1fr}}
+/* matrix */
+.mxbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+#mx-wrap{max-height:70vh}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.st i{display:inline-block;width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--mut)}
+td.wp .chip{margin-bottom:3px}
+button{min-height:24px;min-width:24px}
+@media (pointer:coarse){.cnt,.strip a,select{min-height:44px;min-width:44px}}
 </style>
 </head>
 <body>
-<div class="theme" role="group" aria-label="Colour mode"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
-<main>
-<h1>Where the chain stands</h1>
-<p class="mut">tally · <code>loom/</code> · generated by <code>loom.py trace --html</code><span class="sample">reference page · sample records from the tally example, bead and evidence state is illustrative</span></p>
-<div class="stages" id="stages"></div>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true" xmlns:c2pa="http://c2pa.org/manifest"><!-- loom Selvedge sprite. Use: <svg class=loom-hero><use href="#loom-hero"/></svg>. Colours follow loom.css tokens; fallbacks are the light theme. --><symbol id="loom-header" viewBox="0 0 1200 64" preserveAspectRatio="xMaxYMax meet"><g fill="none" stroke-width="1.25" stroke-linecap="round"><path d="M688 43.2V48" stroke="var(--open,#c9ced8)"/><path d="M704 42.06V48" stroke="var(--open,#c9ced8)"/><path d="M720 40.93V48" stroke="var(--open,#c9ced8)"/><path d="M736 39.79V48" stroke="var(--open,#c9ced8)"/><path d="M752 38.66V48" stroke="var(--open,#c9ced8)"/><path d="M768 37.52V48" stroke="var(--open,#c9ced8)"/><path d="M784 36.39V48" stroke="var(--open,#c9ced8)"/><path d="M800 35.25V48" stroke="var(--open,#c9ced8)"/><path d="M816 34.12V48" stroke="var(--open,#c9ced8)"/><path d="M832 32.98V48" stroke="var(--open,#c9ced8)"/><path d="M848 31.85V48" stroke="var(--open,#c9ced8)"/><path d="M864 30.71V48" stroke="var(--open,#c9ced8)"/><path d="M880 29.57V48" stroke="var(--open,#c9ced8)"/><path d="M896 28.44V48" stroke="var(--open,#c9ced8)"/><path d="M912 27.3V48" stroke="var(--open,#c9ced8)"/><path d="M928 26.17V48" stroke="var(--open,#c9ced8)"/><path d="M944 25.03V48" stroke="var(--open,#c9ced8)"/><path d="M960 23.9V48" stroke="var(--open,#c9ced8)"/><path d="M976 22.76V48" stroke="var(--open,#c9ced8)"/><path d="M992 21.63V48" stroke="var(--open,#c9ced8)"/><path d="M1008 20.49V48" stroke="var(--open,#c9ced8)"/><path d="M1024 19.35V48" stroke="var(--open,#c9ced8)"/><path d="M1040 18.22V48" stroke="var(--open,#c9ced8)"/><path d="M1056 17.08V48" stroke="var(--open,#c9ced8)"/><path d="M1072 16V48" stroke="var(--open,#c9ced8)"/><path d="M1088 16V48" stroke="var(--open,#c9ced8)"/><path d="M1104 16V48" stroke="var(--open,#c9ced8)"/><path d="M1120 16V48" stroke="var(--open,#c9ced8)"/><path d="M1136 16V48" stroke="var(--open,#c9ced8)"/><path d="M1152 16V48" stroke="var(--open,#c9ced8)"/><path d="M1168 16V48" stroke="var(--open,#c9ced8)"/><path d="M1184 16V48" stroke="var(--open,#c9ced8)"/><path d="M872 40H877.25 M882.75 40H909.25 M914.75 40H941.25 M946.75 40H973.25 M978.75 40H1005.25 M1010.75 40H1037.25 M1042.75 40H1069.25 M1074.75 40H1101.25 M1106.75 40H1133.25 M1138.75 40H1165.25 M1170.75 40H1192" stroke="var(--take,#1f7a66)"/><path d="M984 32H989.25 M994.75 32H1021.25 M1026.75 32H1053.25 M1058.75 32H1085.25 M1090.75 32H1117.25 M1122.75 32H1149.25 M1154.75 32H1181.25 M1186.75 32H1192" stroke="var(--later,#8a8f99)"/><path d="M0 63.5H1200" stroke="var(--line,#e3e1da)" stroke-width="1"/></g></symbol><symbol id="loom-hero" viewBox="0 0 1200 352"><g fill="none" stroke-width="1.25" stroke-linecap="round"><path d="M16 16V336" stroke="var(--open,#c9ced8)"/><path d="M32 16V336" stroke="var(--open,#c9ced8)"/><path d="M48 16V336" stroke="var(--open,#c9ced8)"/><path d="M64 16V336" stroke="var(--open,#c9ced8)"/><path d="M80 16V336" stroke="var(--open,#c9ced8)"/><path d="M96 16V336" stroke="var(--open,#c9ced8)"/><path d="M112 16V336" stroke="var(--open,#c9ced8)"/><path d="M128 16V336" stroke="var(--open,#c9ced8)"/><path d="M144 16V336" stroke="var(--open,#c9ced8)"/><path d="M160 16V336" stroke="var(--open,#c9ced8)"/><path d="M176 16V336" stroke="var(--open,#c9ced8)"/><path d="M192 16V336" stroke="var(--open,#c9ced8)"/><path d="M208 16V336" stroke="var(--open,#c9ced8)"/><path d="M224 16V336" stroke="var(--open,#c9ced8)"/><path d="M240 16V336" stroke="var(--open,#c9ced8)"/><path d="M256 16V336" stroke="var(--open,#c9ced8)"/><path d="M272 16V221.25 M272 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M288 16V336" stroke="var(--open,#c9ced8)"/><path d="M304 16V221.25 M304 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M320 16V109.25 M320 114.75V205.25 M320 210.75V336" stroke="var(--open,#c9ced8)"/><path d="M336 16V125.25 M336 130.75V221.25 M336 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M352 16V109.25 M352 114.75V205.25 M352 210.75V237.25 M352 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M368 16V125.25 M368 130.75V221.25 M368 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M384 16V109.25 M384 114.75V141.25 M384 146.75V205.25 M384 210.75V237.25 M384 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M400 16V125.25 M400 130.75V221.25 M400 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M416 16V109.25 M416 114.75V141.25 M416 146.75V205.25 M416 210.75V237.25 M416 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M432 16V93.25 M432 98.75V125.25 M432 130.75V221.25 M432 226.75V336" stroke="var(--open,#c9ced8)"/><path d="M448 16V109.25 M448 114.75V141.25 M448 146.75V205.25 M448 210.75V237.25 M448 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M464 16V93.25 M464 98.75V125.25 M464 130.75V157.25 M464 162.75V221.25 M464 226.75V253.25 M464 258.75V336" stroke="var(--open,#c9ced8)"/><path d="M480 16V109.25 M480 114.75V141.25 M480 146.75V173.25 M480 178.75V205.25 M480 210.75V237.25 M480 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M496 16V93.25 M496 98.75V125.25 M496 130.75V157.25 M496 162.75V221.25 M496 226.75V253.25 M496 258.75V317.25 M496 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M512 16V109.25 M512 114.75V141.25 M512 146.75V173.25 M512 178.75V205.25 M512 210.75V237.25 M512 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M528 16V29.25 M528 34.75V93.25 M528 98.75V125.25 M528 130.75V157.25 M528 162.75V221.25 M528 226.75V253.25 M528 258.75V317.25 M528 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M544 16V109.25 M544 114.75V141.25 M544 146.75V173.25 M544 178.75V205.25 M544 210.75V237.25 M544 242.75V336" stroke="var(--open,#c9ced8)"/><path d="M560 16V29.25 M560 34.75V93.25 M560 98.75V125.25 M560 130.75V157.25 M560 162.75V221.25 M560 226.75V253.25 M560 258.75V317.25 M560 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M576 16V77.25 M576 82.75V109.25 M576 114.75V141.25 M576 146.75V173.25 M576 178.75V205.25 M576 210.75V237.25 M576 242.75V301.25 M576 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M592 16V29.25 M592 34.75V93.25 M592 98.75V125.25 M592 130.75V157.25 M592 162.75V221.25 M592 226.75V253.25 M592 258.75V317.25 M592 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M608 16V77.25 M608 82.75V109.25 M608 114.75V141.25 M608 146.75V173.25 M608 178.75V205.25 M608 210.75V237.25 M608 242.75V269.25 M608 274.75V301.25 M608 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M624 16V29.25 M624 34.75V93.25 M624 98.75V125.25 M624 130.75V157.25 M624 162.75V221.25 M624 226.75V253.25 M624 258.75V317.25 M624 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M640 16V45.25 M640 50.75V77.25 M640 82.75V109.25 M640 114.75V141.25 M640 146.75V173.25 M640 178.75V205.25 M640 210.75V237.25 M640 242.75V269.25 M640 274.75V301.25 M640 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M656 16V29.25 M656 34.75V61.25 M656 66.75V93.25 M656 98.75V125.25 M656 130.75V157.25 M656 162.75V221.25 M656 226.75V253.25 M656 258.75V285.25 M656 290.75V317.25 M656 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M672 16V45.25 M672 50.75V77.25 M672 82.75V109.25 M672 114.75V141.25 M672 146.75V173.25 M672 178.75V205.25 M672 210.75V237.25 M672 242.75V269.25 M672 274.75V301.25 M672 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M688 16V29.25 M688 34.75V61.25 M688 66.75V93.25 M688 98.75V125.25 M688 130.75V157.25 M688 162.75V189.25 M688 194.75V221.25 M688 226.75V253.25 M688 258.75V285.25 M688 290.75V317.25 M688 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M704 16V45.25 M704 50.75V77.25 M704 82.75V109.25 M704 114.75V141.25 M704 146.75V173.25 M704 178.75V205.25 M704 210.75V237.25 M704 242.75V269.25 M704 274.75V301.25 M704 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M720 16V29.25 M720 34.75V61.25 M720 66.75V93.25 M720 98.75V125.25 M720 130.75V157.25 M720 162.75V189.25 M720 194.75V221.25 M720 226.75V253.25 M720 258.75V285.25 M720 290.75V317.25 M720 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M736 16V45.25 M736 50.75V77.25 M736 82.75V109.25 M736 114.75V141.25 M736 146.75V173.25 M736 178.75V205.25 M736 210.75V237.25 M736 242.75V269.25 M736 274.75V301.25 M736 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M752 16V29.25 M752 34.75V61.25 M752 66.75V93.25 M752 98.75V125.25 M752 130.75V157.25 M752 162.75V189.25 M752 194.75V221.25 M752 226.75V253.25 M752 258.75V285.25 M752 290.75V317.25 M752 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M768 16V45.25 M768 50.75V77.25 M768 82.75V109.25 M768 114.75V141.25 M768 146.75V173.25 M768 178.75V205.25 M768 210.75V237.25 M768 242.75V269.25 M768 274.75V301.25 M768 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M784 16V29.25 M784 34.75V61.25 M784 66.75V93.25 M784 98.75V125.25 M784 130.75V157.25 M784 162.75V189.25 M784 194.75V221.25 M784 226.75V253.25 M784 258.75V285.25 M784 290.75V317.25 M784 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M800 16V45.25 M800 50.75V77.25 M800 82.75V109.25 M800 114.75V141.25 M800 146.75V173.25 M800 178.75V205.25 M800 210.75V237.25 M800 242.75V269.25 M800 274.75V301.25 M800 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M816 16V29.25 M816 34.75V61.25 M816 66.75V93.25 M816 98.75V125.25 M816 130.75V157.25 M816 162.75V189.25 M816 194.75V221.25 M816 226.75V253.25 M816 258.75V285.25 M816 290.75V317.25 M816 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M832 16V45.25 M832 50.75V77.25 M832 82.75V109.25 M832 114.75V141.25 M832 146.75V173.25 M832 178.75V205.25 M832 210.75V237.25 M832 242.75V269.25 M832 274.75V301.25 M832 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M848 16V29.25 M848 34.75V61.25 M848 66.75V93.25 M848 98.75V125.25 M848 130.75V157.25 M848 162.75V189.25 M848 194.75V221.25 M848 226.75V253.25 M848 258.75V285.25 M848 290.75V317.25 M848 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M864 16V45.25 M864 50.75V77.25 M864 82.75V109.25 M864 114.75V141.25 M864 146.75V173.25 M864 178.75V205.25 M864 210.75V237.25 M864 242.75V269.25 M864 274.75V301.25 M864 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M880 16V29.25 M880 34.75V61.25 M880 66.75V93.25 M880 98.75V125.25 M880 130.75V157.25 M880 162.75V189.25 M880 194.75V221.25 M880 226.75V253.25 M880 258.75V285.25 M880 290.75V317.25 M880 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M896 16V45.25 M896 50.75V77.25 M896 82.75V109.25 M896 114.75V141.25 M896 146.75V173.25 M896 178.75V205.25 M896 210.75V237.25 M896 242.75V269.25 M896 274.75V301.25 M896 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M912 16V29.25 M912 34.75V61.25 M912 66.75V93.25 M912 98.75V125.25 M912 130.75V157.25 M912 162.75V189.25 M912 194.75V221.25 M912 226.75V253.25 M912 258.75V285.25 M912 290.75V317.25 M912 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M928 16V45.25 M928 50.75V77.25 M928 82.75V109.25 M928 114.75V141.25 M928 146.75V173.25 M928 178.75V205.25 M928 210.75V237.25 M928 242.75V269.25 M928 274.75V301.25 M928 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M944 16V29.25 M944 34.75V61.25 M944 66.75V93.25 M944 98.75V125.25 M944 130.75V157.25 M944 162.75V189.25 M944 194.75V221.25 M944 226.75V253.25 M944 258.75V285.25 M944 290.75V317.25 M944 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M960 16V45.25 M960 50.75V77.25 M960 82.75V109.25 M960 114.75V141.25 M960 146.75V173.25 M960 178.75V205.25 M960 210.75V237.25 M960 242.75V269.25 M960 274.75V301.25 M960 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M976 16V29.25 M976 34.75V61.25 M976 66.75V93.25 M976 98.75V125.25 M976 130.75V157.25 M976 162.75V189.25 M976 194.75V221.25 M976 226.75V253.25 M976 258.75V285.25 M976 290.75V317.25 M976 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M992 16V45.25 M992 50.75V77.25 M992 82.75V109.25 M992 114.75V141.25 M992 146.75V173.25 M992 178.75V205.25 M992 210.75V237.25 M992 242.75V269.25 M992 274.75V301.25 M992 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1008 16V29.25 M1008 34.75V61.25 M1008 66.75V93.25 M1008 98.75V125.25 M1008 130.75V157.25 M1008 162.75V189.25 M1008 194.75V221.25 M1008 226.75V253.25 M1008 258.75V285.25 M1008 290.75V317.25 M1008 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1024 16V45.25 M1024 50.75V77.25 M1024 82.75V109.25 M1024 114.75V141.25 M1024 146.75V173.25 M1024 178.75V205.25 M1024 210.75V237.25 M1024 242.75V269.25 M1024 274.75V301.25 M1024 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1040 16V29.25 M1040 34.75V61.25 M1040 66.75V93.25 M1040 98.75V125.25 M1040 130.75V157.25 M1040 162.75V189.25 M1040 194.75V221.25 M1040 226.75V253.25 M1040 258.75V285.25 M1040 290.75V317.25 M1040 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1056 16V45.25 M1056 50.75V77.25 M1056 82.75V109.25 M1056 114.75V141.25 M1056 146.75V173.25 M1056 178.75V205.25 M1056 210.75V237.25 M1056 242.75V269.25 M1056 274.75V301.25 M1056 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1072 16V29.25 M1072 34.75V61.25 M1072 66.75V93.25 M1072 98.75V125.25 M1072 130.75V157.25 M1072 162.75V189.25 M1072 194.75V221.25 M1072 226.75V253.25 M1072 258.75V285.25 M1072 290.75V317.25 M1072 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1088 16V45.25 M1088 50.75V77.25 M1088 82.75V109.25 M1088 114.75V141.25 M1088 146.75V173.25 M1088 178.75V205.25 M1088 210.75V237.25 M1088 242.75V269.25 M1088 274.75V301.25 M1088 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1104 16V29.25 M1104 34.75V61.25 M1104 66.75V93.25 M1104 98.75V125.25 M1104 130.75V157.25 M1104 162.75V189.25 M1104 194.75V221.25 M1104 226.75V253.25 M1104 258.75V285.25 M1104 290.75V317.25 M1104 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1120 16V45.25 M1120 50.75V77.25 M1120 82.75V109.25 M1120 114.75V141.25 M1120 146.75V173.25 M1120 178.75V205.25 M1120 210.75V237.25 M1120 242.75V269.25 M1120 274.75V301.25 M1120 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1136 16V29.25 M1136 34.75V61.25 M1136 66.75V93.25 M1136 98.75V125.25 M1136 130.75V157.25 M1136 162.75V189.25 M1136 194.75V221.25 M1136 226.75V253.25 M1136 258.75V285.25 M1136 290.75V317.25 M1136 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1152 16V45.25 M1152 50.75V77.25 M1152 82.75V109.25 M1152 114.75V141.25 M1152 146.75V173.25 M1152 178.75V205.25 M1152 210.75V237.25 M1152 242.75V269.25 M1152 274.75V301.25 M1152 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M1168 16V29.25 M1168 34.75V61.25 M1168 66.75V93.25 M1168 98.75V125.25 M1168 130.75V157.25 M1168 162.75V189.25 M1168 194.75V221.25 M1168 226.75V253.25 M1168 258.75V285.25 M1168 290.75V317.25 M1168 322.75V336" stroke="var(--open,#c9ced8)"/><path d="M1184 16V45.25 M1184 50.75V77.25 M1184 82.75V109.25 M1184 114.75V141.25 M1184 146.75V173.25 M1184 178.75V205.25 M1184 210.75V237.25 M1184 242.75V269.25 M1184 274.75V301.25 M1184 306.75V336" stroke="var(--open,#c9ced8)"/><path d="M520 32H541.25 M546.75 32H573.25 M578.75 32H605.25 M610.75 32H637.25 M642.75 32H669.25 M674.75 32H701.25 M706.75 32H733.25 M738.75 32H765.25 M770.75 32H797.25 M802.75 32H829.25 M834.75 32H861.25 M866.75 32H893.25 M898.75 32H925.25 M930.75 32H957.25 M962.75 32H989.25 M994.75 32H1021.25 M1026.75 32H1053.25 M1058.75 32H1085.25 M1090.75 32H1117.25 M1122.75 32H1149.25 M1154.75 32H1181.25 M1186.75 32H1192" stroke="var(--later,#8a8f99)"/><path d="M616 48H621.25 M626.75 48H653.25 M658.75 48H685.25 M690.75 48H717.25 M722.75 48H749.25 M754.75 48H781.25 M786.75 48H813.25 M818.75 48H845.25 M850.75 48H877.25 M882.75 48H909.25 M914.75 48H941.25 M946.75 48H973.25 M978.75 48H1005.25 M1010.75 48H1037.25 M1042.75 48H1069.25 M1074.75 48H1101.25 M1106.75 48H1133.25 M1138.75 48H1165.25 M1170.75 48H1192" stroke="var(--take,#1f7a66)"/><circle cx="624" cy="48" r="2.75" fill="var(--take,#1f7a66)"/><path d="M632 64H637.25 M642.75 64H669.25 M674.75 64H701.25 M706.75 64H733.25 M738.75 64H765.25 M770.75 64H797.25 M802.75 64H829.25 M834.75 64H861.25 M866.75 64H893.25 M898.75 64H925.25 M930.75 64H957.25 M962.75 64H989.25 M994.75 64H1021.25 M1026.75 64H1053.25 M1058.75 64H1085.25 M1090.75 64H1117.25 M1122.75 64H1149.25 M1154.75 64H1181.25 M1186.75 64H1192" stroke="var(--later,#8a8f99)"/><path d="M552 80H557.25 M562.75 80H589.25 M594.75 80H621.25 M626.75 80H653.25 M658.75 80H685.25 M690.75 80H717.25 M722.75 80H749.25 M754.75 80H781.25 M786.75 80H813.25 M818.75 80H845.25 M850.75 80H877.25 M882.75 80H909.25 M914.75 80H941.25 M946.75 80H973.25 M978.75 80H1005.25 M1010.75 80H1037.25 M1042.75 80H1069.25 M1074.75 80H1101.25 M1106.75 80H1133.25 M1138.75 80H1165.25 M1170.75 80H1192" stroke="var(--keep,#3b5bdb)"/><circle cx="560" cy="80" r="2.75" fill="none" stroke="var(--keep,#3b5bdb)"/><path d="M408 96H413.25 M418.75 96H445.25 M450.75 96H477.25 M482.75 96H509.25 M514.75 96H541.25 M546.75 96H573.25 M578.75 96H605.25 M610.75 96H637.25 M642.75 96H669.25 M674.75 96H701.25 M706.75 96H733.25 M738.75 96H765.25 M770.75 96H797.25 M802.75 96H829.25 M834.75 96H861.25 M866.75 96H893.25 M898.75 96H925.25 M930.75 96H957.25 M962.75 96H989.25 M994.75 96H1021.25 M1026.75 96H1053.25 M1058.75 96H1085.25 M1090.75 96H1117.25 M1122.75 96H1149.25 M1154.75 96H1181.25 M1186.75 96H1192" stroke="var(--later,#8a8f99)"/><path d="M312 112H333.25 M338.75 112H365.25 M370.75 112H397.25 M402.75 112H429.25 M434.75 112H461.25 M466.75 112H493.25 M498.75 112H525.25 M530.75 112H557.25 M562.75 112H589.25 M594.75 112H621.25 M626.75 112H653.25 M658.75 112H685.25 M690.75 112H717.25 M722.75 112H749.25 M754.75 112H781.25 M786.75 112H813.25 M818.75 112H845.25 M850.75 112H877.25 M882.75 112H909.25 M914.75 112H941.25 M946.75 112H973.25 M978.75 112H1005.25 M1010.75 112H1037.25 M1042.75 112H1069.25 M1074.75 112H1101.25 M1106.75 112H1133.25 M1138.75 112H1165.25 M1170.75 112H1192" stroke="var(--take,#1f7a66)"/><circle cx="320" cy="112" r="2.75" fill="var(--take,#1f7a66)"/><path d="M312 128H317.25 M322.75 128H349.25 M354.75 128H381.25 M386.75 128H413.25 M418.75 128H445.25 M450.75 128H477.25 M482.75 128H509.25 M514.75 128H541.25 M546.75 128H573.25 M578.75 128H605.25 M610.75 128H637.25 M642.75 128H669.25 M674.75 128H701.25 M706.75 128H733.25 M738.75 128H765.25 M770.75 128H797.25 M802.75 128H829.25 M834.75 128H861.25 M866.75 128H893.25 M898.75 128H925.25 M930.75 128H957.25 M962.75 128H989.25 M994.75 128H1021.25 M1026.75 128H1053.25 M1058.75 128H1085.25 M1090.75 128H1117.25 M1122.75 128H1149.25 M1154.75 128H1181.25 M1186.75 128H1192" stroke="var(--later,#8a8f99)"/><path d="M376 144H397.25 M402.75 144H429.25 M434.75 144H461.25 M466.75 144H493.25 M498.75 144H525.25 M530.75 144H557.25 M562.75 144H589.25 M594.75 144H621.25 M626.75 144H653.25 M658.75 144H685.25 M690.75 144H717.25 M722.75 144H749.25 M754.75 144H781.25 M786.75 144H813.25 M818.75 144H845.25 M850.75 144H877.25 M882.75 144H909.25 M914.75 144H941.25 M946.75 144H973.25 M978.75 144H1005.25 M1010.75 144H1037.25 M1042.75 144H1069.25 M1074.75 144H1101.25 M1106.75 144H1133.25 M1138.75 144H1165.25 M1170.75 144H1192" stroke="var(--later,#8a8f99)"/><path d="M440 160H445.25 M450.75 160H477.25 M482.75 160H509.25 M514.75 160H541.25 M546.75 160H573.25 M578.75 160H605.25 M610.75 160H637.25 M642.75 160H669.25 M674.75 160H701.25 M706.75 160H733.25 M738.75 160H765.25 M770.75 160H797.25 M802.75 160H829.25 M834.75 160H861.25 M866.75 160H893.25 M898.75 160H925.25 M930.75 160H957.25 M962.75 160H989.25 M994.75 160H1021.25 M1026.75 160H1053.25 M1058.75 160H1085.25 M1090.75 160H1117.25 M1122.75 160H1149.25 M1154.75 160H1181.25 M1186.75 160H1192" stroke="var(--later,#8a8f99)"/><path d="M456 176H461.25 M466.75 176H493.25 M498.75 176H525.25 M530.75 176H557.25 M562.75 176H589.25 M594.75 176H621.25 M626.75 176H653.25 M658.75 176H685.25 M690.75 176H717.25 M722.75 176H749.25 M754.75 176H781.25 M786.75 176H813.25 M818.75 176H845.25 M850.75 176H877.25 M882.75 176H909.25 M914.75 176H941.25 M946.75 176H973.25 M978.75 176H1005.25 M1010.75 176H1037.25 M1042.75 176H1069.25 M1074.75 176H1101.25 M1106.75 176H1133.25 M1138.75 176H1165.25 M1170.75 176H1192" stroke="var(--take,#1f7a66)"/><circle cx="464" cy="176" r="2.75" fill="var(--take,#1f7a66)"/><path d="M680 192H701.25 M706.75 192H733.25 M738.75 192H765.25 M770.75 192H797.25 M802.75 192H829.25 M834.75 192H861.25 M866.75 192H893.25 M898.75 192H925.25 M930.75 192H957.25 M962.75 192H989.25 M994.75 192H1021.25 M1026.75 192H1053.25 M1058.75 192H1085.25 M1090.75 192H1117.25 M1122.75 192H1149.25 M1154.75 192H1181.25 M1186.75 192H1192" stroke="var(--risk-h,#c2410c)"/><path d="M680 192C656 192 648 200 640 200" stroke="var(--risk-h,#c2410c)"/><circle cx="637.5" cy="200" r="2.5" fill="none" stroke="var(--risk-h,#c2410c)"/><path d="M312 208H333.25 M338.75 208H365.25 M370.75 208H397.25 M402.75 208H429.25 M434.75 208H461.25 M466.75 208H493.25 M498.75 208H525.25 M530.75 208H557.25 M562.75 208H589.25 M594.75 208H621.25 M626.75 208H653.25 M658.75 208H685.25 M690.75 208H717.25 M722.75 208H749.25 M754.75 208H781.25 M786.75 208H813.25 M818.75 208H845.25 M850.75 208H877.25 M882.75 208H909.25 M914.75 208H941.25 M946.75 208H973.25 M978.75 208H1005.25 M1010.75 208H1037.25 M1042.75 208H1069.25 M1074.75 208H1101.25 M1106.75 208H1133.25 M1138.75 208H1165.25 M1170.75 208H1192" stroke="var(--later,#8a8f99)"/><path d="M264 224H285.25 M290.75 224H317.25 M322.75 224H349.25 M354.75 224H381.25 M386.75 224H413.25 M418.75 224H445.25 M450.75 224H477.25 M482.75 224H509.25 M514.75 224H541.25 M546.75 224H573.25 M578.75 224H605.25 M610.75 224H637.25 M642.75 224H669.25 M674.75 224H701.25 M706.75 224H733.25 M738.75 224H765.25 M770.75 224H797.25 M802.75 224H829.25 M834.75 224H861.25 M866.75 224H893.25 M898.75 224H925.25 M930.75 224H957.25 M962.75 224H989.25 M994.75 224H1021.25 M1026.75 224H1053.25 M1058.75 224H1085.25 M1090.75 224H1117.25 M1122.75 224H1149.25 M1154.75 224H1181.25 M1186.75 224H1192" stroke="var(--later,#8a8f99)"/><path d="M328 240H333.25 M338.75 240H365.25 M370.75 240H397.25 M402.75 240H429.25 M434.75 240H461.25 M466.75 240H493.25 M498.75 240H525.25 M530.75 240H557.25 M562.75 240H589.25 M594.75 240H621.25 M626.75 240H653.25 M658.75 240H685.25 M690.75 240H717.25 M722.75 240H749.25 M754.75 240H781.25 M786.75 240H813.25 M818.75 240H845.25 M850.75 240H877.25 M882.75 240H909.25 M914.75 240H941.25 M946.75 240H973.25 M978.75 240H1005.25 M1010.75 240H1037.25 M1042.75 240H1069.25 M1074.75 240H1101.25 M1106.75 240H1133.25 M1138.75 240H1165.25 M1170.75 240H1192" stroke="var(--take,#1f7a66)"/><circle cx="336" cy="240" r="2.75" fill="var(--take,#1f7a66)"/><path d="M456 256H477.25 M482.75 256H509.25 M514.75 256H541.25 M546.75 256H573.25 M578.75 256H605.25 M610.75 256H637.25 M642.75 256H669.25 M674.75 256H701.25 M706.75 256H733.25 M738.75 256H765.25 M770.75 256H797.25 M802.75 256H829.25 M834.75 256H861.25 M866.75 256H893.25 M898.75 256H925.25 M930.75 256H957.25 M962.75 256H989.25 M994.75 256H1021.25 M1026.75 256H1053.25 M1058.75 256H1085.25 M1090.75 256H1117.25 M1122.75 256H1149.25 M1154.75 256H1181.25 M1186.75 256H1192" stroke="var(--later,#8a8f99)"/><path d="M584 272H589.25 M594.75 272H621.25 M626.75 272H653.25 M658.75 272H685.25 M690.75 272H717.25 M722.75 272H749.25 M754.75 272H781.25 M786.75 272H813.25 M818.75 272H845.25 M850.75 272H877.25 M882.75 272H909.25 M914.75 272H941.25 M946.75 272H973.25 M978.75 272H1005.25 M1010.75 272H1037.25 M1042.75 272H1069.25 M1074.75 272H1101.25 M1106.75 272H1133.25 M1138.75 272H1165.25 M1170.75 272H1192" stroke="var(--later,#8a8f99)"/><path d="M632 288H637.25 M642.75 288H669.25 M674.75 288H701.25 M706.75 288H733.25 M738.75 288H765.25 M770.75 288H797.25 M802.75 288H829.25 M834.75 288H861.25 M866.75 288H893.25 M898.75 288H925.25 M930.75 288H957.25 M962.75 288H989.25 M994.75 288H1021.25 M1026.75 288H1053.25 M1058.75 288H1085.25 M1090.75 288H1117.25 M1122.75 288H1149.25 M1154.75 288H1181.25 M1186.75 288H1192" stroke="var(--later,#8a8f99)"/><path d="M568 304H589.25 M594.75 304H621.25 M626.75 304H653.25 M658.75 304H685.25 M690.75 304H717.25 M722.75 304H749.25 M754.75 304H781.25 M786.75 304H813.25 M818.75 304H845.25 M850.75 304H877.25 M882.75 304H909.25 M914.75 304H941.25 M946.75 304H973.25 M978.75 304H1005.25 M1010.75 304H1037.25 M1042.75 304H1069.25 M1074.75 304H1101.25 M1106.75 304H1133.25 M1138.75 304H1165.25 M1170.75 304H1192" stroke="var(--take,#1f7a66)"/><circle cx="576" cy="304" r="2.75" fill="var(--take,#1f7a66)"/><path d="M472 320H477.25 M482.75 320H509.25 M514.75 320H541.25 M546.75 320H573.25 M578.75 320H605.25 M610.75 320H637.25 M642.75 320H669.25 M674.75 320H701.25 M706.75 320H733.25 M738.75 320H765.25 M770.75 320H797.25 M802.75 320H829.25 M834.75 320H861.25 M866.75 320H893.25 M898.75 320H925.25 M930.75 320H957.25 M962.75 320H989.25 M994.75 320H1021.25 M1026.75 320H1053.25 M1058.75 320H1085.25 M1090.75 320H1117.25 M1122.75 320H1149.25 M1154.75 320H1181.25 M1186.75 320H1192" stroke="var(--later,#8a8f99)"/></g></symbol><symbol id="loom-footer" viewBox="0 0 1200 48" preserveAspectRatio="xMidYMin slice"><g fill="none" stroke-width="1.25" stroke-linecap="round"><path d="M0 0.5H1200" stroke="var(--line,#e3e1da)" stroke-width="1"/><path d="M16 10V30A8.0 8.0 0 0 0 32 30V10" stroke="var(--open,#c9ced8)"/><path d="M48 10V30A8.0 8.0 0 0 0 64 30V10" stroke="var(--open,#c9ced8)"/><path d="M80 10V30A8.0 8.0 0 0 0 96 30V10" stroke="var(--open,#c9ced8)"/><path d="M112 10V30A8.0 8.0 0 0 0 128 30V10" stroke="var(--open,#c9ced8)"/><path d="M144 10V30A8.0 8.0 0 0 0 160 30V10" stroke="var(--open,#c9ced8)"/><path d="M176 10V30A8.0 8.0 0 0 0 192 30V10" stroke="var(--open,#c9ced8)"/><path d="M208 10V30A8.0 8.0 0 0 0 224 30V10" stroke="var(--open,#c9ced8)"/><path d="M240 10V30A8.0 8.0 0 0 0 256 30V10" stroke="var(--open,#c9ced8)"/><path d="M272 10V30A8.0 8.0 0 0 0 288 30V10" stroke="var(--open,#c9ced8)"/><path d="M304 10V30A8.0 8.0 0 0 0 320 30V10" stroke="var(--open,#c9ced8)"/><path d="M336 10V30A8.0 8.0 0 0 0 352 30V10" stroke="var(--open,#c9ced8)"/><path d="M368 10V30A8.0 8.0 0 0 0 384 30V10" stroke="var(--open,#c9ced8)"/><path d="M400 10V30A8.0 8.0 0 0 0 416 30V10" stroke="var(--open,#c9ced8)"/><path d="M432 10V30A8.0 8.0 0 0 0 448 30V10" stroke="var(--open,#c9ced8)"/><path d="M464 10V30A8.0 8.0 0 0 0 480 30V10" stroke="var(--open,#c9ced8)"/><path d="M496 10V30A8.0 8.0 0 0 0 512 30V10" stroke="var(--open,#c9ced8)"/><path d="M528 10V30A8.0 8.0 0 0 0 544 30V10" stroke="var(--open,#c9ced8)"/><path d="M560 10V30A8.0 8.0 0 0 0 576 30V10" stroke="var(--open,#c9ced8)"/><path d="M592 10V30A8.0 8.0 0 0 0 608 30V10" stroke="var(--open,#c9ced8)"/><path d="M624 10V30A8.0 8.0 0 0 0 640 30V10" stroke="var(--open,#c9ced8)"/><path d="M656 10V30A8.0 8.0 0 0 0 672 30V10" stroke="var(--open,#c9ced8)"/><path d="M688 10V30A8.0 8.0 0 0 0 704 30V10" stroke="var(--open,#c9ced8)"/><path d="M720 10V30A8.0 8.0 0 0 0 736 30V10" stroke="var(--open,#c9ced8)"/><path d="M752 10V30A8.0 8.0 0 0 0 768 30V10" stroke="var(--open,#c9ced8)"/><path d="M784 10V30A8.0 8.0 0 0 0 800 30V10" stroke="var(--open,#c9ced8)"/><path d="M816 10V30A8.0 8.0 0 0 0 832 30V10" stroke="var(--open,#c9ced8)"/><path d="M848 10V30A8.0 8.0 0 0 0 864 30V10" stroke="var(--open,#c9ced8)"/><path d="M880 10V30A8.0 8.0 0 0 0 896 30V10" stroke="var(--open,#c9ced8)"/><path d="M912 10V30A8.0 8.0 0 0 0 928 30V10" stroke="var(--open,#c9ced8)"/><path d="M944 10V30A8.0 8.0 0 0 0 960 30V10" stroke="var(--open,#c9ced8)"/><path d="M976 10V30A8.0 8.0 0 0 0 992 30V10" stroke="var(--open,#c9ced8)"/><path d="M1008 10V30A8.0 8.0 0 0 0 1024 30V10" stroke="var(--open,#c9ced8)"/><path d="M1040 10V30A8.0 8.0 0 0 0 1056 30V10" stroke="var(--open,#c9ced8)"/><path d="M1072 10V30A8.0 8.0 0 0 0 1088 30V10" stroke="var(--open,#c9ced8)"/><path d="M1104 10V30A8.0 8.0 0 0 0 1120 30V10" stroke="var(--open,#c9ced8)"/><path d="M1136 10V30A8.0 8.0 0 0 0 1152 30V10" stroke="var(--open,#c9ced8)"/><path d="M1168 10V30A8.0 8.0 0 0 0 1184 30V10" stroke="var(--open,#c9ced8)"/><path d="M4 16H29.25 M34.75 16H61.25 M66.75 16H93.25 M98.75 16H125.25 M130.75 16H157.25 M162.75 16H189.25 M194.75 16H221.25 M226.75 16H253.25 M258.75 16H285.25 M290.75 16H317.25 M322.75 16H349.25 M354.75 16H381.25 M386.75 16H413.25 M418.75 16H445.25 M450.75 16H477.25 M482.75 16H509.25 M514.75 16H541.25 M546.75 16H573.25 M578.75 16H605.25 M610.75 16H637.25 M642.75 16H669.25 M674.75 16H701.25 M706.75 16H733.25 M738.75 16H765.25 M770.75 16H797.25 M802.75 16H829.25 M834.75 16H861.25 M866.75 16H893.25 M898.75 16H925.25 M930.75 16H957.25 M962.75 16H989.25 M994.75 16H1021.25 M1026.75 16H1053.25 M1058.75 16H1085.25 M1090.75 16H1117.25 M1122.75 16H1149.25 M1154.75 16H1181.25 M1186.75 16H1196" stroke="var(--take,#1f7a66)"/><path d="M4 22H13.25 M18.75 22H45.25 M50.75 22H77.25 M82.75 22H109.25 M114.75 22H141.25 M146.75 22H173.25 M178.75 22H205.25 M210.75 22H237.25 M242.75 22H269.25 M274.75 22H301.25 M306.75 22H333.25 M338.75 22H365.25 M370.75 22H397.25 M402.75 22H429.25 M434.75 22H461.25 M466.75 22H493.25 M498.75 22H525.25 M530.75 22H557.25 M562.75 22H589.25 M594.75 22H621.25 M626.75 22H653.25 M658.75 22H685.25 M690.75 22H717.25 M722.75 22H749.25 M754.75 22H781.25 M786.75 22H813.25 M818.75 22H845.25 M850.75 22H877.25 M882.75 22H909.25 M914.75 22H941.25 M946.75 22H973.25 M978.75 22H1005.25 M1010.75 22H1037.25 M1042.75 22H1069.25 M1074.75 22H1101.25 M1106.75 22H1133.25 M1138.75 22H1165.25 M1170.75 22H1196" stroke="var(--later,#8a8f99)"/></g></symbol><symbol id="loom-g-open" viewBox="0 0 24 24"><g fill="none" stroke="var(--open,#c9ced8)" stroke-width="1.5" stroke-linecap="round"><path d="M7 4V20M12 4V20M17 4V20"/></g></symbol><symbol id="loom-g-crossing" viewBox="0 0 24 24"><g fill="none" stroke="var(--take,#1f7a66)" stroke-width="1.5" stroke-linecap="round"><path d="M12 4V9.25M12 14.75V20M4 12H20"/></g></symbol><symbol id="loom-g-knot" viewBox="0 0 24 24"><g fill="none" stroke="var(--take,#1f7a66)" stroke-width="1.5" stroke-linecap="round"><path d="M12 4V9M12 15V20M4 12H8.5M15.5 12H20"/><circle cx="12" cy="12" r="3.25" fill="var(--take,#1f7a66)" stroke="none"/></g></symbol><symbol id="loom-g-held" viewBox="0 0 24 24"><g fill="none" stroke="var(--keep,#3b5bdb)" stroke-width="1.5" stroke-linecap="round"><path d="M4 12H15A3 3 0 0 1 15 18"/></g></symbol><symbol id="loom-g-loose" viewBox="0 0 24 24"><g fill="none" stroke="var(--risk-h,#c2410c)" stroke-width="1.5" stroke-linecap="round"><path d="M4 12H11C15 12 15 17 18.5 17"/><circle cx="20" cy="17" r="1.5" fill="none"/></g></symbol><symbol id="loom-g-selvedge" viewBox="0 0 24 24"><g fill="none" stroke="var(--take,#1f7a66)" stroke-width="1.5" stroke-linecap="round"><path d="M8 4V14A4 4 0 0 0 16 14V4M4 9H20"/></g></symbol><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTphMmY1MmViNy1mNDQyLTRmMmEtOGQ0Zi03YmIxNjI1MzFmNjgAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaFFsCbs7redTfv56yCwPNIgAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo4Yzc2ODFlYS1iZDhjLTQxZWEtYTZlOS05ZTgwYjNkZmEwOTVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNooWlJCpisTJWQqLItVd8Y8wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggbaO5JYvA11FkQTSVwNkstlW+IQhrCZDo05IYiUHD2dKkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaHYtGXZPMP5gY+nexp94cUEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIFYv4KNjSQy1mcpxAGZK70OO9YmxfXQD/Y8HxNyYlVbnZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GXYtZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmEyZjUyZWI3LWY0NDItNGYyYS04ZDRmLTdiYjE2MjUzMWY2OC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjdjN2QwOTlhLWE3YmItNDhiMC04YzE5LTM1MDVhMDFmZWQwZnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBto7kli8DXUWRBNJXA2Sy2Vb4hCGsJkOjTkhiJQcPZ0qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgga0oAPmb2ewLVXxvd46QUUGTGEmdlddYY1cEEGgm94eCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggoXcw1vXxZ/qMzyXlZZfeXoV+/pRCGK02fjSAq+ZfQth0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQHTnGvKhnmG6Ae8EgHDuNXisllc065JIlsSSAgI9sfeanO1hCTBESPleA7I4N3g/5mbRDeiUy0KhoPvuAd5RJAE=</c2pa:manifest></metadata></svg>
+<a class="skip" href="#main">Skip to the page</a>
+<svg class="art" viewBox="0 0 1200 64" aria-hidden="true" focusable="false"><use href="#loom-header"/></svg>
+<header class="top">
+  <span class="brand">loom · tally</span>
+  <nav class="pages" aria-label="loom pages"><span aria-current="page">Trace</span><span aria-hidden="true">·</span><a href="metrics-reference.html">Metrics</a></nav>
+  <div class="theme" role="group" aria-labelledby="theme-label"><span id="theme-label">Colour mode</span><span class="seg"><button type="button" data-t="auto" aria-pressed="true">Auto</button><button type="button" data-t="light" aria-pressed="false">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button></span></div>
+</header>
+<main id="main" tabindex="-1">
+  <h1>Where the chain stands</h1>
+  <p class="lead" id="needline"></p>
+  <p class="meta" id="meta"></p>
 
-<h2>What needs doing</h2>
-<p class="mut">Same-kind items collapse into one line with the command that fixes them. Red is only for real errors.</p>
-<div id="next"></div>
+  <h2 id="h-needs" class="sr-only">Needs you</h2>
+  <div id="needs"></div>
+  <p class="hint">Commands are typed in Claude Code. In a list of ids, the arrow keys move between ids and Enter opens that record's chain under Lineage.</p>
+  <svg class="hero" viewBox="0 112 1200 128" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><use href="#loom-hero" width="1200" height="352"/></svg>
 
-<h2>Requirements at a glance</h2>
-<div class="strip" id="strip"></div>
-<div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>bead in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-m)"></i>needs attention</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
+  <h2 id="h-state">Where the requirements are</h2>
+  <div class="overview" id="overview"></div>
+  <div class="stages" id="stages"></div>
 
-<h2>One chain per success criterion</h2>
-<p class="mut">Each row follows one criterion of the BRIEF through the stages. The first missing link is marked; everything after it waits.</p>
-<div id="chains"></div>
+  <h2>One chain per goal</h2>
+  <p class="mut">Each row follows one success criterion of the brief. The first missing link is marked; everything after it waits.</p>
+  <div id="chains"></div>
 
-<h2>Matrix</h2>
-<div class="scroll"><table><thead><tr><th>REQ</th><th>title</th><th>source</th><th>decision</th><th>bead</th><th>evidence</th></tr></thead><tbody id="mx"></tbody></table></div>
-<footer>Design: docs/design/DESIGN.md tokens only. Colours carry state; areas use the category colours in the matrix only.</footer>
+  <h2 id="h-flow">How records flow from stage to stage</h2>
+  <p class="mut">Each column is a stage, split by state. A band carries the records that link one stage to the next. Hover a block or a band for its counts; select a block to list its requirements in the table.</p>
+  <div class="mxbar"><label for="flow-pick">Show in the requirements table</label><select id="flow-pick"></select></div>
+  <figure><svg id="sankey" role="img" aria-labelledby="sankey-cap"></svg><figcaption id="sankey-cap"></figcaption></figure>
+
+  <h2 id="h-lineage" tabindex="-1">Lineage of one record</h2>
+  <p class="mut">One record and everything it comes from and leads to. It starts at the first thing that needs you; pick another record here, or select any id on the page. "All records" draws every record: hover one to preview its chain, select it to keep the chain lit.</p>
+  <form class="picker" id="pick" autocomplete="off">
+    <label for="rec">Find a record</label>
+    <input type="text" id="rec" list="recs" placeholder="REQ-OUT-03, D-004, tally-12 or a word">
+    <datalist id="recs"></datalist>
+    <button type="submit" class="btn">Show chain</button>
+    <span class="views" role="group" aria-label="Lineage view"><button type="button" class="btn" data-view="one" aria-pressed="true">One record</button><button type="button" class="btn" data-view="all" aria-pressed="false">All records</button></span>
+  </form>
+  <figure id="lin-fig"><div class="linwrap" id="lin-wrap" role="region" aria-label="Lineage drawing, scrolls" tabindex="0"><svg id="lin-svg" role="img" aria-labelledby="lin-cap"></svg></div><figcaption id="lin-cap"></figcaption></figure>
+  <div class="bystage" id="bystage" aria-label="The chain as a list, by stage" role="region" data-rove></div>
+
+  <h2>How long requirements take</h2>
+  <p class="mut">From the first decision a requirement cites to passing evidence. Open requirements come first, oldest at the top.</p>
+  <div class="cols">
+    <div><h3 id="h-open">Open, oldest first</h3><ul class="lt" id="open-list" aria-labelledby="h-open"></ul><button type="button" class="btn" id="open-more" aria-expanded="false"></button></div>
+    <div>
+      <figure id="hist-fig"><svg id="hist" role="img" aria-labelledby="hist-cap"></svg><figcaption id="hist-cap"></figcaption></figure>
+      <h3 id="h-slow">Slowest 10 done</h3><ul class="lt" id="slow-list" aria-labelledby="h-slow"></ul>
+    </div>
+  </div>
+
+  <h2 id="h-mx">Requirements</h2>
+  <div class="mxbar"><label for="mx-q">Filter by id or words</label><input type="search" id="mx-q" placeholder="e.g. json or REQ-ENC"><span class="hint" id="mx-hint"></span></div>
+  <div class="tablewrap" id="mx-wrap" role="region" aria-labelledby="mx-cap" tabindex="0">
+    <table><caption id="mx-cap"></caption>
+      <thead><tr><th scope="col">Requirement</th><th scope="col">State</th><th scope="col">Links</th><th scope="col">Comes from</th><th scope="col">Work packages and evidence</th></tr></thead>
+      <tbody id="mx" data-rove></tbody></table>
+  </div>
+
+  <h2>Friction log</h2>
+  <div class="tablewrap"><table id="friction"><caption>What slowed the work, and which work package takes it up.</caption>
+    <thead><tr><th scope="col">Date</th><th scope="col">Step</th><th scope="col">Observed</th><th scope="col">Fix</th><th scope="col">Work package</th></tr></thead><tbody></tbody></table></div>
 </main>
+<footer class="page">
+  <p id="foot"></p>
+</footer>
+<svg class="art" viewBox="0 0 1200 48" aria-hidden="true" focusable="false"><use href="#loom-footer"/></svg>
+<span class="sr-only" id="chip-hint">Opens its chain under Lineage.</span>
+<div id="tip" aria-hidden="true"></div>
+<div class="sr-only" role="status" aria-live="polite" id="live"></div>
 <script>
 {
-const AREA={OUT:'var(--cat1)',CNT:'var(--cat2)',ERR:'var(--cat3)'};
-// [id,title,source D,state] state: none|prog|pass|att|err ; bead/evidence illustrative
-const R=[
-['REQ-OUT-01','a single file prints as one JSON object','D-001','pass','tally-1'],['REQ-OUT-02','several files print as one JSON list','D-002','prog','tally-2'],['REQ-OUT-03','plain output stays byte for byte the same','D-005','pass','tally-3'],['REQ-OUT-04','--json reads stdin like a file','D-004','none'],['REQ-OUT-05','JSON output ends with a newline','D-001','none'],
-['REQ-CNT-01','a last line without newline is counted','D-006','pass','tally-4'],['REQ-CNT-02','\\r\\n line endings count once','D-006, D-007','pass','tally-6'],
-['REQ-ERR-01','an unreadable file exits 2 with a message','D-003','att','tally-5'],['REQ-ERR-02','a missing file is named in the error','—','err'],['REQ-ERR-03','binary input is counted, not rejected','D-008','none']];
-const area=id=>id.split('-')[1];
-const cnt=s=>R.filter(r=>r[3]===s).length;
-// stages
-const ST=[['Brief','3 SC · 6 Q',6,6,'all questions answered'],['REQ',R.length+'',R.length-1,R.length,'1 without source'],['Decision','8',8,8,'all cited'],['Bead',R.filter(r=>r[4]).length+'',R.filter(r=>r[4]).length,R.length,'of '+R.length+' REQs'],['Evidence',cnt('pass')+'',cnt('pass'),R.filter(r=>r[4]).length,'passing of claimed'],['Post-mortem','1',1,1,'PM-001 for tally-4']];
-document.getElementById('stages').innerHTML=ST.map(([n,v,a,t,s])=>{const p=t?Math.round(100*a/t):100;return `<div class="stage"><span>${n}</span><b>${v}</b><div class="bar"><i style="width:${p}%;background:var(--take)"></i></div><small>${s}</small></div>`}).join('');
-// next steps
-const G=[
-['err','Broken link','REQ-ERR-02 names no source (no SC, Q or D points to it)','/loom:loom-decide ERR',R.filter(r=>r[3]==='err').map(r=>r[0])],
-['att','Needs attention','REQ-ERR-01: bead tally-5 is labelled owner and waits for your go','/loom:loom-status',['tally-5']],
-['','Requirements wait for beads','expected before work-packages; not an error','/loom:loom-work-packages',R.filter(r=>r[3]==='none').map(r=>r[0])],
-['ok','In progress','claimed, evidence open','/loom:loom-close <id>',R.filter(r=>r[3]==='prog').map(r=>r[0]+' · '+r[4])],
-['ok','Done','evidence passing and sealed','',R.filter(r=>r[3]==='pass').map(r=>r[0]+' · '+r[4])]];
-document.getElementById('next').innerHTML=G.map(([c,t,s,cmd,items])=>`<details class="next ${c}"${c==='err'?' open':''}><summary><span class="n">${items.length}</span><span class="what"><b>${t}</b><span>${s}</span></span>${cmd?`<code class="cmd">${cmd}</code>`:'<span></span>'}</summary><ul>${items.map(i=>`<li><code>${i}</code></li>`).join('')}</ul></details>`).join('');
-// strip
-const SC={none:'var(--open)',prog:'var(--keep)',pass:'var(--take)',att:'var(--risk-m)',err:'var(--risk-h)'};
-document.getElementById('strip').innerHTML=R.map(r=>`<a href="#r-${r[0]}" title="${r[0]} · ${r[1]}" aria-label="${r[0]}: ${r[1]}, ${r[3]}" style="background:${SC[r[3]]}"></a>`).join('');
-// chains per SC
-const CH=[['SC-1','tally --json prints the counts',['Q-01, Q-02','D-001, D-002','REQ-OUT-01..02','tally-1, tally-2','1 of 2 passing'],[2,2,2,1.5,1]],
-['SC-2','plain output stays the same',['Q-03','D-005','REQ-OUT-03','tally-3','passing'],[2,2,2,2,2]],
-['SC-3','errors name the file and exit 2',['Q-05, Q-06','D-003','REQ-ERR-01..03','tally-5','—'],[2,2,-1,0.5,0]]];
-const NS='http://www.w3.org/2000/svg';
-const lab=['Question','Decision','REQ','Bead','Evidence'];
-document.getElementById('chains').innerHTML=CH.map(([id,t,ids,st])=>{let first=st.findIndex(v=>v<2);
-let g='';const W=880,x0=20,dx=(W-60)/4;
-for(let i=0;i<5;i++){const x=x0+i*dx;const v=st[i];const col=v===2?'var(--take)':v===-1?'var(--risk-h)':v>0?'var(--keep)':'var(--open)';
-if(i<4){const nv=st[i+1];g+=`<line x1="${x+14}" y1="30" x2="${x+dx-14}" y2="30" stroke="${v===2&&nv!==0?'var(--take)':'var(--line)'}" stroke-width="3" ${v===2&&nv!==0?'':'stroke-dasharray="4 5"'}/>`}
-g+=`<circle cx="${x}" cy="30" r="${i===first?13:10}" fill="${col}" ${i===first?'stroke="var(--ink)" stroke-width="2.5"':''}/>`;
-if(v===2)g+=`<path d="M${x-4},30l3,3l6,-6" stroke="var(--on-fill)" stroke-width="2" fill="none"/>`;
-g+=`<text x="${x}" y="62" text-anchor="middle" font-size="13" font-weight="700">${lab[i]}</text><text x="${x}" y="80" text-anchor="middle" font-size="12" style="fill:var(--mut)">${ids[i]}</text>`;
-if(i===first)g+=`<text x="${x}" y="8" text-anchor="middle" font-size="11.5" style="fill:${v===-1?'var(--risk-h)':'var(--mut)'}">${v===-1?'broken here':'next step here'}</text>`}
-return `<div class="chain"><div class="sc"><b>${id}</b><span>${t}</span></div><svg viewBox="0 0 ${W} 90" role="img" aria-label="${id} chain">${g}</svg></div>`}).join('');
-// matrix
-let last='';const rows=[];
-for(const r of [...R].sort((a,b)=>area(a[0]).localeCompare(area(b[0]))||a[0].localeCompare(b[0]))){const a=area(r[0]);if(a!==last){rows.push(`<tr class="area"><td colspan="6"><i style="background:${AREA[a]}"></i>${a}</td></tr>`);last=a}
-const d=r[2]==='—'?'<span class="chip err">missing</span>':r[2].split(', ').map(x=>`<span class="chip">${x}</span>`).join('');
-const b=r[4]?`<span class="chip ${r[3]==='att'?'att':'keep'}">${r[4]}</span>`:'<span class="chip none">no bead</span>';
-const e=r[3]==='pass'?'<span class="chip take">passing</span>':r[3]==='prog'?'<span class="chip">open</span>':'<span class="chip none">—</span>';
-const src=r[3]==='err'?'<span class="chip err">none</span>':`<span class="chip">${r[2]==='—'?'—':'Q-'+r[2].slice(2,5)}</span>`;
-rows.push(`<tr id="r-${r[0]}"><td class="id">${r[0]}</td><td>${r[1]}</td><td>${src}</td><td>${d}</td><td>${b}</td><td>${e}</td></tr>`)}
-document.getElementById('mx').innerHTML=rows.join('');
+'use strict';
+/* ---------- fixed clock and seeded randomness: the page renders the same every time ---------- */
+const GENERATED = '2026-12-14 09:12', PREV_REPORT = '2026-12-10', TODAY = 74;
+const DAY0 = Date.UTC(2026, 9, 1);
+const isoDay = d => new Date(DAY0 + d * 864e5).toISOString().slice(0, 10);
+/* a plain linear congruential generator (multiplier 1664525, increment 1013904223, modulus 2^32) */
+const seeded = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const rnd = seeded(20261214);
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const plural = (n, one, many) => `${n.toLocaleString('en')} ${n === 1 ? one : (many || one + 's')}`;
+const $ = id => document.getElementById(id);
+
+/* ---------- sample data: the tally story, scaled up ---------- */
+const AREAS = ['OUT', 'CNT', 'ERR', 'CLI', 'ENC', 'PERF', 'DOC'];
+const SC = [['SC-1', 'tally --json prints the counts'], ['SC-2', 'plain output stays the same'], ['SC-3', 'errors name the file and exit 2'],
+  ['SC-4', 'counts are right for every line ending'], ['SC-5', 'large files count in seconds'], ['SC-6', 'help text explains every flag']];
+const AREA_SC = {OUT: 'SC-1', CNT: 'SC-4', ERR: 'SC-3', CLI: 'SC-6', ENC: 'SC-4', PERF: 'SC-5', DOC: 'SC-6'};
+const REQ_BASE = {
+  OUT: ['a single file prints as one JSON object', 'several files print as one JSON list', 'plain output stays byte for byte the same', '--json reads stdin like a file', 'JSON output ends with a newline', 'JSON keys keep a fixed order', 'a total row appears for several files', '--json and --total work together'],
+  CNT: ['a last line without newline is counted', 'CRLF line endings count once', 'empty input counts as zero', 'words split on any whitespace', 'bytes match the file size', 'a lone CR counts as a line end', 'tabs separate words', 'very long lines count once'],
+  ERR: ['an unreadable file exits 2 with a message', 'a missing file is named in the error', 'binary input is counted, not rejected', 'a directory argument is skipped with a warning', 'errors go to stderr, counts to stdout', 'a broken pipe exits quietly', 'one bad file does not stop the others', 'permission errors name the path'],
+  CLI: ['--help lists every flag', 'unknown flags exit 2', '-l prints lines only', '-w prints words only', '-c prints bytes only', 'flags combine in any order', '-- ends the flag list', '--version prints one line'],
+  ENC: ['UTF-8 input counts characters right', 'a byte order mark is not a word', 'Latin-1 input does not crash', 'invalid UTF-8 is counted as bytes', '--encoding names the input encoding', 'mixed line endings count once each', 'NUL bytes are counted', 'CRLF and LF files give the same lines'],
+  PERF: ['a 1 GB file counts in under 10 s', 'memory stays flat on large input', 'stdin streams without buffering it all', 'many small files stay fast', 'counting reads the input once', '--json adds under 5 % time', 'startup takes under 50 ms', 'a slow pipe does not block output'],
+  DOC: ['the README shows --json output', 'every flag has a help line', 'the man page matches --help', 'examples run as tests', 'exit codes are documented', 'the changelog names each flag', 'JSON fields are documented', 'error messages are listed']};
+const QUAL = ['', ' for stdin', ' for several files', ' with --total', ' on Windows', ' in a pipe', ' for empty files'];
+const Q_BASE = {OUT: ['Which JSON shape for several files?', 'Does --json change exit codes?', 'Are JSON keys sorted?', 'Is a total row part of the list?', 'Does plain output change at all?'],
+  CNT: ['How is a last line without newline counted?', 'Does CRLF count as one line end?', 'What is a word?', 'Do bytes or characters count?'],
+  ERR: ['Which exit code for an unreadable file?', 'Do errors stop the run?', 'Is binary input an error?', 'Where do warnings go?'],
+  CLI: ['Which short flags exist?', 'What does an unknown flag do?', 'Can flags repeat?', 'Is there a --version?'],
+  ENC: ['Which encodings are read?', 'Is a byte order mark a character?', 'What happens to invalid UTF-8?', 'Is NUL a word separator?'],
+  PERF: ['How large a file must count fast?', 'May tally read stdin twice?', 'Is memory bounded?', 'What startup time is fine?'],
+  DOC: ['Where does the JSON shape live?', 'Do examples run as tests?', 'Is there a man page?', 'Which errors are documented?']};
+const D_VERB = ['Use', 'Keep', 'Count', 'Print', 'Reject', 'Allow', 'Document', 'Test'];
+
+const REC = new Map();
+const add = (id, kind, type, title, area, extra) => REC.set(id, Object.assign({id, kind, type, title, area, up: [], down: []}, extra));
+SC.forEach(([id, t]) => add(id, 0, 'goal', t, null, {day: 0}));
+const qByArea = {};
+for (let i = 1; i <= 30; i++) {
+  const area = AREAS[(i - 1) % 7], list = Q_BASE[area], k = Math.floor((i - 1) / 7);
+  add(`Q-${pad(i)}`, 0, 'question', list[k % list.length], area, {day: int(0, 20), sc: area === 'OUT' && i % 2 === 0 ? 'SC-2' : AREA_SC[area]});
+  (qByArea[area] = qByArea[area] || []).push(`Q-${pad(i)}`);
+}
+const dByArea = {};
+for (let i = 1; i <= 320; i++) {
+  const area = AREAS[(i - 1) % 7], base = REQ_BASE[area][int(0, 7)].replace(/^(a|an|the) /, '');
+  const id = `D-${pad(i, 3)}`;
+  add(id, 1, 'decision', `${D_VERB[int(0, 7)]}: ${base}`, area, {day: Math.min(TODAY - 2, Math.floor(i * 66 / 320) + int(0, 4))});
+  if (rnd() < 0.45) REC.get(id).up.push(qByArea[area][int(0, qByArea[area].length - 1)]);
+  (dByArea[area] = dByArea[area] || []).push(id);
+}
+const REQS = [];
+for (let n = 1; n <= 50; n++) for (const area of AREAS) {
+  const id = `REQ-${area}-${pad(n)}`, title = REQ_BASE[area][(n - 1) % 8] + QUAL[Math.floor((n - 1) / 8) % QUAL.length];
+  const ds = dByArea[area], at = Math.min(ds.length - 1, Math.floor((n - 1) / 50 * ds.length) + int(0, 3));
+  const sc = area === 'OUT' && n % 2 === 0 ? 'SC-2' : AREA_SC[area];
+  const up = rnd() < 0.1 ? [sc] : [ds[at]].concat(rnd() < 0.35 ? [ds[Math.max(0, at - int(1, 4))]] : []);
+  add(id, 2, 'requirement', title, area, {up: [...new Set(up)], beads: [], deferred: false, sc, day: Math.floor((n - 1) * 66 / 50) + int(0, 4)});
+  REQS.push(REC.get(id));
+}
+REQS.sort((a, b) => a.id.localeCompare(b.id, 'en', {numeric: true}));
+/* broken links: two ids that no record defines, 116 references between them */
+const order = shuffle(REQS.slice());
+const toQ59 = order.slice(0, 35), toD330 = order.slice(35, 90), deferred = order.slice(90, 108), rest = order.slice(108);
+toQ59.forEach(r => r.up.push('Q-59'));
+toD330.forEach(r => r.up.push('D-330'));
+deferred.forEach(r => { r.deferred = true; });
+shuffle([...REC.values()].filter(x => x.kind === 1 && !x.up.length)).slice(0, 26).forEach(d => d.up.push('Q-59'));
+const newRefs = new Set(toD330.slice(0, 4).map(r => r.id));
+/* work packages and evidence */
+const plan = new Map();
+rest.forEach((r, i) => plan.set(r.id, i < 125 ? 'done' : i < 170 ? 'progress' : 'none'));
+order.slice(0, 90).forEach((r, i) => plan.set(r.id, i % 2 ? 'progress' : 'none'));
+const failingReq = rest.find(r => r.area === 'ENC');
+plan.set(failingReq.id, 'fail');
+const startOf = r => { const ds = r.up.filter(u => REC.has(u) && REC.get(u).kind === 1).map(u => REC.get(u).day); return ds.length ? Math.min(...ds) : r.day; };
+let beadNo = 0;
+const addBead = (r, ev, endDay) => {
+  const id = `tally-${++beadNo}`;
+  add(id, 3, 'work package', r.title, r.area, {up: [r.id], ev, end: endDay});
+  r.beads.push(id);
+};
+for (const r of REQS) {
+  const p = plan.get(r.id), s = startOf(r);
+  if (p === 'done') addBead(r, 'pass', Math.min(TODAY - 1, s + (rnd() < 0.14 ? int(22, 48) : int(1, 16))));
+  else if (p === 'progress') addBead(r, 'open', null);
+  else if (p === 'fail') addBead(r, 'fail', null);
+}
+const doneReqs = REQS.filter(r => plan.get(r.id) === 'done');
+while (beadNo < 310) { const r = doneReqs[int(0, doneReqs.length - 1)]; addBead(r, 'pass', Math.min(TODAY - 1, startOf(r) + int(1, 9))); }
+for (const x of REC.values()) for (const u of x.up) if (REC.has(u)) REC.get(u).down.push(x.id);
+const MISSING = new Map();
+for (const x of REC.values()) for (const u of x.up) if (!REC.has(u)) (MISSING.get(u) || MISSING.set(u, []).get(u)).push(x.id);
+
+/* ---------- one state function for bar, counts, table and needs-you ---------- */
+const STATES = [['done', 'done', 's-done'], ['progress', 'in progress', 's-progress'], ['waiting', 'waiting', 's-waiting'], ['deferred', 'deferred', 's-deferred'], ['broken', 'broken', 's-broken']];
+const WORD = Object.fromEntries(STATES.map(s => [s[0], s[1]]));
+const CLS = Object.fromEntries(STATES.map(s => [s[0], s[2]]));
+const state = r => {
+  if (r.up.some(u => !REC.has(u)) || r.beads.some(b => REC.get(b).ev === 'fail')) return 'broken';
+  if (r.deferred) return 'deferred';
+  if (r.beads.length && r.beads.every(b => REC.get(b).ev === 'pass')) return 'done';
+  return r.beads.length ? 'progress' : 'waiting';
+};
+const prevState = r => {
+  if (newRefs.has(r.id)) return 'waiting';
+  if (r === failingReq) return 'done';
+  return state(r);
+};
+const nowDone = REQS.filter(r => state(r) === 'done');
+const justDone = new Set(nowDone.slice(0, 6).map(r => r.id));
+const prev = r => justDone.has(r.id) ? 'progress' : prevState(r);
+const count = f => Object.fromEntries(STATES.map(([k]) => [k, REQS.filter(r => f(r) === k).length]));
+const NOW = count(state), BEFORE = count(prev);
+
+/* ---------- what needs you ---------- */
+const refOrder = (a, b) => (REC.get(b).kind - REC.get(a).kind) || a.localeCompare(b, 'en', {numeric: true});
+const TARGETS = [...MISSING].map(([id, refs]) => ({id, refs: refs.slice().sort(refOrder)})).sort((a, b) => b.refs.length - a.refs.length);
+const FAILING = [...REC.values()].filter(x => x.kind === 3 && x.ev === 'fail');
+const REF_TOTAL = TARGETS.reduce((s, t) => s + t.refs.length, 0);
+const TYPE_OF_MISSING = id => id.startsWith('Q-') ? 'question' : id.startsWith('D-') ? 'decision' : 'record';
+const kindOf = id => REC.has(id) ? REC.get(id).kind : id.startsWith('D-') ? 1 : id.startsWith('REQ-') ? 2 : id.startsWith('tally-') ? 3 : 0;
+const titleOf = id => REC.has(id) ? REC.get(id).title : `missing: no ${TYPE_OF_MISSING(id)} has this id`;
+
+const chip = (id, extra = '') => {
+  const miss = !REC.has(id), x = REC.get(id);
+  const cls = miss ? 'err' : x.kind === 3 ? ({pass: 'take', fail: 'err', open: 'keep'})[x.ev] : '';
+  const label = miss ? `${id} · missing` : x.kind === 3 ? `${id} · ${({pass: 'passing', fail: 'failing', open: 'open'})[x.ev]}` : id;
+  return `<button type="button" class="chip ${cls}" data-id="${esc(id)}" tabindex="-1" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}" aria-describedby="chip-hint"${extra}>${esc(label)}</button>`;
+};
+const copyBtn = c => `<span class="act"><code class="cmd">${esc(c)}</code><button type="button" class="btn" data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>`;
+const SHOWN_REFS = 5;
+function renderNeeds() {
+  const n = TARGETS.length + FAILING.length;
+  $('needline').innerHTML = n ? `<b>${plural(n, 'thing needs', 'things need')} you:</b> ${plural(TARGETS.length, 'missing record')} (${plural(REF_TOTAL, 'reference')}), ${plural(FAILING.length, 'failing evidence', 'failing evidence records')}.` : 'Nothing needs you right now.';
+  const refKinds = refs => [2, 1, 3, 0].map(k => [k, refs.filter(r => kindOf(r) === k).length]).filter(([, n]) => n).map(([k, n]) => plural(n, ['goal or question', 'decision', 'requirement', 'work package'][k], ['goals and questions', 'decisions', 'requirements', 'work packages'][k])).join(', ');
+  const target = t => {
+    const fresh = t.refs.filter(r => newRefs.has(r)).length, more = t.refs.slice(SHOWN_REFS);
+    return `<li class="row"><div class="what"><div><b>${esc(t.id)}</b> is a ${TYPE_OF_MISSING(t.id)} that does not exist, referenced by ${plural(t.refs.length, 'record')} (${refKinds(t.refs)})${fresh ? `<span class="new">${fresh} new since ${PREV_REPORT}</span>` : ''}</div>` +
+      `<div class="refs" data-rove>${chip(t.id)} <span class="mut small">referenced by</span> ${t.refs.slice(0, SHOWN_REFS).map(r => chip(r)).join('')}` +
+      (more.length ? `<span class="mut small">and ${more.length} more</span>` : '') + `</div>` +
+      (more.length ? `<details class="more"><summary>Show the other ${more.length} for ${esc(t.id)}</summary><div data-rove>${more.map(r => chip(r)).join('')}</div></details>` : '') +
+      `</div>${copyBtn('/loom:loom-decide')}</li>`;
+  };
+  const failing = b => `<li class="row"><div class="what"><div><b>${esc(b.title)}</b>: the acceptance command fails<span class="new">new since ${PREV_REPORT}</span></div><div class="refs" data-rove>${chip(b.id)} <span class="mut small">for</span> ${chip(b.up[0])}</div></div>${copyBtn('/loom:loom-close ' + b.id)}</li>`;
+  const uncitedD = [...REC.values()].filter(x => x.kind === 1 && !x.down.length).length;
+  const openQ = [...REC.values()].filter(x => x.type === 'question' && !x.down.length).length;
+  let html = '';
+  if (TARGETS.length) html += `<section class="need" aria-labelledby="g-missing"><div class="need-head"><span class="n" aria-hidden="true">${TARGETS.length}</span><div><h3 id="g-missing">${plural(TARGETS.length, 'missing record')}</h3><p>${plural(REF_TOTAL, 'reference points', 'references point')} to ${TARGETS.length === 1 ? 'an id' : 'ids'} that no record defines. Write the record, or point the references to one that exists.</p></div></div><ul class="rows">${TARGETS.map(target).join('')}</ul></section>`;
+  if (FAILING.length) html += `<section class="need" aria-labelledby="g-fail"><div class="need-head"><span class="n" aria-hidden="true">${FAILING.length}</span><div><h3 id="g-fail">${plural(FAILING.length, 'failing evidence', 'failing evidence records')}</h3><p>A closed work package whose acceptance command no longer passes. Rerun close after the fix.</p></div></div><ul class="rows">${FAILING.map(failing).join('')}</ul></section>`;
+  const quiet = [[NOW.waiting, `${plural(NOW.waiting, 'requirement waits', 'requirements wait')} for a work package`, 'This is expected before work-packages runs.', '/loom:work-packages'],
+    [uncitedD, `${plural(uncitedD, 'decision')} nobody cites`, 'Cite each in a requirement, or drop it.', '/loom:loom-decide'],
+    [openQ, `${plural(openQ, 'question')} without a decision`, 'Decide them in one round.', '/loom:loom-decide']].filter(q => q[0]);
+  if (quiet.length) html += `<details class="need quiet"><summary>Also open, not urgent: ${quiet.map(q => q[1]).join(' · ')}</summary><ul>` +
+    quiet.map(q => `<li>${q[1]}. ${q[2]} ${copyBtn(q[3])}</li>`).join('') + '</ul></details>';
+  $('needs').innerHTML = html;
+}
+
+/* ---------- state overview: segmented bar above 60 requirements, the strip always ---------- */
+const STRIP_MAX = 60;
+let mxFilter = null;
+const stripHtml = () => `<nav class="strip${REQS.length > STRIP_MAX ? ' dense' : ''}" aria-label="Requirements, one tile each. Arrow keys move, Enter jumps to the row." data-rove>` +
+  REQS.map(r => { const s = state(r); return `<a href="#r-${esc(r.id)}" class="${CLS[s]}" data-id="${esc(r.id)}" data-strip tabindex="-1" aria-label="${esc(r.id)}: ${esc(r.title)}, ${WORD[s]}" data-tip="${esc(`${r.id} · ${r.title} · ${WORD[s]}`)}"></a>`; }).join('') + '</nav>';
+function renderOverview() {
+  const total = REQS.length, parts = STATES.filter(([k]) => NOW[k]);
+  const sentence = `${plural(total, 'requirement')}: ` + STATES.map(([k, w]) => `${NOW[k]} ${w}`).join(', ') + '.';
+  const delta = k => { const d = NOW[k] - BEFORE[k]; return d ? `<span class="delta">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''; };
+  const sinceParts = ['broken', 'done', 'progress', 'waiting', 'deferred'].map(k => [k, WORD[k]]).filter(([k]) => NOW[k] !== BEFORE[k])
+    .map(([k, w]) => `${NOW[k] - BEFORE[k] > 0 ? '+' : '−'}${Math.abs(NOW[k] - BEFORE[k])} ${w}`);
+  const bar = total > STRIP_MAX ? `<div class="segbar" role="img" aria-label="${esc(sentence)}">${parts.map(([k, w, c]) => `<span class="${c}" style="--n:${NOW[k]}" aria-hidden="true" data-tip="${esc(`${w}: ${NOW[k]} of ${total} requirements, ${NOW[k] - BEFORE[k] >= 0 ? '+' : '−'}${Math.abs(NOW[k] - BEFORE[k])} since ${PREV_REPORT}. Pick “${w}” below to list them.`)}">${NOW[k] / total > 0.12 ? `<em>${w} ${NOW[k]}</em>` : ''}</span>`).join('')}</div>` : '';
+  $('overview').innerHTML = (total > STRIP_MAX ? bar : stripHtml()) +
+    `<div class="counts" role="group" aria-label="Show these requirements in the table" aria-describedby="since">${STATES.map(([k, w, c]) => `<button type="button" class="cnt" data-state="${k}" aria-pressed="false"><i class="${c}" aria-hidden="true"></i>${w} <b>${NOW[k]}</b>${delta(k)}</button>`).join('')}</div>` +
+    `<p class="since" id="since">Since the last report on ${PREV_REPORT}: ${sinceParts.join(', ') || 'no change'}. Pick a state to list its requirements in the table below.</p>`;
+}
+function renderStages() {
+  const qs = [...REC.values()].filter(x => x.type === 'question'), ds = [...REC.values()].filter(x => x.kind === 1), bs = [...REC.values()].filter(x => x.kind === 3);
+  const T = [['Goals and questions', qs.filter(q => q.down.length).length, qs.length, 'questions answered'], ['Decisions', ds.filter(d => d.down.some(x => kindOf(x) === 2)).length, ds.length, 'cited by a requirement'],
+    ['Requirements', REQS.filter(r => r.beads.length).length, REQS.length, 'have a work package'], ['Work packages', bs.filter(b => b.ev === 'pass').length, bs.length, 'evidence passing']];
+  $('stages').innerHTML = T.map(([n, d, t, s]) => `<div class="stage"><b>${n}</b><span>${d} of ${t} ${s}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(100 * d / t)}%"></i></div></div>`).join('');
+}
+
+/* ---------- one chain per goal (standard component) ---------- */
+function renderChains() {
+  const lab = ['Questions', 'Decisions', 'Requirements', 'Work packages', 'Evidence'];
+  $('chains').innerHTML = SC.map(([sc, title]) => {
+    const reqs = REQS.filter(r => r.sc === sc);
+    const qs = [...REC.values()].filter(x => x.type === 'question' && x.sc === sc);
+    const ds = [...new Set(reqs.flatMap(r => r.up.filter(u => kindOf(u) === 1)))];
+    const bs = reqs.flatMap(r => r.beads), pass = bs.filter(b => REC.get(b).ev === 'pass');
+    const steps = [[qs.map(q => q.id), qs.every(q => q.down.length)], [ds, ds.every(d => REC.has(d))], [reqs.map(r => r.id), reqs.length > 0 && reqs.every(r => r.up.every(u => REC.has(u)))],
+      [bs, reqs.every(r => r.beads.length || r.deferred)], [pass, bs.length > 0 && pass.length === bs.length]];
+    const first = steps.findIndex(s => !s[1]), broken = first === 1 || first === 2;
+    const W = 880, dx = (W - 120) / 4;
+    let g = '';
+    steps.forEach(([ids, done], i) => {
+      const x = 60 + i * dx, isFirst = i === first, col = done ? 'var(--take)' : isFirst && broken ? 'var(--risk-h)' : 'var(--open)';
+      if (i < 4) g += `<line x1="${x + 14}" y1="34" x2="${x + dx - 14}" y2="34" stroke-width="3" style="stroke:${done && (first === -1 || i < first) ? 'var(--take)' : 'var(--line)'}"${done && (first === -1 || i < first) ? '' : ' stroke-dasharray="4 5"'}/>`;
+      g += `<circle data-tip="${esc(`${sc} · ${lab[i]}: ${ids.length ? ids.length + ' (' + ids.slice(0, 5).join(', ') + (ids.length > 5 ? ', …' : '') + ')' : 'none'} · ${done ? 'done' : isFirst ? (broken ? 'broken here' : 'next step here') : 'waiting'}`)}" cx="${x}" cy="34" r="${isFirst ? 13 : 10}" style="fill:${col}${isFirst ? ';stroke:var(--ink);stroke-width:2.5' : ''}"/>`;
+      if (done) g += `<path d="M${x - 4},34l3,3l6,-6" style="stroke:var(--on-fill)" stroke-width="2" fill="none"/>`;
+      const sample = ids.slice(0, 2).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
+      g += `<text x="${x}" y="66" text-anchor="middle" font-weight="700">${lab[i]}</text><text class="sub" x="${x}" y="84" text-anchor="middle">${esc(sample || '—')}</text>`;
+      if (isFirst) g += `<text x="${x}" y="11" text-anchor="middle" class="sub" style="fill:${broken ? 'var(--risk-h)' : 'var(--mut)'}">${broken ? 'broken here' : 'next step here'}</text>`;
+    });
+    const label = `${sc}, ${title}: ` + (first === -1 ? 'complete' : `${broken ? 'broken at' : 'next step:'} ${lab[first]}`);
+    return `<div class="chain"><div class="sc"><b>${sc}</b><span>${esc(title)}</span></div><svg viewBox="0 0 ${W} 92" role="img" aria-label="${esc(label)}">${g}</svg></div>`;
+  }).join('');
+}
+
+/* ---------- flow: stages split by state, bands for the links between them ---------- */
+const QS = [...REC.values()].filter(x => x.type === 'question'), DS = [...REC.values()].filter(x => x.kind === 1), WPS = [...REC.values()].filter(x => x.kind === 3);
+const missingOf = k => [...MISSING.keys()].filter(id => kindOf(id) === k);
+const fromQuestion = (r, test) => r.up.some(u => kindOf(u) === 0 && u.startsWith('Q-') && test(u)) || r.up.some(u => REC.has(u) && kindOf(u) === 1 && REC.get(u).up.some(test));
+const FILL = {'s-done': 'var(--take)', 's-progress': 'var(--keep)', 's-waiting': 'var(--open)', 's-deferred': 'var(--later)', 's-broken': 'var(--risk-h)'};
+const FLOW = [
+  {stage: 'Questions', noun: 'questions', segs: [
+    {key: 'q-answered', word: 'answered', cls: 's-done', items: QS.filter(q => q.down.length).map(q => q.id), label: 'Requirements that come from an answered question', test: r => fromQuestion(r, u => REC.has(u))},
+    {key: 'q-open', word: 'without a decision', cls: 's-waiting', items: QS.filter(q => !q.down.length).map(q => q.id)},
+    {key: 'q-missing', word: 'missing', cls: 's-broken', items: missingOf(0), label: 'Requirements that come from a missing question', test: r => fromQuestion(r, u => !REC.has(u))}]},
+  {stage: 'Decisions', noun: 'decisions', segs: [
+    {key: 'd-cited', word: 'cited', cls: 's-done', items: DS.filter(d => d.down.some(x => kindOf(x) === 2)).map(d => d.id), label: 'Requirements that cite a decision', test: r => r.up.some(u => REC.has(u) && kindOf(u) === 1)},
+    {key: 'd-uncited', word: 'nobody cites', cls: 's-waiting', items: DS.filter(d => !d.down.some(x => kindOf(x) === 2)).map(d => d.id)},
+    {key: 'd-missing', word: 'missing', cls: 's-broken', items: missingOf(1), label: 'Requirements that cite a missing decision', test: r => r.up.some(u => !REC.has(u) && kindOf(u) === 1)}]},
+  {stage: 'Requirements', noun: 'requirements', segs: STATES.map(([k, w, c]) => ({key: 'state:' + k, word: w, cls: c, items: REQS.filter(r => state(r) === k).map(r => r.id), label: `Requirements ${w}`, test: r => state(r) === k}))},
+  {stage: 'Work packages', noun: 'work packages', segs: [['pass', 'passing', 's-done'], ['open', 'open', 's-progress'], ['fail', 'failing', 's-broken']].map(([e, w, c]) =>
+    ({key: 'wp-' + e, word: w, cls: c, items: WPS.filter(b => b.ev === e).map(b => b.id), label: `Requirements with a ${w} work package`, test: r => r.beads.some(b => REC.get(b).ev === e)}))}];
+const FILTERS = {};
+FLOW.forEach(col => col.segs.forEach(s => { if (s.test) FILTERS[s.key] = {key: s.key, label: s.label, test: s.test}; }));
+function renderFlow() {
+  const W = 960, H = 340, top = 34, colX = [130, 390, 650, 900], colW = 14, gap = 6;
+  const tot = FLOW.map(c => c.segs.reduce((n, s) => n + s.items.length, 0)), unit = (H - top - 12 - gap * 4) / Math.max(...tot);
+  let g = '';
+  const box = {};
+  FLOW.forEach((col, ci) => {
+    let y = top;
+    g += `<text x="${ci === FLOW.length - 1 ? colX[ci] + colW : colX[ci] + colW / 2}" y="16" text-anchor="${ci === FLOW.length - 1 ? 'end' : 'middle'}" font-weight="700">${col.stage} <tspan class="sub" font-weight="400">${tot[ci]}</tspan></text>`;
+    col.segs.forEach(s => {
+      if (!s.items.length) return;
+      const h = Math.max(3, s.items.length * unit);
+      box[s.key] = {x: colX[ci], y, h, out: y, in: y, set: new Set(s.items), seg: s, col};
+      y += h + gap;
+    });
+  });
+  let bands = '';
+  const links = [];
+  for (let ci = 0; ci < FLOW.length - 1; ci++) for (const A of FLOW[ci].segs) for (const B of FLOW[ci + 1].segs) {
+    const a = box[A.key], b = box[B.key];
+    if (!a || !b) continue;
+    const src = new Set(), dst = new Set();
+    for (const id of B.items) for (const u of (REC.has(id) ? REC.get(id).up : [])) if (a.set.has(u)) { src.add(u); dst.add(id); }
+    if (dst.size) links.push({ci, A, B, a, b, src: src.size, dst: dst.size});
+  }
+  const sumOut = {}, sumIn = {};
+  links.forEach(l => { sumOut[l.A.key] = (sumOut[l.A.key] || 0) + l.src; sumIn[l.B.key] = (sumIn[l.B.key] || 0) + l.dst; });
+  for (const l of links) {
+    const {a, b, A, B, ci} = l, hs = Math.max(1, a.h * l.src / Math.max(sumOut[A.key], A.items.length)), hd = Math.max(1, b.h * l.dst / Math.max(sumIn[B.key], B.items.length));
+    const x1 = a.x + colW, x2 = b.x, mx = (x1 + x2) / 2;
+    const tipText = `${l.src} of ${A.items.length} ${FLOW[ci].noun} (${A.word}) → ${l.dst} of ${B.items.length} ${FLOW[ci + 1].noun} (${B.word})`;
+    bands += `<path class="band" d="M${x1},${a.out}C${mx},${a.out} ${mx},${b.in} ${x2},${b.in}L${x2},${b.in + hd}C${mx},${b.in + hd} ${mx},${a.out + hs} ${x1},${a.out + hs}Z" style="fill:${FILL[B.cls]}" data-tip="${esc(tipText)}"/>`;
+    a.out += hs; b.in += hd;
+  }
+  for (const [key, b] of Object.entries(box)) {
+    const s = b.seg, n = s.items.length, total = b.col.segs.reduce((k, x) => k + x.items.length, 0);
+    const tipText = `${b.col.stage} · ${s.word}: ${n} of ${total}` + (s.test ? '. Select to list the requirements in the table.' : '');
+    g += `<rect class="seg${s.test ? '' : ' nolink'}" data-flow="${s.test ? key : ''}" x="${b.x}" y="${b.y}" width="${colW}" height="${b.h}" rx="2" style="fill:${FILL[s.cls]};stroke:var(--mut)" stroke-width=".6" data-tip="${esc(tipText)}"/>`;
+    if (b.h >= 11 || s.cls === 's-broken') g += `<text class="lab" x="${b.x - 6}" y="${b.y + Math.min(b.h / 2 + 4, 14)}" text-anchor="end">${s.word} ${n}</text>`;
+  }
+  $('sankey').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('sankey').innerHTML = bands + g;
+  const cited = FLOW[1].segs[0].items.length;
+  $('sankey-cap').textContent = `${cited} of ${DS.length} decisions are cited by a requirement; ${NOW.done} of ${REQS.length} requirements are done; ` +
+    `${FLOW[3].segs[0].items.length} of ${WPS.length} work packages pass. ${missingOf(0).length + missingOf(1).length} missing ids feed ${NOW.broken} broken requirements. The table below lists any block you pick.`;
+  $('flow-pick').innerHTML = `<option value="">Rows not done (default)</option>` + FLOW.flatMap(col => col.segs.filter(s => s.test && s.items.length).map(s => `<option value="${s.key}">${col.stage}: ${s.word} (${s.items.length})</option>`)).join('');
+}
+
+/* ---------- lineage: every record; hover previews a chain, select keeps it ---------- */
+const STAGE_NAMES = ['Goals and questions', 'Decisions', 'Requirements', 'Work packages'];
+const PER_COL = 7, LIST_FOLD = 12, PITCH = 5, LABEL_EVERY = 6;
+const rank = (focus) => (a, b) => (b === focus) - (a === focus) || (!REC.has(b)) - (!REC.has(a)) || a.localeCompare(b, 'en', {numeric: true});
+function drawChain(id) {
+  const keep = chainOf(id), cols = [[], [], [], []];
+  for (const x of keep) cols[kindOf(x)].push(x);
+  cols.forEach(c => c.sort(rank(id)));
+  const shown = cols.map(c => c.slice(0, PER_COL)), W = 960, colX = [24, 264, 504, 744], rowH = 44;
+  const H = 46 + Math.max(...shown.map(c => c.length), 1) * rowH + 18, pos = {};
+  shown.forEach((c, k) => c.forEach((x, i) => { pos[x] = [colX[k] + 8, 52 + i * rowH]; }));
+  let g = STAGE_NAMES.map((n, k) => `<text x="${colX[k]}" y="18" font-weight="700">${n} <tspan class="sub" font-weight="400">${cols[k].length}</tspan></text>`).join('');
+  for (const x of Object.keys(pos)) for (const y of downs(x)) if (pos[y] && kindOf(y) > kindOf(x)) {
+    const [x0, y1] = pos[x], [x3, y2] = pos[y], x1 = x0 + 208, x2 = x3 - 10, mx = (x1 + x2) / 2, bad = !REC.has(x);
+    g += `<path d="M${x1},${y1}C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke-width="${bad ? 1.6 : 1.2}" style="stroke:${bad ? 'var(--risk-h)' : 'var(--mut)'}"${bad ? ' stroke-dasharray="4 3"' : ''} opacity=".7"/>`;
+  }
+  for (const [x, [cx, cy]] of Object.entries(pos)) {
+    const miss = !REC.has(x), t = titleOf(x);
+    g += `<g class="node" data-id="${esc(x)}" data-tip="${esc(`${x} · ${t} · ${stateWordOf(x)}`)}">` + (x === id ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" style="stroke:var(--ink)" stroke-width="2.5"/>` : '') +
+      `<circle cx="${cx}" cy="${cy}" r="6.5" style="fill:${colorOf(x)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
+      `<rect x="${cx + 12}" y="${cy - 15}" width="194" height="33" rx="3" style="fill:var(--card)" opacity=".92"/>` +
+      `<text x="${cx + 16}" y="${cy - 2}" font-weight="700" style="font-family:var(--mono)">${esc(x)}${miss ? ' · missing' : ''}</text>` +
+      `<text class="sub" x="${cx + 16}" y="${cy + 13}">${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</text></g>`;
+  }
+  cols.forEach((c, k) => { if (c.length > PER_COL) g += `<text class="sub" x="${colX[k] + 24}" y="${52 + PER_COL * rowH - 10}">+${c.length - PER_COL} more in the list below</text>`; });
+  const svg = $('lin-svg');
+  svg.classList.remove('active');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  return keep.size;
+}
+const ups = id => REC.has(id) ? REC.get(id).up : [];
+const downs = id => REC.has(id) ? REC.get(id).down : MISSING.get(id) || [];
+function chainOf(id) {
+  const keep = new Set([id]);
+  const walk = (next, cmp) => { const todo = [id]; while (todo.length) { const x = todo.pop(); for (const y of next(x)) if (!keep.has(y) && cmp(kindOf(y), kindOf(x))) { keep.add(y); todo.push(y); } } };
+  walk(ups, (a, b) => a < b);
+  walk(downs, (a, b) => a > b);
+  return keep;
+}
+const colorOf = id => {
+  if (!REC.has(id)) return 'var(--bg)';
+  const x = REC.get(id);
+  if (x.kind === 2) return FILL[CLS[state(x)]];
+  if (x.kind === 3) return {pass: 'var(--take)', open: 'var(--keep)', fail: 'var(--risk-h)'}[x.ev];
+  return 'var(--card)';
+};
+const stateWordOf = id => {
+  if (!REC.has(id)) return 'missing';
+  const x = REC.get(id);
+  if (x.kind === 2) return WORD[state(x)];
+  if (x.kind === 3) return ({pass: 'passing', open: 'open', fail: 'failing'})[x.ev];
+  if (x.type === 'goal') return 'goal';
+  if (x.kind === 0) return x.down.length ? 'answered' : 'without a decision';
+  return x.down.some(y => kindOf(y) === 2) ? 'cited' : 'nobody cites it';
+};
+const ALL_IDS = [...REC.keys(), ...MISSING.keys()];
+const columnOrder = () => {
+  const cols = [[], [], [], []];
+  for (const id of ALL_IDS) cols[kindOf(id)].push(id);
+  const areaOf = id => REC.has(id) ? (REC.get(id).area || '') : '';
+  cols.forEach(c => c.sort((a, b) => (REC.has(a) - REC.has(b)) || (a.startsWith('SC-') ? -1 : 0) - (b.startsWith('SC-') ? -1 : 0) || areaOf(a).localeCompare(areaOf(b)) || a.localeCompare(b, 'en', {numeric: true})));
+  return cols;
+};
+let view = 'one', focusId = null, LIN = null;
+function layout() {
+  const cols = columnOrder(), pos = {}, lab = {};
+  const Hc = Math.max(...cols.map(c => c.length)) * PITCH, colX = [70, 330, 590, 850];
+  cols.forEach((c, k) => c.forEach((id, i) => { pos[id] = [colX[k], 40 + (i + 0.5) * Hc / c.length]; lab[id] = i % LABEL_EVERY === 0 || !REC.has(id); }));
+  const axes = STAGE_NAMES.map((n, k) => `<text x="${colX[k] - 8}" y="18" font-weight="700">${n} <tspan class="sub" font-weight="400">${cols[k].length}</tspan></text>`).join('');
+  return {pos, lab, W: 960, H: 60 + Hc, axes, curve: (a, b) => { const mx = (a[0] + b[0]) / 2; return `M${a[0]},${a[1]}C${mx},${a[1]} ${mx},${b[1]} ${b[0]},${b[1]}`; }};
+}
+function drawLineage() {
+  const L = layout(), svg = $('lin-svg');
+  let edges = '', nodes = '', labels = '';
+  for (const id of ALL_IDS) for (const d of downs(id)) if (L.pos[d] && kindOf(d) > kindOf(id)) edges += `<path class="e${REC.has(id) ? '' : ' miss'}" data-a="${id}" data-b="${d}" d="${L.curve(L.pos[id], L.pos[d])}"/>`;
+  for (const id of ALL_IDS) {
+    const [x, y] = L.pos[id], miss = !REC.has(id);
+    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" style="fill:${colorOf(id)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
+    if (L.lab[id]) labels += `<text class="lab" x="${(x + 7).toFixed(1)}" y="${(y + 3.5).toFixed(1)}">${esc(id)}${miss ? ' · missing' : ''}</text>`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  svg.innerHTML = L.axes + `<g>${edges}</g><g id="lab-static">${labels}</g><g>${nodes}</g><g id="lab-chain"></g>`;
+  LIN = {L, nodes: new Map([...svg.querySelectorAll('.node')].map(n => [n.dataset.id, n])), edges: [...svg.querySelectorAll('.e')].map(e => ({el: e, a: e.dataset.a, b: e.dataset.b}))};
+  highlight(focusId);
+}
+/** Light one chain (transient on hover, kept on select) and label its records without overlap. */
+function highlight(id) {
+  const svg = $('lin-svg');
+  if (!LIN) return;
+  if (!id) { svg.classList.remove('active'); $('lab-chain').innerHTML = ''; return; }
+  const keep = chainOf(id);
+  svg.classList.add('active');
+  LIN.nodes.forEach((el, k) => el.classList.toggle('on', keep.has(k)));
+  LIN.edges.forEach(e => e.el.classList.toggle('on', keep.has(e.a) && keep.has(e.b)));
+  const placed = [], out = [];
+  [id, ...[...keep].filter(x => x !== id)].forEach(x => {
+    const [px, py] = LIN.L.pos[x];
+    if (placed.some(([qx, qy]) => Math.abs(qx - px) < 90 && Math.abs(qy - py) < 13)) return;
+    placed.push([px, py]);
+    out.push(`<text class="lab${x === id ? ' sel' : ''}" x="${(px + 7).toFixed(1)}" y="${(py + 3.5).toFixed(1)}">${esc(x)}${REC.has(x) ? '' : ' · missing'}</text>`);
+  });
+  const ring = LIN.L.pos[id];
+  $('lab-chain').innerHTML = `<circle cx="${ring[0]}" cy="${ring[1]}" r="8" fill="none" style="stroke:var(--ink)" stroke-width="2"/>` + out.join('');
+}
+function renderChainList(id) {
+  if (!id) { $('bystage').innerHTML = '<p class="mut small">Select a record to list its chain here.</p>'; return 0; }
+  const keep = chainOf(id), cols = [[], [], [], []];
+  for (const x of keep) cols[kindOf(x)].push(x);
+  cols.forEach(c => c.sort((a, b) => (b === id) - (a === id) || (!REC.has(b)) - (!REC.has(a)) || a.localeCompare(b, 'en', {numeric: true})));
+  $('bystage').innerHTML = cols.map((c, k) => {
+    const li = x => `<li>${chip(x, x === id ? ' aria-current="true"' : '')}<span class="t">${esc(titleOf(x))}</span></li>`;
+    const head = c.slice(0, LIST_FOLD), rest = c.slice(LIST_FOLD);
+    return `<section aria-labelledby="bs-${k}"><h3 id="bs-${k}">${STAGE_NAMES[k]} <span class="mut">(${c.length})</span></h3>` +
+      (c.length ? `<ul>${head.map(li).join('')}</ul>` + (rest.length ? `<details class="more"><summary>Show ${rest.length} more</summary><ul>${rest.map(li).join('')}</ul></details>` : '') : '<p class="mut small">none</p>') + '</section>';
+  }).join('');
+  rove($('bystage'));
+  const counts = cols.map((c, k) => c.length ? plural(c.length, ['goal or question', 'decision', 'requirement', 'work package'][k], ['goals and questions', 'decisions', 'requirements', 'work packages'][k]) : null).filter(Boolean);
+  const missing = [...keep].filter(x => !REC.has(x));
+  const miss = missing.length ? ` ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing.` : '';
+  $('lin-cap').textContent = view === 'one'
+    ? `Chain of ${id} (${titleOf(id)}): ${counts.join(', ')}.${miss}` + (cols.some(c => c.length > PER_COL) ? ` The drawing shows up to ${PER_COL} per stage; the list below has all of them.` : '') + ' Select a node to follow it.'
+    : `All records: ${ALL_IDS.length.toLocaleString('en')} records. Selected: ${id} (${titleOf(id)}), whose chain holds ${counts.join(', ')}.${miss} Hover a record to preview its chain. The list below has the selected chain.`;
+  return keep.size;
+}
+function setChain(id, {announce = true, scroll = false} = {}) {
+  if (id && !REC.has(id) && !MISSING.has(id)) { say(`No record ${id}.`); return; }
+  if (!id) return;
+  focusId = id;
+  if (view === 'one') drawChain(id); else highlight(id);
+  const n = renderChainList(id);
+  $('rec').value = id || '';
+  if (view !== 'one' && LIN) { const wrap = $('lin-wrap'), [, py] = LIN.L.pos[id], k = wrap.clientWidth / LIN.L.W, y = py * k; if (y < wrap.scrollTop || y > wrap.scrollTop + wrap.clientHeight - 40) wrap.scrollTop = Math.max(0, y - 120); }
+  if (announce) say(`Lineage shows the chain of ${id}: ${plural(n, 'record')}.`);
+  if (scroll) { $('h-lineage').scrollIntoView({block: 'start'}); $('h-lineage').focus({preventScroll: true}); }
+}
+
+/* ---------- lead times ---------- */
+const OPEN_FIRST = 15;
+let openAll = false;
+const ltRow = (r, days, note, max, end) => `<li data-tip="${esc(`${r.id}: first decision ${isoDay(startOf(r))}, ${end === undefined ? `still ${note} today, ${days} days later` : `passing ${isoDay(end)}, ${days} days`}`)}"><div><b>${esc(r.title)}</b> <code>${esc(r.id)}</code></div><div class="bar" aria-hidden="true" style="width:${Math.max(3, Math.round(100 * days / max))}%"></div><div>${days} days · ${note}</div></li>`;
+function renderLeadTimes() {
+  const open = REQS.filter(r => !['done', 'deferred'].includes(state(r))).map(r => [r, TODAY - startOf(r)]).sort((a, b) => b[1] - a[1] || a[0].id.localeCompare(b[0].id));
+  const done = REQS.filter(r => state(r) === 'done').map(r => [r, Math.max(...r.beads.map(b => REC.get(b).end)) - startOf(r)]).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(open[0][1], done[0][1]);
+  const list = openAll ? open : open.slice(0, OPEN_FIRST);
+  $('open-list').innerHTML = list.map(([r, d]) => ltRow(r, d, WORD[state(r)], max)).join('');
+  $('open-more').textContent = openAll ? `Show the oldest ${OPEN_FIRST} only` : `Show all ${open.length} open`;
+  $('open-more').setAttribute('aria-expanded', String(openAll));
+  $('slow-list').innerHTML = done.slice(0, 10).map(([r, d]) => ltRow(r, d, 'done', max, startOf(r) + d)).join('');
+  const bins = [[0, 3], [4, 7], [8, 14], [15, 21], [22, 30], [31, 45], [46, 999]], hist = bins.map(([a, b]) => done.filter(([, d]) => d >= a && d <= b).length);
+  const W = 460, H = 170, bw = (W - 20) / bins.length, top = Math.max(...hist);
+  let g = '';
+  bins.forEach(([a, b], i) => {
+    const h = Math.round((H - 50) * hist[i] / top), x = 10 + i * bw;
+    g += `<rect x="${x + 4}" y="${H - 30 - h}" width="${bw - 8}" height="${Math.max(h, 1)}" rx="3" style="fill:${a > 21 ? 'var(--risk-m)' : 'var(--take)'}" data-tip="${hist[i]} done requirements took ${b > 900 ? a + ' days or more' : a + ' to ' + b + ' days'}"/>` +
+      `<text x="${x + bw / 2}" y="${H - 34 - h}" text-anchor="middle">${hist[i]}</text><text class="sub" x="${x + bw / 2}" y="${H - 12}" text-anchor="middle">${b > 900 ? a + '+' : a + '–' + b} d</text>`;
+  });
+  $('hist').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('hist').innerHTML = g;
+  const sorted = done.map(d => d[1]).sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)], slow = sorted.filter(d => d > 21).length;
+  $('hist-cap').textContent = `Lead time of the ${done.length} done requirements: median ${median} days; ${slow} took longer than 21 days (amber bars). The slowest ten are listed below.`;
+}
+
+/* ---------- requirements table ---------- */
+let query = '';
+const uniq = a => [...new Set(a)];
+/** Handbook mini graph: sources, the requirement, its work packages. Solid = linked, dashed red = missing id, dashed grey = expected, not there yet. */
+function miniGraph(r) {
+  const L = uniq(r.up), R = r.beads, show = a => a.slice(0, 3), rows = Math.max(show(L).length, show(R).length, 1) + (L.length > 3 || R.length > 3 ? 1 : 0);
+  const H = 6 + rows * 20, cy = H / 2, pw = 80;
+  const pill = (id, x, y, fill, stroke, ink, dash) => `<g class="pill" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><rect x="${x}" y="${y - 8}" width="${pw}" height="16" rx="8" style="fill:${fill};stroke:${stroke}"${dash ? ' stroke-dasharray="3 2"' : ''}/><text x="${x + pw / 2}" y="${y + 3.5}" text-anchor="middle" style="fill:${ink}">${esc(id.length > 11 ? id.slice(0, 10) + '…' : id)}</text></g>`;
+  const ys = n => Array.from({length: n}, (_, i) => 6 + 10 + i * 20);
+  let g = '';
+  show(L).forEach((u, i) => { const y = ys(show(L).length)[i], miss = !REC.has(u);
+    g += `<path d="M${pw + 2},${y}C${pw + 20},${y} ${112 - 20},${cy} 112,${cy}" fill="none" style="stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 1.6 : 1.2}"${miss ? ' stroke-dasharray="4 3"' : ''}/>` +
+      pill(u, 2, y, 'var(--card)', miss ? 'var(--risk-h)' : 'var(--line)', miss ? 'var(--risk-h)' : 'var(--ink)', miss); });
+  if (R.length) show(R).forEach((b, i) => { const y = ys(show(R).length)[i], ev = REC.get(b).ev, f = {pass: 'var(--take)', open: 'var(--keep)', fail: 'var(--risk-h)'}[ev];
+    g += `<path d="M${112 + pw},${cy}C${112 + pw + 20},${cy} ${222 - 20},${y} 222,${y}" fill="none" style="stroke:var(--mut)" stroke-width="1.2"/>` + pill(b, 222, y, f, f, 'var(--on-fill)', false); });
+  else g += `<path d="M${112 + pw},${cy}H222" fill="none" style="stroke:var(--mut)" stroke-dasharray="3 3"/><g><rect x="222" y="${cy - 8}" width="${pw}" height="16" rx="8" style="fill:var(--card);stroke:var(--mut)" stroke-dasharray="3 2"/><text x="${222 + pw / 2}" y="${cy + 3.5}" text-anchor="middle" class="sub">${r.deferred ? 'deferred' : 'none yet'}</text></g>`;
+  if (L.length > 3) g += `<text class="sub" x="4" y="${H - 4}">+${L.length - 3} more</text>`;
+  if (R.length > 3) g += `<text class="sub" x="224" y="${H - 4}">+${R.length - 3} more</text>`;
+  g += pill(r.id, 112, cy, 'var(--ink)', 'var(--ink)', 'var(--bg)', false);
+  const said = `${r.id} comes from ${L.map(u => REC.has(u) ? u : u + ' (missing)').join(', ')}; ` + (R.length ? `work packages ${R.map(b => `${b} (${stateWordOf(b)})`).join(', ')}.` : `no work package yet.`);
+  return `<svg class="mini" viewBox="0 0 304 ${H}" role="img" aria-label="${esc(said)}">${g}</svg>`;
+}
+function setMxFilter(key, {toggle = false, scroll = false} = {}) {
+  mxFilter = !key || (toggle && mxFilter && mxFilter.key === key) ? null : FILTERS[key];
+  document.querySelectorAll('.cnt').forEach(b => b.setAttribute('aria-pressed', String(!!mxFilter && mxFilter.key === 'state:' + b.dataset.state)));
+  $('flow-pick').value = mxFilter && [...$('flow-pick').options].some(o => o.value === mxFilter.key) ? mxFilter.key : '';
+  renderMatrix();
+  if (scroll) $('h-mx').scrollIntoView({block: 'start'});
+  say($('mx-cap').textContent);
+}
+function renderMatrix() {
+  const q = query.trim().toLowerCase();
+  const weight = r => ['broken', 'progress', 'waiting', 'deferred', 'done'].indexOf(state(r));
+  const rows = REQS.filter(r => (mxFilter ? mxFilter.test(r) : state(r) !== 'done') && (!q || r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)))
+    .sort((a, b) => weight(a) - weight(b) || a.id.localeCompare(b.id, 'en', {numeric: true}));
+  $('mx-cap').textContent = `${mxFilter ? mxFilter.label : 'Requirements not done yet'}${q ? ` matching “${query.trim()}”` : ''}: ${rows.length} of ${REQS.length}.`;
+  $('mx-hint').textContent = mxFilter ? 'Pick the same state again, or "Rows not done" in the flow, to go back.' : 'Rows not done, broken first. Pick a state, a tile or a flow block to change.';
+  $('mx').innerHTML = rows.map(r => {
+    const s = state(r);
+    return `<tr id="r-${esc(r.id)}"><th scope="row"><b>${esc(r.title)}</b><br>${chip(r.id)}</th><td><span class="st"><i class="${CLS[s]}" aria-hidden="true"></i>${WORD[s]}</span></td>` +
+      `<td class="links">${miniGraph(r)}</td><td>${uniq(r.up).map(u => chip(u)).join('')}</td><td class="wp">${r.beads.length ? r.beads.map(b => chip(b)).join('') : `<span class="chip none">${r.deferred ? 'deferred' : 'none yet'}</span>`}</td></tr>`;
+  }).join('') || `<tr><td colspan="5" class="mut">No requirement matches.</td></tr>`;
+  rove($('mx'));
+}
+
+/* ---------- friction log (tally story) ---------- */
+const FRICTION = [['2026-11-12', 'close', 'acceptance for tally-4 tried one input class only', 'give every acceptance command one unusual input', 'tally-6'],
+  ['2026-11-30', 'claim', 'a work package without a requirement could be claimed', 'claim refuses a work package without spec_id', 'tally-131'],
+  ['2026-12-09', 'trace', 'TRACE.html took a minute to tab through at 350 requirements', 'TRACE groups ids behind one tab stop per list', '—']];
+
+/* ---------- wiring ---------- */
+const say = m => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = m; }, 30); };
+function rove(root) {
+  root.querySelectorAll('[data-rove]').forEach(init);
+  if (root.matches('[data-rove]')) init(root);
+  function init(box) { const items = [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg')); items.forEach((b, i) => b.setAttribute('tabindex', i ? '-1' : '0')); }
+}
+document.addEventListener('keydown', e => {
+  const box = e.target.closest && e.target.closest('[data-rove]');
+  if (!box || !e.target.matches('[data-id]')) return;
+  const items = [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg') && b.closest('[data-rove]') === box && b.getClientRects().length), i = items.indexOf(e.target);
+  const to = {ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: items.length - 1}[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const next = items[Math.max(0, Math.min(items.length - 1, to))];
+  items.forEach(b => b.setAttribute('tabindex', b === next ? '0' : '-1'));
+  next.focus();
+});
+/** Strip tile: jump to the row, switching the table to the tile's state when the row is not listed. */
+function jumpToRow(id) {
+  const r = REC.get(id);
+  if (!$('r-' + id)) { query = ''; $('mx-q').value = ''; setMxFilter('state:' + state(r)); }
+  const row = $('r-' + id);
+  row.scrollIntoView({block: 'center'});
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+  const c = row.querySelector('th [data-id]');
+  $('mx').querySelectorAll('[data-id]').forEach(x => { if (!x.closest('svg')) x.setAttribute('tabindex', x === c ? '0' : '-1'); });
+  c.focus({preventScroll: true});
+}
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); say(`Copied ${c.dataset.copy}`); } catch { say('Copy failed: select the command and copy it by hand.'); } return; }
+  const tile = e.target.closest('a[data-strip]');
+  if (tile) { e.preventDefault(); jumpToRow(tile.dataset.id); return; }
+  const chipEl = e.target.closest('button[data-id]');
+  if (chipEl) {
+    const inList = !!chipEl.closest('#bystage');
+    setChain(chipEl.dataset.id, {scroll: !inList});
+    if (inList) { const cur = $('bystage').querySelector('[aria-current=true]'); $('bystage').querySelectorAll('[data-id]').forEach(x => x.setAttribute('tabindex', x === cur ? '0' : '-1')); cur.focus(); }
+    return;
+  }
+  const pill = e.target.closest('.mini [data-id]');
+  if (pill) { setChain(pill.dataset.id, {scroll: true}); return; }
+  if (e.target.closest('#lin-svg')) { const n = e.target.closest('.node'); if (n) setChain(n.dataset.id); return; }
+  const seg = e.target.closest('#sankey .seg');
+  if (seg && seg.dataset.flow) { setMxFilter(seg.dataset.flow, {scroll: true}); return; }
+  const cnt = e.target.closest('.cnt');
+  if (cnt) setMxFilter('state:' + cnt.dataset.state, {toggle: true});
+});
+/* hover: tooltip everywhere, chain preview in the lineage, same-id highlight from a table row */
+const tip = $('tip');
+const showTip = (text, x, y) => { tip.textContent = text; tip.style.display = 'block'; tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + 'px'; tip.style.top = (y + 16) + 'px'; };
+const hideTip = () => { tip.style.display = 'none'; };
+document.addEventListener('mousemove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el.dataset.tip, e.clientX, e.clientY); else if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tip)) hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target; if (el.dataset && el.dataset.tip) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.left, r.bottom - 10); } else hideTip(); });
+document.addEventListener('focusout', hideTip);
+$('lin-svg').addEventListener('mouseover', e => { const n = e.target.closest('.node'); if (n && view !== 'one') highlight(n.dataset.id); });
+$('lin-svg').addEventListener('mouseout', e => { const n = e.target.closest('.node'); if (n && view !== 'one' && !(e.relatedTarget && n.contains(e.relatedTarget))) highlight(focusId); });
+const markSame = (el, on) => {
+  const row = el.closest('tr'), id = el.dataset.id;
+  if (row) row.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.toggle('hl', on));
+  const node = $('lin-svg').querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+  if (node) node.classList.toggle('hl', on);
+};
+['mouseover', 'focusin'].forEach(t => $('mx').addEventListener(t, e => { const el = e.target.closest('[data-id]'); if (el) markSame(el, true); }));
+['mouseout', 'focusout'].forEach(t => $('mx').addEventListener(t, e => { const el = e.target.closest('[data-id]'); if (el) markSame(el, false); }));
+$('pick').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('rec').value.trim(), low = v.toLowerCase();
+  const hit = REC.has(v) || MISSING.has(v) ? v : [...REC.values()].find(x => x.id.toLowerCase() === low || x.title.toLowerCase().includes(low));
+  if (!v || !hit) { say(`No record matches “${v}”.`); return; }
+  setChain(typeof hit === 'string' ? hit : hit.id);
+});
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  if (view === 'one') { LIN = null; $('lin-svg').classList.remove('active'); drawChain(focusId); } else drawLineage();
+  setChain(focusId, {announce: false});
+  say(view === 'one' ? 'One record: the selected chain.' : `All ${ALL_IDS.length} records, layered by stage.`);
+}));
+$('flow-pick').addEventListener('change', e => setMxFilter(e.target.value));
+$('open-more').addEventListener('click', () => { openAll = !openAll; renderLeadTimes(); });
+$('mx-q').addEventListener('input', e => { query = e.target.value; renderMatrix(); });
+
+/* ---------- render ---------- */
+$('meta').innerHTML = `tally · <code>loom/</code> · generated ${GENERATED} by <code>loom.py trace --html</code><span class="sample">reference · synthetic tally data at scale</span>`;
+$('recs').innerHTML = [...REC.values()].map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('') + [...MISSING.keys()].map(id => `<option value="${esc(id)}">missing</option>`).join('');
+$('friction').tBodies[0].innerHTML = FRICTION.map(f => `<tr><th scope="row">${f[0]}</th><td>${esc(f[1])}</td><td>${esc(f[2])}</td><td>${esc(f[3])}</td><td><code>${esc(f[4])}</code></td></tr>`).join('');
+$('foot').textContent = `Written by loom.py trace --html from field lines, work packages and evidence records. No model, no network.`;
+renderNeeds(); renderOverview(); renderStages(); renderChains(); renderFlow(); renderLeadTimes(); renderMatrix();
+rove($('needs'));
+const firstNeed = TARGETS.length ? TARGETS[0].refs[0] : FAILING.length ? FAILING[0].id : REQS[0].id;
+setChain(firstNeed, {announce: false});
+window.__trace = {REC, REQS, MISSING, TARGETS, FAILING, NOW, BEFORE, state, chainOf, setChain, setMxFilter, FLOW};
 }
 </script>
-<script>{const r=document.documentElement,K='loom-theme';const set=t=>{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>set(b.dataset.t));set(t)}</script>
+<script>
+{const r=document.documentElement,K='loom-theme';const set=t=>{if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));try{localStorage.setItem(K,t)}catch(e){}};let t='auto';try{t=new URLSearchParams(location.search).get('theme')||localStorage.getItem(K)||'auto'}catch(e){}document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>set(b.dataset.t));set(t)}
+</script>
 </body>
 </html>
