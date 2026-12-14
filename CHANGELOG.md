@@ -3,6 +3,16 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.2.0 (2026-12-14)
+
+- `loom.py check` resolves its base instead of assuming `origin/main`: `[tool.loom] base`, a remote HEAD, a remote-tracking main or master, then the local default branch (#4).
+- `close` records only the bead's files; other changed files go to `[after] outside_files`, without fingerprint, line count or off-scope count. The `records` metric follows the configured loom root (#4).
+- One verifier verdict per close, with earlier verdicts kept in `[[verdicts]]`. `seal` refuses a BLOCKING or stale verdict, `check --require-verdict` needs PASS on the current close, and two BLOCKING verdicts send the bead to the owner (#4).
+- An override never unlocks a locked test: `override` and `close` say so. `override` refuses an empty `--who` or `--why` (#4).
+- The docs now state that close refuses a third run (#4).
+- Station bodies may run to 500 lines. Verifier, decision-critic, commands and skills are reworked: read the work first, a check per finding, a tree check and lock recompute in the verifier, and a missing test counts as a valid before state (#5).
+- The `form` table in `references/style.md` is credited to obra/superpowers in `THIRD_PARTY_NOTICES.md` (#5).
+
 ## 0.1.1 (2026-12-13)
 
 - Plugin icon at `.claude-plugin/icon.png` (1024 px, square).
