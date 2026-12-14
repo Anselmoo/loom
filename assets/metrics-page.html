@@ -26,7 +26,8 @@ table{{border-collapse:collapse;font-size:13px;width:100%}} th,td{{border-bottom
 ul.pins{{font-size:14px;padding-left:18px}} .theme{{float:right}} .theme button{{font:12px var(--font)}}
 button{{min-height:24px;min-width:24px}}
 @media (pointer:coarse){{.chip,.theme button{{min-height:44px;min-width:44px}}}}
-</style></head><body><main>
+svg.defs{{position:absolute;width:0;height:0;overflow:hidden}}
+</style></head><body>{defs}<main>
 <div class="theme" role="group" aria-label="Theme"><button data-t="light">light</button><button data-t="dark">dark</button><button data-t="auto">auto</button></div>
 <h1>Where the work went</h1><p class="mut">{repo} · generated {generated} by <code>loom.py metrics --html</code>; never edit this page.</p>
 <div class="nums">{cards}</div>

@@ -194,6 +194,16 @@ def test_metrics_page_charts_are_images_with_no_focusable_children() -> None:
     assert tip and "role=" not in tip.group(0)
 
 
+def test_metrics_page_ids_are_unique_and_patterns_defined_once() -> None:
+    """Both charts fill from one hidden set of <pattern> defs; no id appears twice on the page."""
+    page = tally_metrics_page()
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+    assert page.count('<pattern id="p-code"') == 1 and page.count('<pattern id="p-lead"') == 1
+    assert re.search(r'<svg class="defs" width="0" height="0" aria-hidden="true"[^>]*><defs><pattern', page)
+    assert 'fill="url(#p-code)"' in page and 'fill="url(#p-lead)"' in page
+
+
 def test_metrics_page_data_tables_are_the_keyboard_route() -> None:
     """Each Data disclosure says its row count; tables carry a caption, column scopes and a labelled scroll stop."""
     page = tally_metrics_page()

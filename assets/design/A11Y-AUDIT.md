@@ -21,7 +21,7 @@
 #### Operable
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `tabindex=0 role=button` with aria-label; Enter/Space shows the chain, Escape on the SVG resets. |
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`); arrows, Home and End move between nodes, Enter/Space shows the chain, Escape on the SVG resets. The trace state strip follows the same pattern. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
 | 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
 | 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | Meets 24 px. Open: 44 px hit area on touch via `@media (pointer:coarse)`. |
 | 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
@@ -56,10 +56,12 @@
 | Element | Tab | Enter/Space | Escape | Arrows |
 |---|---|---|---|---|
 | Theme toggle (3 buttons) | yes | sets mode, aria-pressed | — | — (could be a radiogroup later) |
-| State strip | yes, one stop per item | jumps to item | — | — |
+| State strip (trace) | yes, one stop for the whole strip | jumps to item | — | previous/next item; Home/End first/last |
 | Choice buttons (accept/keep/later) | yes | toggles, aria-pressed | — | — |
 | "What needs doing" rows (details) | yes | open/close | — | — |
-| Flow DAG nodes | yes (after fix) | show chain | resets | — |
+| Flow DAG nodes | yes, one stop for the whole graph | show chain | resets | previous/next node; Home/End first/last |
+| Metrics charts (points, pins) | no: hover only | — | — | — |
+| Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy, label "Copied" 1.5 s | — | — |
 
 ### Screen Reader (expected, not yet tested on a device)

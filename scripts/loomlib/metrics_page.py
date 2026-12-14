@@ -268,7 +268,7 @@ def area_chart(data: dict, axis: Axis) -> str:
     label = f"Cumulative added lines over {_count(len(rows), 'commit')}: {split}."
     return (
         f'<svg viewBox="0 0 {W} {svg_h}" role="img" aria-label="{_esc(label)}" aria-describedby="data-commits">'
-        f"{_patterns()}{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>"
+        f"{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>"
     )
 
 
@@ -315,7 +315,7 @@ def bead_chart(data: dict, axis: Axis) -> str:
     label = f"{_count(len(rows), 'bead')} from claim to close, {closed} closed."
     return (
         f'<svg viewBox="0 0 {W} {h}" role="img" aria-label="{_esc(label)}" aria-describedby="data-beads">'
-        f"{_patterns()}{''.join(out)}{axis.ticks(h - 24)}</svg>"
+        f"{''.join(out)}{axis.ticks(h - 24)}</svg>"
     )
 
 
@@ -402,6 +402,7 @@ def render(repo: Path, root: Path, data: dict) -> str:
     page = (ASSETS / "metrics-page.html").read_text(encoding="utf-8")  # str.format slots; {{ }} is a brace
     return page.format(
         css=css,
+        defs=f'<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">{_patterns()}</svg>',
         repo=_esc(repo.name),
         generated=_esc(now()),
         cards=cards,
