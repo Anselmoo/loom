@@ -144,7 +144,7 @@ def events(root: Path, bead_rows: list[dict]) -> list[dict]:
 
 
 def collect(repo: Path, root: Path) -> dict:
-    cats = metrics.categories(repo)
+    cats = metrics.categories(repo, root)
     base = metrics.run_base(root)
     bead_rows = beads(repo, root)
     return {

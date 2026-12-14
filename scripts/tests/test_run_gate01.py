@@ -103,6 +103,7 @@ def test_third_close_not_reached_by_refused_off_scope_runs(
     path = repo / "loom" / "evidence" / bead / "record.toml"
     assert loom.main(["open", bead, "--run", counting_run(marker)]) == 0
     (repo / "docs" / "x.md").write_text("doc\nchanged outside the bead's paths\n")
+    git(repo, "commit", "-qam", "docs: x")  # committed, so it is the bead's change
     for _ in range(3):
         assert loom.main(["close", bead]) == 2
     assert "close" not in tomllib.loads(path.read_text())

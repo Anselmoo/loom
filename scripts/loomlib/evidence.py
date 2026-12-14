@@ -19,9 +19,10 @@ import tomllib
 from pathlib import Path
 
 from .beads import bead_from_branch, read_bead
-from .common import LoomError, blob_of, changed_files, dump_toml, head, now, run_shell, sh
+from .common import LoomError, blob_of, dump_toml, head, now, run_shell, sh
 from .config import default_base
 from .locks import lock_problems, lock_tests, unlocked_functions
+from .scope import classify, store_item
 
 SCHEMA = "evidence/2"
 READABLE_SCHEMAS = ("evidence/1", SCHEMA)  # past runs stay checkable
@@ -242,6 +243,10 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     outside the bead's paths without --off-scope. Every other run counts in
     `[close] runs`, mirrored in `[pace] closes`. A close ends a resume: `[resumed]` is dropped,
     so a later amend refuses again.
+
+    `[after] actual_files`, `fingerprint` and `prediction_miss` cover only the files
+    `scope.classify` attributes to the bead; unrelated dirty or untracked files go to
+    `[after] outside_files`, unfingerprinted, and close names them in one printed line.
     """
     from .metrics import format_lines, format_pace, record_for_close, run_lines
 
@@ -292,12 +297,13 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
             if c_code != 0:
                 code = code or c_code
                 after["exit"] = after["exit"] or c_code
-    evidence_prefix = folder.relative_to(repo).as_posix() + "/"
-    actual = [p for p in changed_files(repo, record["before"]["sha"]) if not p.startswith(evidence_prefix)]
+    found = classify(repo, root, record, store_item(root, args.bead).get("paths"))
+    actual = found.attributed
     predicted = set(record.get("predicted_files", []))
     after["actual_files"] = actual
     after["prediction_miss"] = len(predicted.symmetric_difference(actual))
     after["fingerprint"] = fingerprint(repo, actual)
+    after["outside_files"] = found.outside
     record["after"] = after
     record["lines"], record["pace"] = measured["lines"], measured["pace"]
     record.pop("park", None)
@@ -307,6 +313,10 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
         path.unlink()
     lines = format_lines("lines", measured["lines"]), format_lines("run", run_lines(repo, root))
     print("\n".join([*lines, format_pace(measured["pace"])]))  # what the record stores
+    if found.outside:
+        print(
+            f"{len(found.outside)} changed file(s) outside the bead left out of the record: {', '.join(found.outside)}"
+        )
     ok = code == 0 and after.get("neighbour_exit", 0) == 0
     print(
         f"closed {folder.relative_to(repo)}: after exit {after['exit']}, "
