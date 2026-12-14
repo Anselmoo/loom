@@ -77,19 +77,22 @@ It asks three questions. Where did the added lines go? Which beads took longest,
 - The data tables are the keyboard and screen-reader route. Points, bars and ticks have no tab stop, so no focusable element sits inside `role=img`.
 - Each chart is `role=img`, named by its heading and described by its one-sentence `figcaption`; the caption names its table.
 - Each table sits in `<details>` with the row count in the summary ("Data: commits (n rows)"). Inside is a focusable, labelled scroll region with a caption and `th scope` on header and row cells.
-- Added lines: records start hidden, because they outweigh code and tests and flatten them; the records chip brings them back. The caption gives every share, the legend every count.
+- Added lines: records start hidden, because they outweigh code and tests and flatten them; the records chip brings them back. The caption gives every share; the legend gives the count of each category the chart shows. A labelled lines axis on the left keeps a small series from looking large.
 - A category chip hides its layer in the chart, its column in the tables and the rows with no lines left. Summaries and captions show "n of m rows".
 - Beads: one duration bar each, longest first. The wait before the first product commit is hatched, the duration sits at the bar end, and a parked one ends in two red strokes.
-- Selecting a bar highlights that bead in every chart and shows "Clear highlight". The highlight is mouse only and leaves the tables as they are. Keyboard and screen-reader users read the same bead in its table row. There are no per-bead filter chips.
+- A commit belongs to a bead by its branch first: bead/<id>, or a branch named after the id. Next comes the one claim-to-close window that holds it, last the id in its subject. Without a stored lead, the first linked commit with code, tests or prose ends the wait.
+- Selecting a bar highlights that bead in every chart and shows "Clear highlight". The highlight is mouse only and leaves the tables as they are. "Clear highlight" hands focus to the bead chart. Keyboard and screen-reader users read the same bead in its table row. There are no per-bead filter chips.
 - Events: one thin lane per kind that occurs, label with count, a short tick per event. A kind with no event gets no lane, so there is no letter legend.
-- The event axis cuts quiet stretches over 2 hours to a fixed gap marked "N h quiet". Each active stretch gets half its width from time and half from event count.
+- The event axis cuts quiet stretches over 2 hours to a gap. At most 12 cuts are kept, the longest ones; shorter ones stay inside their stretch at time scale.
+- Every cut shows its label: "N h quiet" in one row, else in two staggered rows, else the short "N h". Each active stretch gets half its width from time and half from event count.
 - The verdicts of all closes sit right of the close lane as one line, for example "9 PASS · 3 CONCERNS · 2 BLOCKING · 3 none".
 - Parks and overrides become needs-you cards, newest first: what, time, first sentence of the reason, full text folded under "more". Closes get no card.
+- The newest 4 cards show; the rest fold behind one "Show all N".
 - A parked bead that has not closed since carries the copy pattern with `/loom:loom-claim <id>`.
 - There is no event text list under the chart. Hover shows one event; the full list lives only in the folded "Data: events" table.
 - Category patterns are defined once in a zero-size SVG at the top of the page. Chips and legend use small inline SVG swatches.
 - On the page itself a bead is labelled with TRACE's word for it, the same on both pages; ids stay `tally-N`.
-- Tab stops stay bounded by the cards, not the data: 12 plus one "more" per long reason and one Copy per open park.
+- Tab stops stay bounded whatever the data, 21 at most. The frame, chips and Data summaries take 12, each shown card up to 2, and "Show all N" 1.
 
 ## Example
 TRACE.html for the tally JSON feature, after REQ-OUT-01 to 03 exist and no bead does yet:

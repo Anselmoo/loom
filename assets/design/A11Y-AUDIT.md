@@ -62,12 +62,12 @@
 | Flow DAG nodes | one stop: the current node (the first on load); the SVG is no stop | show chain | resets | previous/next node; Home/End first/last; Tab out and back returns to the same node |
 | Metrics charts (points, bars, ticks) | no: hover only; a click on a bar highlights that bead in every chart, mouse only, tables unchanged | — | — | — |
 | Metrics category chips (4) | yes | show or hide the category in charts and tables, aria-pressed, live message | — | — |
-| Metrics "Clear highlight" | yes, only while a highlight is set | clears it, live message | — | — |
-| Metrics park and override cards | one "more" summary per long reason, one Copy per open park | open the full reason; copy the next command | — | — |
+| Metrics "Clear highlight" | yes, only while a highlight is set | clears it, live message; focus moves to the bead chart (`tabindex=-1`, no tab stop) | — | — |
+| Metrics park and override cards | the newest 4: one "more" summary per long reason, one Copy per open park; then one "Show all N" | open the full reason; copy the next command; show the older cards | — | — |
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy; the live region announces "Copied /loom:…" (the button label stays "Copy") | — | — |
 
-Measured with headless Chrome on a generated METRICS.html (a synthetic tally run at scale): 16 tab stops by default, 19 with every fold open. The count grows only with park and override cards, never with commits, beads or closes. Order: skip link, Trace, Auto, Light, Dark, four category chips, each Data summary, then each card's "more" and Copy.
+Measured with headless Chrome on generated METRICS.html pages for synthetic tally runs of 40 and 120 beads: 19 and 18 tab stops by default, never more than 21 at any size. Opening every fold adds the table regions and the older cards. Order: skip link, Trace, Auto, Light, Dark, the four category chips, the Data summaries of commits and of beads, each shown card's "more" and Copy, "Show all N", then the Data summary of events.
 
 Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still show a lineage node's chain. Strip links keep the browser's Enter (Shift+Enter opens a new window); the strip adds only Space, which follows the link.
 
