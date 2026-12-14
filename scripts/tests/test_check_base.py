@@ -10,6 +10,9 @@ Decision table for `config.default_base`, first hit wins:
 | -      | -                               | -                | one (upstream)        | upstream/main               |
 | -      | -                               | -                | two, one is origin    | origin/main                 |
 | -      | -                               | -                | two, neither origin   | LoomError naming both       |
+| -      | -                               | -                | none, origin/main ref | origin/main (main, master)  |
+| -      | -                               | -                | none, one r/main ref  | <r>/main                    |
+| -      | -                               | -                | none, two r/main refs | LoomError naming both       |
 | -      | -                               | -                | none, local main      | main                        |
 | -      | -                               | -                | none, no remote       | main                        |
 | -      | -                               | -                | none, init.default... | that branch when it exists  |
@@ -71,9 +74,9 @@ def test_check_with_only_an_upstream_remote_uses_its_head(repo: Path, tmp_path_f
     assert config.default_base(repo) == "upstream/main"
 
 
-def test_remote_without_head_falls_back_to_local_main(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+def test_remote_without_head_uses_its_tracking_main(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     add_remote(repo, "upstream", tmp_path_factory, head=False)
-    assert config.default_base(repo) == "main"
+    assert config.default_base(repo) == "upstream/main"
     closed_bead(repo)
     assert loom.main(["check"]) == 0
 
@@ -152,3 +155,55 @@ def test_no_default_branch_is_refused(repo: Path) -> None:
     git(repo, "branch", "-m", "main", "old")
     with pytest.raises(LoomError, match=r"\[tool.loom\] base"):
         config.default_base(repo)
+
+
+def drop_local_main(repo: Path) -> None:
+    """A CI-style checkout: only the feature branch exists locally."""
+    git(repo, "update-ref", "-d", "refs/heads/main")
+
+
+def test_origin_main_without_head_or_local_main(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    add_remote(repo, "origin", tmp_path_factory, head=False)
+    drop_local_main(repo)
+    assert config.default_base(repo) == "origin/main"
+
+
+def test_upstream_main_alone_without_head_or_local_main(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    add_remote(repo, "upstream", tmp_path_factory, head=False)
+    drop_local_main(repo)
+    assert config.default_base(repo) == "upstream/main"
+
+
+def test_origin_tracking_ref_wins_over_another_remote(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    add_remote(repo, "upstream", tmp_path_factory, head=False)
+    add_remote(repo, "origin", tmp_path_factory, head=False)
+    drop_local_main(repo)
+    assert config.default_base(repo) == "origin/main"
+
+
+def test_origin_master_is_used_when_origin_has_no_main(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    add_remote(repo, "upstream", tmp_path_factory, head=False)
+    add_remote(repo, "origin", tmp_path_factory, head=False)
+    git(repo, "update-ref", "refs/remotes/origin/master", "refs/remotes/origin/main")
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    drop_local_main(repo)
+    assert config.default_base(repo) == "origin/master"
+
+
+def test_origin_main_wins_over_origin_master(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    add_remote(repo, "origin", tmp_path_factory, head=False)
+    git(repo, "update-ref", "refs/remotes/origin/master", "refs/remotes/origin/main")
+    drop_local_main(repo)
+    assert config.default_base(repo) == "origin/main"
+
+
+def test_two_tracking_refs_without_origin_are_refused(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    add_remote(repo, "upstream", tmp_path_factory, head=False)
+    add_remote(repo, "mirror", tmp_path_factory, head=False)
+    drop_local_main(repo)
+    with pytest.raises(LoomError) as refused:
+        config.default_base(repo)
+    message = str(refused.value)
+    assert "mirror/main" in message and "upstream/main" in message and "[tool.loom] base" in message

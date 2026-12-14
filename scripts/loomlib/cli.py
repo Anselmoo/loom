@@ -116,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--base",
         help="ref to diff against (default: $CI_MERGE_REQUEST_DIFF_BASE_SHA, then [tool.loom] base, "
-        "then the remote HEAD, then the local main or master)",
+        "then the remote HEAD, then <remote>/main or /master, then the local main or master)",
     )
     p.add_argument("--paths", default="src/")
     p.add_argument("--types", default="bug,feature")
