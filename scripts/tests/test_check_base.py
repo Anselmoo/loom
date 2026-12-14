@@ -168,9 +168,7 @@ def test_origin_main_without_head_or_local_main(repo: Path, tmp_path_factory: py
     assert config.default_base(repo) == "origin/main"
 
 
-def test_upstream_main_alone_without_head_or_local_main(
-    repo: Path, tmp_path_factory: pytest.TempPathFactory
-) -> None:
+def test_upstream_main_alone_without_head_or_local_main(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
     add_remote(repo, "upstream", tmp_path_factory, head=False)
     drop_local_main(repo)
     assert config.default_base(repo) == "upstream/main"
