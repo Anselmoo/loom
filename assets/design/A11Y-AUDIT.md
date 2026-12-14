@@ -21,7 +21,7 @@
 #### Operable
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl, Meta and Shift combinations stay with the browser. Enter/Space shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl and Meta with any key, and Shift with an arrow, Home or End, stay with the browser. Enter/Space (also with Shift, as on a native button) shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS: chart points and pins are not focusable; each chart is `role=img` with a one-sentence label and `aria-describedby` pointing at its "Data:" table, and those tables (caption, `th scope=col`, focusable labelled scroll region) are the keyboard and screen-reader route. |
 | 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
 | 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | FIXED: buttons are at least 24×24 px; TRACE, QUESTIONS and METRICS give 44 px hit areas on touch via `@media (pointer:coarse)`. |
 | 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
@@ -62,9 +62,9 @@
 | Flow DAG nodes | one stop: the current node (the first on load); the SVG is no stop | show chain | resets | previous/next node; Home/End first/last; Tab out and back returns to the same node |
 | Metrics charts (points, pins) | no: hover only | — | — | — |
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
-| Copy buttons | yes | copy, label "Copied" 1.5 s | — | — |
+| Copy buttons | yes | copy; the live region announces "Copied /loom:…" (the button label stays "Copy") | — | — |
 
-Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph.
+Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still activate the current item.
 
 ### Screen Reader (expected, not yet tested on a device)
 | Element | Announced as | Issue |

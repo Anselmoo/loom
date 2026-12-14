@@ -129,8 +129,9 @@ function rove(box, items, onEnter) {
   take(cur);
   items.forEach(el => el.addEventListener("focus", () => take(el)));
   box.addEventListener("keydown", e => {
-    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
     if (onEnter && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onEnter(e.target); return; }
+    if (e.shiftKey) return;
     const v = shown(), i = v.indexOf(e.target);
     const to = e.key === "Home" ? 0 : e.key === "End" ? v.length - 1 : e.key in STEP ? i + STEP[e.key] : null;
     if (to === null || !v.length) return;

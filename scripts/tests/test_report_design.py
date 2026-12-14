@@ -235,6 +235,7 @@ def test_metrics_page_data_tables_are_the_keyboard_route() -> None:
 
 @pytest.mark.parametrize(("n", "said"), [(0, "0 commits"), (1, "1 commit"), (2, "2 commits")])
 def test_metrics_count_word_at_zero_one_and_two(n: int, said: str) -> None:
+    """The count word is plural at 0 and from 2 up, singular only at 1."""
     assert metrics_page._count(n, "commit") == said  # noqa: SLF001 - the helper behind every count label
 
 
@@ -287,12 +288,18 @@ def test_trace_template_rove_adds_no_listener_that_makes_the_box_focusable() -> 
 
 
 def test_trace_template_rove_leaves_modified_keys_to_the_browser() -> None:
-    """Alt, Ctrl, Meta and Shift with an arrow, Home or End keep their browser meaning."""
+    """Alt, Ctrl and Meta with any key stay with the browser; Shift does only for arrows, Home and End.
+
+    Shift+Enter and Shift+Space still activate the item, as they click a native button.
+    """
     script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
     rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
     assert rove
-    for mod in ("altKey", "ctrlKey", "metaKey", "shiftKey"):
-        assert f"e.{mod}" in rove.group(0), mod
+    body = rove.group(0)
+    enter = body.index("onEnter(e.target)")
+    for mod in ("altKey", "ctrlKey", "metaKey"):
+        assert -1 < body.find(f"e.{mod}") < enter, mod
+    assert body.find("e.shiftKey") > enter, "Shift is checked only after Enter/Space were handled"
 
 
 def test_trace_template_copy_button_outside_summary() -> None:
