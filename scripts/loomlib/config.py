@@ -19,6 +19,10 @@ crates/ and python/. `enforce` is the exception: the stricter of /config and rep
 Hook processes receive the options; commands Claude runs through Bash do not. Every hook
 writes the options it saw to <git-dir>/loom-options.toml (never committed, one per worktree),
 and the CLI reads them as layer 3, so hooks and commands resolve the same values.
+`owner` is the exception to the order: it comes from the repo's [tool.loom] only, never from
+/config, the cached options or the environment. The claim gate counts a D-entry without a
+`mode:` line as confirmed when the owner decided or confirmed it, so a process that could set
+the owner could name itself and pass the gate.
 `loom.py status` prints each value with its source.
 """
 
@@ -33,6 +37,7 @@ from pathlib import Path
 ENFORCE_LEVELS = ("off", "warn", "block")
 # who answers open questions; the stricter of /config and repo wins (ask > suggest > overnight)
 ANSWERS_LEVELS = ("overnight", "suggest", "ask")
+# `owner` is not a key here: it is read from the repo file only (see settings)
 KEYS = ("root", "watch", "enforce", "bead_types", "tracker", "answers")
 DEFAULTS = {"root": "loom", "watch": "src/", "enforce": "warn", "bead_types": "bug,feature", "tracker": "auto"}
 
@@ -143,6 +148,7 @@ class Settings:
     sources: dict = field(default_factory=dict, compare=False)
     tracker: str = "auto"
     answers: str = "ask"
+    owner: str = ""  # whose `decided by:` or `confirmed by` confirms a D-entry without `mode:`
 
     def watched(self, rel_path: str) -> bool:
         return any(rel_path == w.rstrip("/") or rel_path.startswith(_dir(w)) for w in self.watch)
@@ -154,6 +160,7 @@ class Settings:
             f"bead_types = {','.join(self.bead_types)} ({self.sources.get('bead_types')})",
             f"tracker = {self.tracker} ({self.sources.get('tracker')})",
             f"answers = {self.answers} ({self.sources.get('answers')})",
+            f"owner = {self.owner or '(none)'} ({self.sources.get('owner')})",
         ]
 
 
@@ -204,6 +211,8 @@ def settings(repo: Path) -> Settings:
 
     enforce, sources["enforce"] = strictest_enforce(repo)
     answers, sources["answers"] = strictest_answers(repo)
+    owner = str(repo_config(repo).get("owner", "")).strip()
+    sources["owner"] = "repo [tool.loom]" if owner else "default"
     return Settings(
         enforce=enforce,
         watch=tuple(_split(pick("watch"))),
@@ -211,4 +220,5 @@ def settings(repo: Path) -> Settings:
         sources=sources,
         tracker=str(pick("tracker")).strip().lower() or "auto",
         answers=answers,
+        owner=owner,
     )

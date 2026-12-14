@@ -26,6 +26,13 @@ Read `answers =` in the `settings:` line of `loom.py status`; the stricter of /c
 4. A reversal condition is an event or command anyone can observe, such as "`tox -e py312` fails".
 5. A question that a confirmed entry already answers is not a question: cite the entry.
 6. Process rules (CI, branches, pins) go to `<root>/STANDARD.md` with their gate, not to `decisions/`.
+7. An older D-entry without a `mode:` line counts as confirmed only when the repo names its owner.
+   Set `owner = "<name>"` in the repo's `[tool.loom]`; /config and the environment cannot set it.
+   The claim gate then accepts `decided by: <owner>..` or a `status:` clause that begins `confirmed by <owner>`.
+   An empty `mode:` line is still a mode line. Give every new entry a `mode:`.
+8. A Q in a REQ's `source:` needs a D-entry whose `answers:` names it, also beside a D-entry (`source: SC-1, D-001, Q-01`).
+   The claim gate refuses and names that D-entry. Add `answers: Q-01` to it if it answers the Q, else run this round.
+   The answers setting above decides whether an agent or the owner answers.
 
 ## Tools for a hard question
 Use the templates in `${CLAUDE_PLUGIN_ROOT}/assets/templates/` for a question with three or more options or criteria.
