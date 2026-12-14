@@ -32,7 +32,7 @@ bd init --prefix <p> --skip-agents --skip-hooks
    - normal (a behaviour change with a runnable acceptance command): the `work-packages` skill; a D-entry only for a question the code cannot settle. Budget 2 h, about 10 dispatches.
    - one-way door (published format, public interface, data migration, someone else's work): `brainstorm`, then `/loom:loom-decide`. Budget 4 h, about 15 dispatches.
 5. Write no REQ, D-entry or bead here. Process rules (CI, branches, pins, floors) go in `<root>/STANDARD.md`: when the owner names the first one, copy `${CLAUDE_PLUGIN_ROOT}/assets/templates/STANDARD.md` there and fill that rule.
-6. Run `L trace --html`. End with `Next: <command>`, then the `open:` line the command printed -> verify: `L trace --html` prints `wrote`
+6. Run `L trace --html`. End with `Next: <command>`, then the `open:` line the command printed -> verify: `L trace --html` prints `open:`
 
 | excuse | reality |
 |---|---|

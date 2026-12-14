@@ -68,7 +68,7 @@ No official number exists for agents or commands, so the same ceiling applies. S
 
 ## form
 Pick the form from the failure you saw in a baseline run.
-Adapted from superpowers writing-skills (MIT, © 2025 Jesse Vincent); see THIRD_PARTY_NOTICES.md
+Adapted from superpowers writing-skills v7.0.2 (MIT, © 2025 Jesse Vincent); see THIRD_PARTY_NOTICES.md
 
 | The agent... | Write | Not |
 |---|---|---|
