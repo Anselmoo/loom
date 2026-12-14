@@ -18,7 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # one group per pull request ref; any other run gets its own per ref and commit, never replaced
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   # never cancel a push run: a cancelled run on a main commit would skip or interrupt its release
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -63,6 +64,10 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: tox
     runs-on: ubuntu-latest
+    # one release at a time; a pending one replaced by a newer push is missed, never wrong
+    concurrency:
+      group: release-on-merge
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: read
