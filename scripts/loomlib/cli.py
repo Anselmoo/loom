@@ -6,7 +6,6 @@ argparse wiring for scripts/loom.py.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
@@ -114,7 +113,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("check", help="CI gate for one bead's evidence")
     p.add_argument("--bead")
-    p.add_argument("--base", default=os.environ.get("CI_MERGE_REQUEST_DIFF_BASE_SHA", "origin/main"))
+    p.add_argument(
+        "--base",
+        help="ref to diff against (default: $CI_MERGE_REQUEST_DIFF_BASE_SHA, then [tool.loom] base, "
+        "then the remote HEAD, then the local main or master)",
+    )
     p.add_argument("--paths", default="src/")
     p.add_argument("--types", default="bug,feature")
     p.add_argument("--require-verdict", action="store_true")

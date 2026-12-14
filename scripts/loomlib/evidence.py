@@ -20,6 +20,7 @@ from pathlib import Path
 
 from .beads import bead_from_branch, read_bead
 from .common import LoomError, blob_of, changed_files, dump_toml, head, now, run_shell, sh
+from .config import default_base
 from .locks import lock_problems, lock_tests, unlocked_functions
 
 SCHEMA = "evidence/2"
@@ -445,7 +446,8 @@ def cmd_check(args: argparse.Namespace, repo: Path, root: Path) -> int:
         if not bead:
             print(f"loom check: branch {branch!r} names no known bead; nothing to check")
             return 0
-    touched = sh(["git", "diff", "--name-only", f"{args.base}...HEAD"], repo).splitlines()
+    base = args.base or default_base(repo)
+    touched = sh(["git", "diff", "--name-only", f"{base}...HEAD"], repo).splitlines()
     paths = [p.strip() for p in args.paths.split(",") if p.strip()]
     if not any(f.startswith(tuple(paths)) for f in touched):
         print(f"loom check: {bead} touches none of {paths}; no evidence required")
