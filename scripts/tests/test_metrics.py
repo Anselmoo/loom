@@ -78,16 +78,16 @@ def test_status_lines_end_to_end_in_a_tmp_repo(tmp_path: Path) -> None:
     (repo / "src" / "tests" / "test_feature.py").write_text("def test_a():\n    pass\n")
     git(repo, "add", "-A")
     git(repo, "-c", "user.name=t", "commit", "-qm", "feat", "--date", "2026-12-13T10:06:00Z")
-    (repo / "docs.md").write_text("off scope\n")  # uncommitted and outside the bead's paths
+    (repo / "docs.md").write_text("off scope\n")  # uncommitted, unrelated: outside the bead, counted nowhere
 
     root = repo / "loom"
     data = metrics.record_for_close(repo, root, "t-1")
     assert data["lines"]["code"] == 4 and data["lines"]["tests"] == 2
-    assert data["pace"]["off_scope"] == ["docs.md"]
+    assert data["pace"]["off_scope"] == []
     lines = metrics.status_lines(repo, root, "t-1")
     assert lines[0] == "lines  code 4 · tests 2 · prose 0 · records 8 (records 57.1 %)"
     assert lines[1].startswith("run    code 4 · tests 2")
-    assert lines[2] == "pace   lead 6 min · commits 1 · closes 0 · off-scope 1 · test:code 0.50"
+    assert lines[2] == "pace   lead 6 min · commits 1 · closes 0 · off-scope 0 · test:code 0.50"
     assert metrics.status_lines(repo, root, None) == [lines[1]]
 
 
@@ -125,6 +125,7 @@ def test_close_off_scope_exits_2_until_a_reason_is_given(repo: Path, capsys: pyt
     assert loom.main(["open", bead, "--run", "test -f src/feature.txt"]) == 0
     (repo / "src" / "feature.txt").write_text("done\n")
     (repo / "docs" / "x.md").write_text("doc\nchanged outside the bead's paths\n")
+    git(repo, "commit", "-qam", "docs: x")  # committed, so it is the bead's change
     capsys.readouterr()
     assert loom.main(["close", bead]) == 2
     err = capsys.readouterr().err

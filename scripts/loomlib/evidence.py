@@ -18,14 +18,18 @@ import sys
 import tomllib
 from pathlib import Path
 
+from . import overrides
 from .beads import bead_from_branch, read_bead
-from .common import LoomError, blob_of, changed_files, dump_toml, head, now, run_shell, sh
-from .locks import lock_problems, lock_tests, unlocked_functions
+from .common import LoomError, blob_of, current_branch, dump_toml, head, now, run_shell, sh
+from .config import default_base
+from .locks import broken_locks, lock_problems, lock_tests, unlocked_functions
+from .scope import classify, store_item
 
 SCHEMA = "evidence/2"
 READABLE_SCHEMAS = ("evidence/1", SCHEMA)  # past runs stay checkable
 TAIL_LINES = 40
 MAX_CLOSE_RUNS = 2  # at most two closes, then park
+MAX_BLOCKING = 2  # park plus claim resets close runs, so the verdict history caps the rounds
 VERDICTS = ("PASS", "CONCERNS", "BLOCKING")
 
 
@@ -179,6 +183,46 @@ def close_runs(record: dict) -> int:
     return runs if isinstance(runs, int) else 0
 
 
+def blocking_verdicts(record: dict) -> int:
+    """BLOCKING verdicts this bead ever got: `[[verdicts]]` plus the current `[verdict]`.
+
+    The history is only appended to, so unlike `[close] runs` park plus claim never resets it.
+    """
+    history = [v for v in record.get("verdicts", []) if v.get("value") == "BLOCKING"]
+    return len(history) + (record.get("verdict", {}).get("value") == "BLOCKING")
+
+
+def blocking_cap(repo: Path, root: Path, record: dict, bead: str) -> tuple[bool, str]:
+    """Whether the two-BLOCKING cap stops close or verdict, and the override that lifts it.
+
+    Below MAX_BLOCKING nothing happens. At the cap only an active override covering the
+    branch lets the bead through (a paths-only override never matches a None path, as in the
+    claim gate); the allowance is printed, the refusal goes to stderr.
+
+    Args:
+        repo: the repository root.
+        root: the loom root, where the overrides live.
+        record: the loaded record.toml.
+        bead: the bead id named in the messages.
+
+    Returns:
+        tuple[bool, str]: (refused, describe() of the allowing override or "").
+    """
+    if blocking_verdicts(record) < MAX_BLOCKING:
+        return False, ""
+    branch = current_branch(repo)
+    entry = overrides.matching(root, None, branch)
+    if entry:
+        print(f"loom: {bead}: two BLOCKING verdicts, allowed by {entry.describe()}")
+        return False, entry.describe()
+    print(
+        f"loom: {bead} has two BLOCKING verdicts; the owner decides: park it with --owner, "
+        f"or the owner records an override for this branch (loom.py override --branch {branch} ...)",
+        file=sys.stderr,
+    )
+    return True, ""
+
+
 def refuse_extra_close(record: dict, bead: str) -> bool:
     """Print the one-line refusal when the record already used its MAX_CLOSE_RUNS.
 
@@ -199,15 +243,31 @@ def refuse_extra_close(record: dict, bead: str) -> bool:
     return True
 
 
-def refuse_unlocked_tests(repo: Path, record: dict, bead: str) -> bool:
+def override_lines(repo: Path, root: Path, record: dict) -> list[str]:
+    """One line per active paths override that covers the file of a changed or vanished lock.
+
+    An override never lifts a lock; these lines make that visible where close refuses.
+    """
+    files = sorted({key.rsplit("::", 1)[0] for key, _how in broken_locks(repo, record)})
+    branch = current_branch(repo)
+    return [
+        f"override {entry.describe()} covers {path} but does not unlock locked tests; restore the test or park"
+        for path in files
+        for entry in overrides.path_overrides(root, path, branch)
+    ]
+
+
+def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bool:
     """Print why close is refused by the test lock.
 
     Two kinds of refusal, reported together: a `test_` function in a file the acceptance or
     a criterion names has no lock (the first one is named, with the amend that locks it);
-    a locked function changed or vanished, or a named `::test_` id has no lock.
+    a locked function changed or vanished, or a named `::test_` id has no lock. An active
+    paths override covering a broken lock's file is named too: an override never lifts a lock.
 
     Args:
         repo: the repository root.
+        root: the loom root, where the overrides live.
         record: the loaded record.toml.
         bead: the bead id named in the amend and park commands.
 
@@ -218,6 +278,7 @@ def refuse_unlocked_tests(repo: Path, record: dict, bead: str) -> bool:
     problems = lock_problems(repo, record)
     if not unlocked and not problems:
         return False
+    problems += override_lines(repo, root, record)
     lines = ["loom: close refused, the acceptance test is locked, so the builder cannot weaken it:"]
     if unlocked:
         key, command = unlocked[0]
@@ -236,16 +297,22 @@ def refuse_unlocked_tests(repo: Path, record: dict, bead: str) -> bool:
 def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Rerun the acceptance, neighbour and criteria and record the after state.
 
-    Refusals exit 2 and leave record.toml untouched and uncounted: a third run (two closes per bead), a
-    changed, vanished or unlocked acceptance test and changed files
-    outside the bead's paths without --off-scope. Every other run counts in
+    Refusals exit 2 and leave record.toml untouched and uncounted: two BLOCKING verdicts
+    without a branch override (see `blocking_cap`; an allowing override lands in
+    `[close] override`), a third run (two closes per bead), a changed, vanished or unlocked
+    acceptance test and changed files outside the bead's paths without --off-scope. Every other run counts in
     `[close] runs`, mirrored in `[pace] closes`. A close ends a resume: `[resumed]` is dropped,
     so a later amend refuses again.
+
+    `[after] actual_files`, `fingerprint` and `prediction_miss` cover only the files
+    `scope.classify` attributes to the bead; unrelated dirty or untracked files go to
+    `[after] outside_files`, unfingerprinted, and close names them in one printed line.
     """
     from .metrics import format_lines, format_pace, record_for_close, run_lines
 
     record = load_record(root, args.bead)
-    if refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, record, args.bead):
+    capped, allowed_by = blocking_cap(repo, root, record, args.bead)
+    if capped or refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, root, record, args.bead):
         return 2
     measured = record_for_close(repo, root, args.bead)
     off = measured["pace"]["off_scope"]
@@ -260,7 +327,10 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
         measured["pace"]["off_scope_reason"] = args.off_scope
     if args.ci and (args.exit is None or not args.sha):
         raise LoomError("--ci needs --sha <commit the pipeline ran on> and --exit <its result>")
-    record["close"] = {"runs": close_runs(record) + 1}
+    close: dict[str, object] = {"runs": close_runs(record) + 1}
+    if allowed_by:
+        close["override"] = allowed_by
+    record["close"] = close
     measured["pace"]["closes"] = record["close"]["runs"]
     refresh_bead_export(repo, root)
     folder = record_path(root, args.bead).parent
@@ -291,12 +361,13 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
             if c_code != 0:
                 code = code or c_code
                 after["exit"] = after["exit"] or c_code
-    evidence_prefix = folder.relative_to(repo).as_posix() + "/"
-    actual = [p for p in changed_files(repo, record["before"]["sha"]) if not p.startswith(evidence_prefix)]
+    found = classify(repo, root, record, store_item(root, args.bead).get("paths"))
+    actual = found.attributed
     predicted = set(record.get("predicted_files", []))
     after["actual_files"] = actual
     after["prediction_miss"] = len(predicted.symmetric_difference(actual))
     after["fingerprint"] = fingerprint(repo, actual)
+    after["outside_files"] = found.outside
     record["after"] = after
     record["lines"], record["pace"] = measured["lines"], measured["pace"]
     record.pop("park", None)
@@ -306,6 +377,10 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
         path.unlink()
     lines = format_lines("lines", measured["lines"]), format_lines("run", run_lines(repo, root))
     print("\n".join([*lines, format_pace(measured["pace"])]))  # what the record stores
+    if found.outside:
+        print(
+            f"{len(found.outside)} changed file(s) outside the bead left out of the record: {', '.join(found.outside)}"
+        )
     ok = code == 0 and after.get("neighbour_exit", 0) == 0
     print(
         f"closed {folder.relative_to(repo)}: after exit {after['exit']}, "
@@ -354,12 +429,52 @@ def cmd_amend(args: argparse.Namespace, repo: Path, root: Path) -> int:
     return 0
 
 
+def judges_current_close(verdict: dict, after: dict) -> bool:
+    """True when the verdict judged the close recorded in `after`.
+
+    A verdict stores the `[after] at` of the close it judged as `after_at`. A legacy verdict
+    without it judged the current close when it was written at or after that close.
+
+    Args:
+        verdict: the record's `[verdict]` table.
+        after: the record's `[after]` table.
+
+    Returns:
+        bool: False for a verdict on an earlier close.
+    """
+    if "after_at" in verdict:
+        return verdict["after_at"] == after.get("at")
+    return str(verdict.get("at", "")) >= str(after.get("at", ""))
+
+
+def seal_refusal(record: dict) -> str | None:
+    """Why the verdict forbids a seal, or None.
+
+    No verdict at all seals (chore beads get no verifier). A verdict on the current close
+    seals unless it is BLOCKING; a verdict on an earlier close never seals this one.
+    """
+    verdict, after = record.get("verdict"), record["after"]
+    if not verdict:
+        return None
+    if not judges_current_close(verdict, after):
+        return "the last verdict judged an earlier close; run the verifier on this close first"
+    if verdict.get("value") == "BLOCKING":
+        return "verdict BLOCKING; fix and close again, or park"
+    return None
+
+
 def cmd_seal(args: argparse.Namespace, repo: Path, root: Path) -> int:
-    """After committing exactly what close saw, move after.sha to HEAD so `check` is not stale."""
+    """After committing exactly what close saw, move after.sha to HEAD so `check` is not stale.
+
+    Refused while the verdict forbids it (see `seal_refusal`).
+    """
     record = load_record(root, args.bead)
     after = record.get("after")
     if not after:
         raise LoomError(f"{args.bead} is not closed: run `loom.py close {args.bead}` first")
+    refusal = seal_refusal(record)
+    if refusal:
+        raise LoomError(refusal)
     current = fingerprint(repo, after.get("actual_files", []))
     if current != after.get("fingerprint", current):
         raise LoomError("files changed since close; run `loom.py close` again")
@@ -387,21 +502,33 @@ def cmd_park(args: argparse.Namespace, repo: Path, root: Path) -> int:
 
 
 def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    """Store the verifier's report for the current close.
+
+    Two BLOCKING verdicts without a branch override refuse with exit 2 (see `blocking_cap`).
+    One verdict per close: a second verdict on the close an existing verdict judged exits 2
+    and writes nothing. A verdict on a later close moves the old `[verdict]` to the end of
+    `[[verdicts]]`, a history that is only appended to; verdict.md is overwritten (git keeps
+    its history). The new `[verdict]` stores `after_at`, the `[after] at` of the close it judges.
+    """
     record = load_record(root, args.bead)
     if "after" not in record:
         raise LoomError("close the evidence before a verdict: the verifier judges the after state")
+    if blocking_cap(repo, root, record, args.bead)[0]:
+        return 2
     existing = record.get("verdict")
-    if existing:
+    if existing and judges_current_close(existing, record["after"]):
         print(
             f"loom verdict: {args.bead} already has verdict {existing.get('value')}; "
-            "one verifier round per bead; the owner decides a second",
+            "one verifier round per close; the owner decides a second",
             file=sys.stderr,
         )
         return 2
     report = Path(args.report)
     folder = record_path(root, args.bead).parent
     (folder / "verdict.md").write_text(report.read_text(encoding="utf-8"), encoding="utf-8")
-    record["verdict"] = {"value": args.value, "sha": head(repo), "at": now()}
+    if existing:
+        record.setdefault("verdicts", []).append(existing)
+    record["verdict"] = {"value": args.value, "sha": head(repo), "at": now(), "after_at": record["after"]["at"]}
     save_record(root, record)
     print(f"verdict {args.value} recorded for {args.bead}")
     return 0
@@ -430,9 +557,12 @@ def problems_of(record: dict, repo: Path, root: Path, require_verdict: bool) -> 
     if stale:
         found.append(f"stale: {len(stale)} file(s) changed after close, e.g. {stale[0]}; close again")
     if require_verdict:
-        verdict = record.get("verdict", {}).get("value")
-        if verdict != "PASS":
-            found.append(f"verdict is {verdict or 'missing'}, PASS required")
+        verdict = record.get("verdict", {})
+        value = verdict.get("value")
+        if verdict and not judges_current_close(verdict, after):
+            found.append("verdict judged an earlier close; PASS on this close required")
+        elif value != "PASS":
+            found.append(f"verdict is {value or 'missing'}, PASS required")
     return found
 
 
@@ -445,7 +575,8 @@ def cmd_check(args: argparse.Namespace, repo: Path, root: Path) -> int:
         if not bead:
             print(f"loom check: branch {branch!r} names no known bead; nothing to check")
             return 0
-    touched = sh(["git", "diff", "--name-only", f"{args.base}...HEAD"], repo).splitlines()
+    base = args.base or default_base(repo)
+    touched = sh(["git", "diff", "--name-only", f"{base}...HEAD"], repo).splitlines()
     paths = [p.strip() for p in args.paths.split(",") if p.strip()]
     if not any(f.startswith(tuple(paths)) for f in touched):
         print(f"loom check: {bead} touches none of {paths}; no evidence required")

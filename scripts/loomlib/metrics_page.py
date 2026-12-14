@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 from . import metrics
-from .common import now
+from .common import LoomError, now
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 CATS = metrics.CATEGORIES
@@ -68,7 +68,7 @@ def beads(repo: Path, root: Path) -> list[dict]:
         stored = rec.get("pace")
         try:
             measured = metrics.record_for_close(repo, root, rec["bead"])
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, LoomError):  # LoomError: the claim commit is gone (squash, rebase)
             measured = {"lines": {}, "pace": {}}
         pace = stored or measured["pace"]
         rows.append(
@@ -144,7 +144,7 @@ def events(root: Path, bead_rows: list[dict]) -> list[dict]:
 
 
 def collect(repo: Path, root: Path) -> dict:
-    cats = metrics.categories(repo)
+    cats = metrics.categories(repo, root)
     base = metrics.run_base(root)
     bead_rows = beads(repo, root)
     return {

@@ -1,7 +1,9 @@
 """Run metrics: where a bead's added lines go, and how fast the product change starts.
 
 Computed by Python from git and the loom records, so an agent sees the split at no token cost.
-A bead's window is its claim commit C .. HEAD plus the uncommitted working tree.
+A bead's window is its claim commit C .. HEAD plus the uncommitted working tree; a bead's
+`[lines]` and off-scope count only the files `scope.classify` attributes to it, and the run
+line counts the whole window.
 
 Pure functions (no git): category_of, split_numstat, pace, format_lines, format_pace.
 Git and record readers sit below them. Contract for other code:
@@ -20,14 +22,17 @@ import tomllib
 from pathlib import Path
 
 from .common import LoomError
-from .config import repo_config
+from .config import loom_root, repo_config
+from .scope import classify, own_writes
+from .scope import root_prefix as _root_prefix
+from .scope import store_item as _store_item
 
 CATEGORIES = ("code", "tests", "prose", "records")
 DEFAULTS: dict[str, list[str]] = {
     "code": ["scripts/"],
     "tests": ["scripts/tests/"],
     "prose": ["skills/", "commands/", "agents/", "references/", "assets/"],
-    "records": ["loom/"],
+    "records": ["loom/"],  # the default root; categories() swaps in the configured root
 }
 LABEL_WIDTH = 7  # "lines  ", "run    ", "pace   "
 
@@ -153,6 +158,12 @@ def window_numstat(repo: Path, base: str) -> str:
     return _git(repo, "diff", "--numstat", base) + "\n" + _untracked_numstat(repo)
 
 
+def keep_rows(numstat: str, keep: set[str]) -> str:
+    """Only the numstat rows whose (new) path is in `keep`; other lines are dropped."""
+    rows = [line for line in numstat.splitlines() if len(line.split("\t")) == 3]
+    return "\n".join(row for row in rows if _numstat_path(row.split("\t")[2]) in keep)
+
+
 def changed_paths(numstat: str) -> list[str]:
     rows = (line.split("\t") for line in numstat.splitlines())
     return sorted({_numstat_path(r[2]) for r in rows if len(r) == 3})
@@ -175,12 +186,24 @@ def first_product_commit(repo: Path, base: str, cats: dict[str, list[str]]) -> d
 # ---------------------------------------------------------------- records
 
 
-def categories(repo: Path) -> dict[str, list[str]]:
-    """[metrics] in .loom.toml (or [tool.loom.metrics]), else the defaults."""
+def categories(repo: Path, root: Path | None = None) -> dict[str, list[str]]:
+    """[metrics] in .loom.toml (or [tool.loom.metrics]), else the defaults.
+
+    `records` defaults to the loom root's prefix (`root`, else the configured root), so a root
+    named `design` counts `design/` as records; an explicit `records` list wins.
+
+    Args:
+        repo: the repository root.
+        root: the loom root; None resolves it from the config.
+
+    Returns:
+        dict[str, list[str]]: category -> path prefixes, one entry per CATEGORIES name.
+    """
+    defaults = {**DEFAULTS, "records": [_root_prefix(repo, root or loom_root(repo, None))]}
     table = repo_config(repo).get("metrics")
     if not isinstance(table, dict):
-        return dict(DEFAULTS)
-    return {name: list(table.get(name, DEFAULTS[name])) for name in CATEGORIES}
+        return defaults
+    return {name: list(table.get(name, defaults[name])) for name in CATEGORIES}
 
 
 def _record(root: Path, bead: str) -> dict | None:
@@ -188,17 +211,6 @@ def _record(root: Path, bead: str) -> dict | None:
         return tomllib.loads((root / "evidence" / bead / "record.toml").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return None
-
-
-def _store_item(root: Path, bead: str) -> dict:
-    path = root / "work" / "store.jsonl"
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                item = json.loads(line)
-                if item.get("id") == bead:
-                    return item
-    return {}
 
 
 def _closes(item: dict, record: dict) -> int:
@@ -215,23 +227,24 @@ def _closes(item: dict, record: dict) -> int:
     return 1 if "after" in record else 0
 
 
-def _root_prefix(repo: Path, root: Path) -> str:
-    try:
-        return root.resolve().relative_to(repo.resolve()).as_posix().rstrip("/") + "/"
-    except ValueError:
-        return "\0"  # a loom root outside the repo matches no changed path
-
-
 def record_for_close(repo: Path, root: Path, bead_id: str) -> dict[str, dict]:
+    """The `[lines]` and `[pace]` close stores, over the files `scope.classify` attributes.
+
+    The bead's evidence folder counts as records; the tracker export close writes and the
+    files outside the bead (unrelated dirty or untracked files) count nowhere.
+    """
     record = _record(root, bead_id)
     if not record or "before" not in record:
         raise ValueError(f"no evidence record with a claim commit for {bead_id}")
-    cats = categories(repo)
+    cats = categories(repo, root)
     base = record["before"]["sha"]
-    numstat = window_numstat(repo, base)
-    lines = split_numstat(numstat, cats)
-    dirty = split_numstat(window_numstat(repo, "HEAD"), cats)
     item = _store_item(root, bead_id)
+    found = classify(repo, root, {"bead": bead_id, **record}, item.get("paths"))
+    evidence_prefix, _export = own_writes(repo, root, bead_id)
+    keep = {*found.attributed, *(p for p in found.own if p.startswith(evidence_prefix))}
+    numstat = keep_rows(window_numstat(repo, base), keep)
+    lines = split_numstat(numstat, cats)
+    dirty = split_numstat(keep_rows(window_numstat(repo, "HEAD"), keep), cats)
     commits = _git(repo, "rev-list", "--count", f"{base}..HEAD").strip()
     return {
         "lines": lines,
@@ -241,7 +254,7 @@ def record_for_close(repo: Path, root: Path, bead_id: str) -> dict[str, dict]:
             dirty_product=any(dirty[c] for c in ("code", "tests", "prose")),
             commits=int(commits or 0),
             closes=_closes(item, record),
-            off=off_scope(changed_paths(numstat), item.get("paths"), _root_prefix(repo, root)),
+            off=off_scope(found.attributed, item.get("paths"), _root_prefix(repo, root)),
             lines=lines,
         ),
     }
@@ -261,7 +274,7 @@ def run_base(root: Path) -> str | None:
 def run_lines(repo: Path, root: Path) -> dict[str, int]:
     """Added lines per category from the oldest claim commit of the run to the working tree."""
     base = run_base(root)
-    return split_numstat(window_numstat(repo, base) if base else "", categories(repo))
+    return split_numstat(window_numstat(repo, base) if base else "", categories(repo, root))
 
 
 def status_lines(repo: Path, root: Path, bead_id: str | None) -> list[str]:

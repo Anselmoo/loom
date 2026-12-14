@@ -249,7 +249,7 @@ def _lead_text(worktree: Path, wt_root: Path, claim: dict, record: dict | None) 
         return "spike"
     if not record or "before" not in record:
         return "-"
-    cats = categories(worktree)
+    cats = categories(worktree, wt_root)
     dirty = split_numstat(window_numstat(worktree, "HEAD"), cats)
     value = lead(
         dt.datetime.fromisoformat(record["before"]["at"]),
@@ -285,7 +285,7 @@ def drift(worktree: Path, wt_root: Path, record: dict | None) -> int | None:
     base = _drift_base(worktree, record)
     if base is None:
         return None
-    cfg, cats = settings(worktree), categories(worktree)
+    cfg, cats = settings(worktree), categories(worktree, wt_root)
     loom_prefix = _root_prefix(worktree, wt_root)
     return sum(
         cfg.watched(path) and not path.startswith(loom_prefix) and category_of(path, cats) != "tests"

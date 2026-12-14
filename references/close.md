@@ -6,32 +6,56 @@ A bead is one unit of work. Its verdict is the verifier's PASS, CONCERNS or BLOC
 To seal is to move `after.sha` to the commit that holds what close saw.
 To park is to stop work on a bead with a reason, keeping its record.
 
-## Why one round
-A bead is done after one verifier round. A second round on the same bead tends to overwrite the
-first report before any commit, so the finding that mattered is lost. More rounds look
-careful, but they cost turns and change nothing a user sees.
+## Why one round per close
+Each close gets one verifier round. `L verdict` stores it with `after_at`, the close it judged.
+A second verdict on the same close exits 2. A second round tends to overwrite the first
+report before any commit, so the finding that mattered is lost. More rounds look careful, but
+they cost turns and change nothing a user sees. A new close allows a new verdict; the earlier
+one moves to `[[verdicts]]`.
 
 | verdict | what happens | commits |
 |---|---|---|
 | PASS | commit the change, seal, done | evidence after `L verdict`, change, evidence after seal |
 | CONCERNS | log the concerns in the close report, commit, seal, done | same as PASS |
-| BLOCKING | report, fix once, close again, one more round | evidence after each `L verdict` |
+| BLOCKING | report, fix once, close again, one round on that close | evidence after each `L verdict` |
 | second BLOCKING | park the bead for the owner | evidence after `L verdict` |
 
+Seal refuses while the current close's verdict is BLOCKING. It also refuses while the last
+verdict judged an earlier close, so a fix close needs its own round. A record with no verdict seals (a `chore` bead).
+`L check --require-verdict` asks for PASS on the current close.
 CONCERNS become a follow-up bead only when the owner says so. The verifier refuses a second
 dispatch after CONCERNS, so a second dispatch only wastes a turn.
 
 ## The stop rule
-At most two `L close` runs per bead. A third close is a loom failure: park the bead and tell the
-owner. The rule holds whatever the argument for one more try, because "one more" is how a bead
-reaches five closes. Close does not refuse a third run yet, so the rule lives in prose.
+At most two `L close` runs per bead. Close refuses a third run with exit 2 and names the park
+command: park the bead and tell the owner. The rule holds whatever the argument for one more try,
+because "one more" is how a bead reaches five closes. Park, then claim again, resets the count.
+The BLOCKING count does not reset. It counts `[[verdicts]]` and `[verdict]` together. At two,
+close and verdict refuse with exit 2, because park and claim would otherwise rerun the verifier
+until it passes. The owner decides: park with `--owner`, or the owner
+records `L override --branch <branch>`, which lets close and verdict through and is stored as
+`[close] override`. A paths override does not count.
+
+## What close records
+`[after] actual_files` and `fingerprint` hold the bead's files only. That is every file committed
+since `before.sha`, plus each uncommitted file that is watched, predicted or under the bead's paths.
+An uncommitted file named by the acceptance or a criterion, or under the loom root, counts too. Every other changed file, such as a stray
+`notes.local.json` or `tracker-export.jsonl`, goes to `[after] outside_files`. Close prints those
+files; they get no fingerprint, no `[lines]` count and no off-scope count. The tracker export
+close writes itself counts nowhere.
+
+## Locked tests and overrides
+An override lets the guard pass edits and commits. It never unlocks a locked test, because
+the lock keeps the builder from weakening the acceptance. `L override --paths` prints a note when
+a path covers a locked test. Close's lock refusal names any paths override that covers the file.
+The ways out stay the same: restore the test, or park.
 
 ## Why commit right after `L verdict`
 `L verdict` writes `<root>/evidence/<id>/verdict.md`. A later round overwrites it. Committing the
 folder at once keeps every verdict in `git log -p -- <root>/evidence/<id>/verdict.md`.
 
 ## Who gets a verifier
-Normal and one-way beads get one round. A `chore` bead gets none, because its diff fits
+Normal and one-way beads get one round per close. A `chore` bead gets none, because its diff fits
 in one sentence. The verifier gets only the acceptance text, the diff and the evidence folder.
 The writer's reasoning is not evidence, and the verifier refuses a prompt that carries it.
 The verifier runs on the session's model; close may recommend opus but pins none.
@@ -60,6 +84,6 @@ $ git log --oneline -- loom/evidence/tally-2/verdict.md
 4c1e9a2 tally-2: verdict PASS
 91b07d3 tally-2: verdict BLOCKING
 ```
-A second BLOCKING would park the bead with the owner instead of a third close.
+Each close got its own round, and seal ran only after the PASS on close 2. A second BLOCKING would park the bead.
 
 When not to use: for the steps of a close, run /loom:loom-close; for the build before it, read the `work-on-bead` skill.

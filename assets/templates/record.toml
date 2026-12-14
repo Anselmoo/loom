@@ -24,3 +24,4 @@ source = "local | ci"
 actual_files = ["src/..."]
 prediction_miss = 0
 fingerprint = ["src/...:<blob>"]
+outside_files = []  # other changed files close left out; no fingerprint

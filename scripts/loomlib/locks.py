@@ -160,6 +160,28 @@ def unlocked_functions(repo: Path, record: dict) -> list[tuple[str, str]]:
     return list(found.items())
 
 
+def broken_locks(repo: Path, record: dict) -> list[tuple[str, str]]:
+    """Every locked function that vanished or whose source changed since it was locked.
+
+    Args:
+        repo: the repository root.
+        record: the loaded record.toml.
+
+    Returns:
+        list[tuple[str, str]]: (lock key, "vanished" | "changed since it was locked"), in key order.
+    """
+    found: list[tuple[str, str]] = []
+    current: dict[str, dict[str, str]] = {}
+    for key, digest in sorted(record.get("locks", {}).items()):
+        path, name = key.rsplit("::", 1)
+        now_digest = current.setdefault(path, function_hashes(repo, path)).get(name)
+        if now_digest is None:
+            found.append((key, "vanished"))
+        elif now_digest != digest:
+            found.append((key, "changed since it was locked"))
+    return found
+
+
 def lock_problems(repo: Path, record: dict) -> list[str]:
     """Why close must refuse: changed or vanished locked functions, unlocked named ids.
 
@@ -175,15 +197,7 @@ def lock_problems(repo: Path, record: dict) -> list[str]:
         list[str]: one line per problem, empty when close may run.
     """
     locks = record.get("locks", {})
-    found: list[str] = []
-    current: dict[str, dict[str, str]] = {}
-    for key, digest in sorted(locks.items()):
-        path, name = key.rsplit("::", 1)
-        now_digest = current.setdefault(path, function_hashes(repo, path)).get(name)
-        if now_digest is None:
-            found.append(f"locked test {key} vanished")
-        elif now_digest != digest:
-            found.append(f"locked test {key} changed since it was locked")
+    found = [f"locked test {key} {how}" for key, how in broken_locks(repo, record)]
     named: dict[str, None] = {}
     for command in record_commands(record):
         named.update(dict.fromkeys(named_test_ids(repo, command)))

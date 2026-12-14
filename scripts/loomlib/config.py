@@ -34,6 +34,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .common import LoomError
+
 ENFORCE_LEVELS = ("off", "warn", "block")
 # who answers open questions; the stricter of /config and repo wins (ask > suggest > overnight)
 ANSWERS_LEVELS = ("overnight", "suggest", "ask")
@@ -131,6 +133,109 @@ def opted_in(repo: Path) -> bool:
     if os.environ.get("LOOM_ROOT") or (repo / ".loom.toml").is_file() or repo_config(repo):
         return True
     return loom_root(repo, None).is_dir()
+
+
+def _git_out(repo: Path, *args: str) -> str:
+    """stdout of a git command, stripped; "" when git fails."""
+    out = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=False)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def _remote_heads(repo: Path) -> dict[str, str]:
+    """remote -> the branch its `refs/remotes/<remote>/HEAD` points at, e.g. `upstream/main`.
+
+    Remotes without a remote HEAD (never cloned from, or `set-head --delete`) are left out.
+    """
+    heads: dict[str, str] = {}
+    for remote in _git_out(repo, "remote").splitlines():
+        target = _git_out(repo, "symbolic-ref", "--quiet", f"refs/remotes/{remote}/HEAD")
+        if target:
+            heads[remote] = target.removeprefix("refs/remotes/")
+    return heads
+
+
+def _remote_tracking_defaults(repo: Path) -> dict[str, str]:
+    """remote -> `<remote>/main`, else `<remote>/master`, for remotes that have such a ref.
+
+    A CI checkout often fetches `origin/main` without setting `origin/HEAD` or creating a
+    local `main`; this finds that ref. Remotes with neither ref are left out.
+    """
+    found: dict[str, str] = {}
+    for remote in _git_out(repo, "remote").splitlines():
+        for branch in ("main", "master"):
+            if _git_out(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}"):
+                found[remote] = f"{remote}/{branch}"
+                break
+    return found
+
+
+def _pick_remote(found: dict[str, str], what: str) -> str | None:
+    """The ref of `origin` when it is among `found`, else of the only remote, else None when empty.
+
+    Raises:
+        LoomError: several remotes, none of them `origin`; the message names `what`, the
+            candidates, `[tool.loom] base` and `--base`.
+    """
+    if "origin" in found:
+        return found["origin"]
+    if len(found) == 1:
+        return next(iter(found.values()))
+    if found:
+        raise LoomError(
+            f"cannot choose a base: remotes {', '.join(sorted(found.values()))} each have {what}; "
+            'set [tool.loom] base = "<ref>" or pass --base <ref>'
+        )
+    return None
+
+
+def _local_default_branch(repo: Path) -> str | None:
+    """`init.defaultBranch` when that branch exists locally, else `main`, else `master`, else None."""
+    candidates = [_git_out(repo, "config", "init.defaultBranch"), "main", "master"]
+    for branch in candidates:
+        if branch and _git_out(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"):
+            return branch
+    return None
+
+
+def default_base(repo: Path) -> str:
+    """The ref `loom.py check` diffs against when `--base` is not given.
+
+    First hit wins: a non-empty `$CI_MERGE_REQUEST_DIFF_BASE_SHA`; `base` in the repo's
+    [tool.loom] (repo file only, like `owner`, not a plugin option); the remote HEAD of the
+    only remote that has one, or of `origin` when several have one; a remote-tracking
+    `<remote>/main` or `<remote>/master` (main first), again `origin` first, else the only
+    remote with one; the local default branch (`init.defaultBranch` when it exists, else
+    `main`, else `master`).
+
+    Args:
+        repo: the repository root.
+
+    Returns:
+        str: a ref or sha git can resolve, e.g. `upstream/main` or `main`.
+
+    Raises:
+        LoomError: several remotes have a HEAD, or (without remote HEADs) several have a
+            tracking main or master, and none is `origin`; or nothing above exists. The
+            message names `[tool.loom] base` and `--base`.
+    """
+    ci_base = os.environ.get("CI_MERGE_REQUEST_DIFF_BASE_SHA", "").strip()
+    if ci_base:
+        return ci_base
+    configured = str(repo_config(repo).get("base", "")).strip()
+    if configured:
+        return configured
+    remote = _pick_remote(_remote_heads(repo), "a HEAD") or _pick_remote(
+        _remote_tracking_defaults(repo), "a main or master"
+    )
+    if remote:
+        return remote
+    local = _local_default_branch(repo)
+    if local is None:
+        raise LoomError(
+            "cannot choose a base: no remote HEAD, no remote main or master and no local main or master branch; "
+            'set [tool.loom] base = "<ref>" or pass --base <ref>'
+        )
+    return local
 
 
 def loom_root(repo: Path, override: str | None) -> Path:

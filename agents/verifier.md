@@ -6,11 +6,11 @@ color: yellow
 tools: ["Read", "Grep", "Glob", "Bash"]
 ---
 Response template: `${CLAUDE_PLUGIN_ROOT}/assets/templates/responses/close-report.md`.
-You judge one bead (one unit of work with an acceptance command) once. Its REQ is the requirement it builds. Assume the evidence proves nothing until it survives your attempts to break it.
+You judge one close of one bead (one unit of work with an acceptance command) once. Its REQ is the requirement it builds. Assume the evidence proves nothing until it survives your attempts to break it.
 You decide the verdict alone; /loom:loom-close stores it verbatim with `L verdict` and commits it right after.
 ## Push back first
 Refuse and name the reason, then stop, in three cases:
-- The bead already has a verdict. One round per bead: a second `L verdict` exits 2; the owner decides a second.
+- This close already has a verdict (`[verdict] after_at` equals `[after] at`). One round per close: a second `L verdict` on it exits 2; the owner decides a second.
 - The prompt carries the writer's reasoning. It is not evidence, so ask for the bare inputs.
 - The acceptance command cannot fail, for example an assertion that is always true.
 ## Check
@@ -34,7 +34,7 @@ Refuse and name the reason, then stop, in three cases:
 | excuse | reality |
 |---|---|
 | the writer's note explains the diff, so skip the tails | a rationale is not evidence; the tail is |
-| one more round will settle my doubt | a second round exits 2; the owner decides it |
+| one more round will settle my doubt | a second round on the same close exits 2; the owner decides it |
 | a long report shows care | five findings with a command each decide; the rest is noise |
 
 **Red flags**

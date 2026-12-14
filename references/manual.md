@@ -9,7 +9,7 @@ The details behind the README: how loom proves a result, metrics, parallel work,
 - macOS or Linux (Windows only through WSL), and `git`.
 - Optional: [beads](https://github.com/steveyegge/beads) (`bd`). Without it loom keeps tasks in `<root>/work/store.jsonl`.
 - A repo opts in with `.loom.toml`, a `[tool.loom]` table in `pyproject.toml`, or a `loom/` folder.
-  Other keys: `root` (default `loom`), `answers` (`ask`, `suggest`, `overnight`), `[metrics]`.
+  Other keys: `root` (default `loom`), `answers` (`ask`, `suggest`, `overnight`), `base` (see `references/formats.md`), `[metrics]`.
 - `LOOM_ENFORCE=off` switches loom off for one session.
 
 ## The path
@@ -32,8 +32,8 @@ The details behind the README: how loom proves a result, metrics, parallel work,
   A test that is green before the change proves nothing.
   Use `--expect-pass` for a characterization.
 - **After passes, at a known commit.** `close` reruns acceptance, the neighbour test and
-  every criterion appended with `amend`. It records the files changed and a fingerprint of
-  their content. When CI on the exact SHA is the evidence that counts, record that run instead of a local one.
+  every criterion appended with `amend`. It records the bead's changed files and a fingerprint of
+  their content; other changed files go to `outside_files`. When CI on the exact SHA is the evidence that counts, record that run instead of a local one.
   The command is `close --ci <job> --sha <sha> --exit <code>`.
 - **The commit is what was proven.** The commit hook compares the committed blobs with the
   fingerprint. `seal` moves `after.sha` to the commit so the CI gate does not call it stale.
@@ -59,7 +59,8 @@ lines  code 212 · tests 96 · prose 0 · records 18 (records 5.4 %)
 run    code 1140 · tests 610 · prose 420 · records 190 (records 8.2 %)
 pace   lead 6 min · commits 2 · closes 1 · off-scope 0 · test:code 0.45
 ```
-Categories are path prefixes in the `[metrics]` table of `.loom.toml`.
+Categories are path prefixes in the `[metrics]` table of `.loom.toml`. Without one, `records` is the loom root.
+A bead's `lines` count only its own files; the `run` line counts every change since the oldest claim.
 `L status` and both hooks print a `progress` line (closed beads, a stop every `[metrics] stop_every`) and one `streams` line per claimed worktree.
 `L setup --statusline` prints the `~/.claude/settings.json` snippet that shows progress in Claude Code's status line.
 

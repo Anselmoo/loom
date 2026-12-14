@@ -25,7 +25,7 @@ reads, so `loom.py` and `loom.py trace` link them without a model.
 ## Evidence record additions in 0.2
 
 All additive; `loom.py check` reads only `schema`, `expect_pass`, `before.exit`,
-`after.exit`, `after.neighbour_exit`, `after.sha` and `verdict.value`, as before.
+`after.exit`, `after.neighbour_exit`, `after.sha`, `after.at`, and `verdict.value`, `at` and `after_at`.
 
 ```toml
 [after]
@@ -33,6 +33,17 @@ source = "local"            # or "ci"
 ci = "<pipeline or job URL>"  # only with source = "ci"
 fingerprint = ["src/a.py:<blob>", ...]   # what close saw; the commit hook compares against it
 sealed_at = "<ISO time>"    # set by seal
+actual_files = ["src/a.py"]  # the bead's files only; fingerprint covers exactly these
+outside_files = ["notes.local.json"]  # other changed files: no fingerprint, no [lines], not off-scope
+
+[verdict]                   # the verdict on the current close; written by `loom.py verdict`
+value = "PASS"              # or "CONCERNS", "BLOCKING"
+sha = "<commit>"
+at = "<ISO time>"
+after_at = "<[after] at of the close it judged>"
+
+[[verdicts]]                # earlier verdicts, oldest first; a verdict on a new close appends the old one
+value = "BLOCKING"
 
 [park]                      # present while parked
 reason = "<text>"
@@ -44,6 +55,23 @@ why = "<reviewer objection or measurement>"
 before_exit = 1
 after_exit = 0
 ```
+
+One verdict per close: a second `loom.py verdict` on the close `after_at` names exits 2. A verdict
+without `after_at` (older records) counts for the current close when its `at` is not earlier than
+`[after] at`. Seal refuses a BLOCKING verdict on the current close and a verdict on an earlier close;
+a record with no verdict seals.
+
+## Repo settings for check
+
+`base = "<ref>"` in the repo's `[tool.loom]` (repo file only) sets the ref `loom.py check` diffs
+against when `--base` is not given. Without `--base`, the first hit wins:
+1. `$CI_MERGE_REQUEST_DIFF_BASE_SHA`, then `[tool.loom] base`.
+2. The remote HEAD of the only remote that has one; `origin` when several have one.
+3. A remote-tracking `main`, else `master`; `origin` first, else the only remote with one.
+4. The local `init.defaultBranch`, else `main`, else `master`.
+
+Several remotes at step 2 or 3, none named `origin`, is a refusal, as is no hit at all.
+The refusal names `[tool.loom] base` and `--base`. A repo whose only remote is `upstream`, with HEAD at `main`, gets `upstream/main`.
 
 ## Claim
 

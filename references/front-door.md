@@ -14,7 +14,7 @@ ceremony costs less than the change it guards. The class is wrong when loom's ow
 | class | signal | path | budget |
 | --- | --- | --- | --- |
 | trivial | the diff fits in one sentence and changes no interface | `chore` bead, claim, close, no verifier | 30 min, about 3 dispatches |
-| normal | a bead with a runnable acceptance command | `work-packages`, one verifier round | 2 h, about 10 dispatches |
+| normal | a bead with a runnable acceptance command | `work-packages`, one verifier round per close | 2 h, about 10 dispatches |
 | one-way door | published format, public interface, data migration, someone else's work | `brainstorm`, `/loom:loom-decide`, decision-critic, verifier | 4 h, about 15 dispatches |
 
 `L status` prints `budget: <elapsed> of <limit> (<class>)` for the claimed bead and adds `· over` past the limit. It only measures; it sets no exit code. The class comes from the bead:
