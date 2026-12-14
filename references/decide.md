@@ -50,8 +50,10 @@ Take the next free number. `${CLAUDE_PLUGIN_ROOT}/references/formats.md` lists e
 Dispatch `decision-critic` only for one-way doors.
 1. Group the new D-entries with `loom.py clusters <D ids>`: entries that share a parent or answer the same Q form one cluster.
 2. Dispatch the critic once per cluster that holds a one-way D-entry.
-   Give it the cluster and the confirmed D-entries it could contradict.
+   Give it the paths of the cluster and of the confirmed D-entries it could contradict, without your reasoning.
+   The critic reads the files first, because reasoning read first decides what a reviewer looks for.
 3. Add every objection to the D-entry it names as `- review: <objection> -> <accepted|rejected|open>`; write no report file.
+   Keep the objection's check (a command or file:line, and the result that decides it) in `<objection>`.
 4. Set the status to `open` until the owner answers.
 5. Show the objections. Change a D-entry only after the owner says yes.
 
