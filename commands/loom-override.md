@@ -14,6 +14,8 @@ on every action it lets through, and status lists it until it ends.
    reviewer would accept), the bead id, and until when.
 3. Scope one bead as `--branch bead/<id>`. Use `--paths` only for files no bead owns,
    such as a vendored drop. Refuse `--all` unless the owner repeats it, because it turns the guard off everywhere.
+   An override never unlocks a locked test, because the lock keeps the acceptance honest.
+   `--paths` over a locked test prints a note; the ways out stay: restore the test, or park.
 4. Expiry: `--hours N` (a few hours) or `--expires 2026-12-12T18:00Z`.
 5. Run `L override --who "<who>" --why "<why>" --branch bead/<id> --hours <N>`. It writes
    `<root>/overrides.toml`; commit that file so a reviewer sees it.

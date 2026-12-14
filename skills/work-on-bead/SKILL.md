@@ -22,7 +22,7 @@ exists to change the product, so a diff that touches only loom records has faile
 | main moved since the claim | rebase onto main, rerun the acceptance |
 | CI on the exact commit is the evidence | `L close <id> --ci <URL> --sha <sha> --exit <code>`, values copied from CI |
 | verdict PASS or CONCERNS | log any concerns, commit, seal, done; a follow-up bead is the owner's call |
-| verdict BLOCKING | one fix, close again, one more round |
+| verdict BLOCKING | one fix, close again, one round on that close; seal waits for it |
 | the second close fails, or a second BLOCKING | `L park <id> --reason "<failing lines>"`; add `--owner` when only the owner can decide |
 
 1. Claim (mark the bead yours on this branch) with `/loom:loom-claim <id>` -> verify: `L status` names the bead.
@@ -45,14 +45,14 @@ exists to change the product, so a diff that touches only loom records has faile
 | off-scope above 0 | revert the file, or name the reason: `L close <id> --off-scope "<reason>"` |
 | test:code over 2 | stop adding tests and build the behaviour |
 
-Wrong `--predict` files: keep building. Close fingerprints the real files; name each surprise file in the close report.
+Wrong `--predict` files: keep building. Close fingerprints the bead's files and prints the rest as `outside_files`; name each surprise file in the close report.
 evidence/2 keeps the output tails in `record.toml`; evidence/1 folders may still hold `before.txt` and `after.txt`.
 
 | excuse | reality |
 |---|---|
 | the test is obvious, so skip the red run | a test not seen red may test nothing |
-| one more close will pass | the cap is two closes; a third parks the bead, because extra rounds change nothing a user sees |
-| I will edit the locked test to reach green | close refuses a changed locked test; fix the product |
+| one more close will pass | close refuses a third run with exit 2; park, because extra rounds change nothing a user sees |
+| I will edit the locked test to reach green | close refuses a changed locked test, override or not; fix the product, or park |
 | I can tidy `record.toml` by hand | the script writes it so nobody has to trust a story |
 
 **Red flags**

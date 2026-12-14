@@ -9,7 +9,7 @@ The details behind the README: how loom proves a result, metrics, parallel work,
 - macOS or Linux (Windows only through WSL), and `git`.
 - Optional: [beads](https://github.com/steveyegge/beads) (`bd`). Without it loom keeps tasks in `<root>/work/store.jsonl`.
 - A repo opts in with `.loom.toml`, a `[tool.loom]` table in `pyproject.toml`, or a `loom/` folder.
-  Other keys: `root` (default `loom`), `answers` (`ask`, `suggest`, `overnight`), `[metrics]`.
+  Other keys: `root` (default `loom`), `answers` (`ask`, `suggest`, `overnight`), `base` (see `references/formats.md`), `[metrics]`.
 - `LOOM_ENFORCE=off` switches loom off for one session.
 
 ## The path
@@ -59,7 +59,8 @@ lines  code 212 · tests 96 · prose 0 · records 18 (records 5.4 %)
 run    code 1140 · tests 610 · prose 420 · records 190 (records 8.2 %)
 pace   lead 6 min · commits 2 · closes 1 · off-scope 0 · test:code 0.45
 ```
-Categories are path prefixes in the `[metrics]` table of `.loom.toml`.
+Categories are path prefixes in the `[metrics]` table of `.loom.toml`. Without one, `records` is the loom root.
+A bead's `lines` count only its own files; the `run` line counts every change since the oldest claim.
 `L status` and both hooks print a `progress` line (closed beads, a stop every `[metrics] stop_every`) and one `streams` line per claimed worktree.
 `L setup --statusline` prints the `~/.claude/settings.json` snippet that shows progress in Claude Code's status line.
 

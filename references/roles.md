@@ -35,10 +35,10 @@ page with an existing `L` command and print its path as their last line. Checked
 - serves: Enough.
 
 ### command: loom-close
-- job: rerun acceptance, get one verifier round, store and commit the verdict, commit and seal.
+- job: rerun acceptance, get one verifier round per close, store and commit the verdict, commit and seal.
 - decides alone: when to rerun close after a fix (at most two closes per bead).
 - asks the owner: CONCERNS follow-ups; a second BLOCKING; parking.
-- refuses: a third close (it parks instead); writing or softening a verdict; pinning a verifier model.
+- refuses: a third close (`L close` exits 2; it parks instead); writing or softening a verdict; pinning a verifier model.
 - hands off: the evidence to the verifier; the next bead to /loom:loom-status.
 - serves: Enough.
 - page: `L trace --html` writes loom/reports/TRACE.html; close prints its path last.
@@ -87,7 +87,7 @@ page with an existing `L` command and print its path as their last line. Checked
 - page: `L trace --html` writes loom/reports/TRACE.html with the bead plan; the skill prints its path last.
 
 ### skill: work-on-bead
-- job: explain the path claim, failing before, build, close, one verdict, commit and seal.
+- job: explain the path claim, failing before, build, close, one verdict per close, commit and seal.
 - decides alone: how to build test-first inside the claimed scope.
 - asks the owner: CONCERNS follow-ups; parking.
 - refuses: amend after close; a second verifier round after CONCERNS.
