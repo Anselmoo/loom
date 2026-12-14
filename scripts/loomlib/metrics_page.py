@@ -259,12 +259,13 @@ def area_chart(data: dict, axis: Axis) -> str:
         tip = f"{c['subject']} — {split}"
         cx, cy = axis.x(c["at"]), y(sum(cum[i].values()))
         dots.append(
-            f'<circle class="pt" tabindex="0" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
+            f'<circle class="pt" tabindex="-1" r="4" cx="{cx:.1f}" cy="{cy:.1f}" '
             f'data-tip="{_esc(tip)}"><title>{_esc(tip)}</title></circle>'
         )
     svg_h = top + height + 24
     return (
-        f'<svg viewBox="0 0 {W} {svg_h}" role="img" aria-label="Cumulative added lines per category over time">'
+        f'<svg viewBox="0 0 {W} {svg_h}" role="group" '
+        'aria-label="Cumulative added lines per category over time; arrow keys move between commits">'
         f"{_patterns()}{''.join(layers)}{''.join(dots)}{axis.ticks(top + height)}</svg>"
     )
 
@@ -325,13 +326,13 @@ def pin_chart(data: dict, axis: Axis) -> str:
     for i, p in enumerate(pins):
         x, y = axis.x(p["at"]), 14 + (i % 3) * 20
         out.append(
-            f'<g class="pin" tabindex="0" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
+            f'<g class="pin" tabindex="-1" data-kind="{p["kind"]}" data-bead="{_esc(p["bead"])}" '
             f'data-tip="{_esc(p["text"])}" transform="translate({x:.1f},{y})">'
             f'<circle r="8" class="k-{p["kind"]}"/><text text-anchor="middle" y="4" class="pm">'
             f"{PIN_MARK[p['kind']]}</text><title>{_esc(p['kind'])}: {_esc(p['text'])}</title></g>"
         )
     return (
-        f'<svg viewBox="0 0 {W} 100" role="group" aria-label="Events on the time axis">'
+        f'<svg viewBox="0 0 {W} 100" role="group" aria-label="Events on the time axis; arrow keys move between events">'
         f"{''.join(out)}{axis.ticks(76)}</svg>"
     )
 

@@ -24,6 +24,8 @@ svg{{width:100%;height:auto;overflow:visible}} svg text{{font-family:var(--font)
 .off{{display:none}} #tip{{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:4px;max-width:420px;display:none}}
 table{{border-collapse:collapse;font-size:13px;width:100%}} th,td{{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}}
 ul.pins{{font-size:14px;padding-left:18px}} .theme{{float:right}} .theme button{{font:12px var(--font)}}
+button{{min-height:24px;min-width:24px}}
+@media (pointer:coarse){{.chip,.theme button{{min-height:44px;min-width:44px}}}}
 </style></head><body><main>
 <div class="theme" role="group" aria-label="Theme"><button data-t="light">light</button><button data-t="dark">dark</button><button data-t="auto">auto</button></div>
 <h1>Where the work went</h1><p class="mut">{repo} · generated {generated} by <code>loom.py metrics --html</code>; never edit this page.</p>
@@ -40,8 +42,18 @@ ul.pins{{font-size:14px;padding-left:18px}} .theme{{float:right}} .theme button{
 const tip=document.getElementById("tip");
 const show=(e,el)=>{{tip.textContent=el.dataset.tip;tip.style.display="block";const r=el.getBoundingClientRect();tip.style.left=(r.left+12)+"px";tip.style.top=(r.top-34)+"px";}};
 document.querySelectorAll("[data-tip]").forEach(el=>{{["mouseenter","focus"].forEach(t=>el.addEventListener(t,e=>show(e,el)));["mouseleave","blur"].forEach(t=>el.addEventListener(t,()=>tip.style.display="none"));}});
+/* roving tabindex: each chart is one tab stop; arrows, Home and End move between visible items (focus shows the tip) */
+const STEP={{ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}};
+const rove=(box,items)=>{{if(!items.length)return()=>{{}};const shown=()=>items.filter(x=>x.getClientRects().length);let cur=items[0];
+const take=el=>{{if(cur!==el)cur.setAttribute("tabindex","-1");cur=el;el.setAttribute("tabindex","0");}};take(cur);
+box.addEventListener("focusin",e=>{{if(items.includes(e.target))take(e.target);}});
+box.addEventListener("keydown",e=>{{if(!items.includes(e.target))return;const v=shown(),i=v.indexOf(e.target);
+const to=e.key==="Home"?0:e.key==="End"?v.length-1:e.key in STEP?i+STEP[e.key]:null;if(to===null||!v.length)return;
+e.preventDefault();const el=v[Math.max(0,Math.min(v.length-1,to))];take(el);el.focus();}});
+return()=>{{if(!cur.getClientRects().length){{const v=shown();if(v.length)take(v[0]);}}}};}};
+const syncs=[...document.querySelectorAll("svg")].map(s=>rove(s,[...s.querySelectorAll(".pt,.pin")]));
 document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);
-document.querySelectorAll(`[data-${{b.dataset.f}}="${{CSS.escape(b.dataset.v)}}"]`).forEach(el=>el.classList.toggle("off",!on));}});
+document.querySelectorAll(`[data-${{b.dataset.f}}="${{CSS.escape(b.dataset.v)}}"]`).forEach(el=>el.classList.toggle("off",!on));syncs.forEach(f=>f());}});
 const theme=t=>{{if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=t;
 document.querySelectorAll(".theme button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));try{{localStorage.setItem("loom-theme",t)}}catch{{}}}};
 document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>theme(b.dataset.t));

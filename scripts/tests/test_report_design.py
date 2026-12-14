@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 from conftest import SCRIPT, loom
 
+from loomlib import metrics_page
+
 ASSETS = SCRIPT.parent.parent / "assets"
 NETWORK = re.compile(r"""(src|href)\s*=\s*["']https?:|\bfetch\s*\(|\bimport\s*\(|@import""")
 
@@ -126,3 +128,102 @@ def test_page_design_critique_priorities(repo: Path) -> None:
     # 5 button weights: accept-all filled, reset quiet with a confirm, copy disabled until a choice
     assert "#all{background:var(--take)" in review.replace("\n", "").replace(" ", "")
     assert 'confirm("Clear every choice?")' in review and '<button id="copy" disabled>' in review
+
+
+# ---------------------------------------------------------------- keyboard focus and target size
+
+ROVE = re.compile(r"(?:function rove\s*\(|const rove\s*=)")
+BUTTON_FLOOR = re.compile(r"(?<![\w-])button\{min-height:24px;min-width:24px\}")
+ROVE_KEYS = ("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End")
+COARSE = re.compile(r"@media \(pointer:coarse\)\{[^}]*min-height:44px")
+
+
+def tally_metrics_page() -> str:
+    """METRICS.html for a small tally run: two commits, one bead, two pins; no git needed."""
+    split = dict.fromkeys(("code", "tests", "prose", "records"), 0)
+    data = {
+        "run": {"code": 4, "tests": 2},
+        "commits": [
+            {
+                "sha": "a1",
+                "at": "2026-12-13T10:10:00Z",
+                "subject": "feat: count tallies",
+                "split": {**split, "code": 4},
+            },
+            {"sha": "a2", "at": "2026-12-13T10:20:00Z", "subject": "test: tallies", "split": {**split, "tests": 2}},
+        ],
+        "beads": [
+            {
+                "id": "tl-1",
+                "claim": "2026-12-13T10:00:00Z",
+                "close": "2026-12-13T10:30:00Z",
+                "park": None,
+                "lead": 10,
+                "closes": 1,
+                "off_scope": [],
+                "verdict": "PASS",
+                "lines": {"code": 4, "tests": 2},
+            }
+        ],
+        "pins": [
+            {"kind": "close", "at": "2026-12-13T10:30:00Z", "bead": "tl-1", "text": "tl-1 closed"},
+            {"kind": "friction", "at": "2026-12-13T10:35:00Z", "bead": "", "text": "a slow tally"},
+        ],
+    }
+    return metrics_page.render(Path("tally"), Path("loom"), data)
+
+
+def test_metrics_page_one_tab_stop_per_chart() -> None:
+    """WCAG 2.1.1/2.4.3: chart points and pins rove; none is a static tab stop of its own."""
+    page = tally_metrics_page()
+    items = re.findall(r'<(?:circle class="pt"|g class="pin")[^>]*>', page)
+    assert len(items) == 4
+    assert all('tabindex="-1"' in tag for tag in items), items
+    assert 'tabindex="0"' not in page
+    script = page.split("<script>")[-1]
+    assert ROVE.search(script) and re.search(
+        r"svg\"\)\]\.map\(s=>rove\(s,\[\.\.\.s\.querySelectorAll\(\"\.pt,\.pin\"\)", script
+    ), "one shared helper, applied to every chart"
+    for key in ROVE_KEYS:
+        assert key in script, key
+    assert '"focus"' in script, "focusing a point still shows its tooltip"
+
+
+def test_metrics_page_buttons_at_least_24px() -> None:
+    """WCAG 2.5.8: theme and filter buttons are at least 24x24 px; 44 px on coarse pointers."""
+    css = re.search(r"<style>(.*?)</style>", tally_metrics_page(), re.S)
+    assert css
+    assert BUTTON_FLOOR.search(css.group(1))
+    assert COARSE.search(css.group(1))
+
+
+def test_trace_template_one_tab_stop_per_widget() -> None:
+    """Lineage nodes and strip squares rove behind one tab stop each; arrow keys move between them."""
+    text = (ASSETS / "report-template.html").read_text()
+    script = text.split("<script>")[-1]
+    assert ROVE.search(script)
+    assert re.search(r"tabindex:\s*-1", script), "lineage nodes start out of the tab order"
+    assert not re.search(r"tabindex:\s*0", script)
+    assert '<a tabindex="-1" href="#r-' in script, "strip squares start out of the tab order"
+    assert re.search(r"rove\(\s*svg\b", script) and re.search(r"rove\(\s*strip\b", script)
+    for key in ROVE_KEYS:
+        assert key in script, key
+    dag = re.search(r'<svg id="dag"[^>]*>', text)
+    assert dag and "tabindex" not in dag.group(0), "the lineage svg is no extra tab stop"
+    assert "arrow keys" in dag.group(0) and "Tab to a record" not in text
+
+
+def test_trace_template_copy_button_outside_summary() -> None:
+    """No interactive element inside <summary>: the Copy button sits next to the details, not in it."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    summaries = re.findall(r"<summary>(.*?)</summary>", script, re.S)
+    assert summaries
+    for inner in summaries:
+        assert "cmd(" not in inner and "<button" not in inner, inner
+    assert re.search(r"</details>\$\{cmd\(c\)\}</div>", script), "the copy button follows the details"
+
+
+def test_trace_template_buttons_at_least_24px() -> None:
+    css = own_css((ASSETS / "report-template.html").read_text())
+    assert BUTTON_FLOOR.search(css)
+    assert COARSE.search(css)
