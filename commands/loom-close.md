@@ -6,7 +6,7 @@ argument-hint: "<bead id> [--ci URL --sha SHA --exit N] | park <bead id> <reason
 Response template: `${CLAUDE_PLUGIN_ROOT}/assets/templates/responses/close-report.md`. `L` is shorthand: type `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loom.py"` in its place in every call. Reasons and the verdict table: `${CLAUDE_PLUGIN_ROOT}/references/close.md`. Terms: the verdict is the verifier's PASS, CONCERNS or BLOCKING. To seal is to move `after.sha` to your commit. To park is to stop a bead with a reason.
 Writes: nothing by hand under `<root>/`; the scripts write `<root>/evidence/<id>/` and you commit it.
 
-- **Stop rule.** One verifier round per close, two `L close` runs at most; close refuses a third. A BLOCKING fix gets a new test red first and its own round. A second BLOCKING parks the bead for the owner. The guard does not check a commit made inside a script or a file written by a shell command.
+- **Stop rule.** One verifier round per close, two `L close` runs at most. A BLOCKING fix gets a new test red first and its own round. A failed second close or a second BLOCKING parks the bead for the owner; close refuses a third. The guard does not check a commit made inside a script or a file written by a shell command.
 - **Park.** For `park <id> <reason>`, run `L park <id> --reason "<reason>"`; it keeps the record and releases the claim. Next: `/loom:loom-claim <id>` to resume.
 
 | the run shows | do |

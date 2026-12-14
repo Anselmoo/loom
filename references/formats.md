@@ -25,7 +25,7 @@ reads, so `loom.py` and `loom.py trace` link them without a model.
 ## Evidence record additions in 0.2
 
 All additive; `loom.py check` reads only `schema`, `expect_pass`, `before.exit`,
-`after.exit`, `after.neighbour_exit`, `after.sha`, `after.at`, `verdict.value` and `verdict.after_at`.
+`after.exit`, `after.neighbour_exit`, `after.sha`, `after.at`, and `verdict.value`, `at` and `after_at`.
 
 ```toml
 [after]

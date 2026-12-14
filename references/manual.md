@@ -32,8 +32,8 @@ The details behind the README: how loom proves a result, metrics, parallel work,
   A test that is green before the change proves nothing.
   Use `--expect-pass` for a characterization.
 - **After passes, at a known commit.** `close` reruns acceptance, the neighbour test and
-  every criterion appended with `amend`. It records the files changed and a fingerprint of
-  their content. When CI on the exact SHA is the evidence that counts, record that run instead of a local one.
+  every criterion appended with `amend`. It records the bead's changed files and a fingerprint of
+  their content; other changed files go to `outside_files`. When CI on the exact SHA is the evidence that counts, record that run instead of a local one.
   The command is `close --ci <job> --sha <sha> --exit <code>`.
 - **The commit is what was proven.** The commit hook compares the committed blobs with the
   fingerprint. `seal` moves `after.sha` to the commit so the CI gate does not call it stale.
