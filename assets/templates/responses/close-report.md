@@ -10,7 +10,7 @@ never softened.
 | claim | command | result | why it matters |
 |---|---|---|---|
 | <one row per claim checked> | | | |
-**Findings**: numbered, each with file:line and whether it breaks the acceptance
+**Findings**: numbered, at most five: what is wrong — file:line — check: `<command>` — confirms if <result>; refutes if <result> — seen: <result>
 **Committed**: <commit sha and subject> | not yet, because <reason>
 Next: <exactly one command>
 
