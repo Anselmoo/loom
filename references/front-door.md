@@ -37,7 +37,7 @@ A workflow cannot ask the owner a trade-off the user will see, so owner answers 
 | the next move needs an owner answer (one-way door, override, merge, a threshold the user will see) | ask, batched, at most 4 questions, each with a recommendation; no fan-out |
 | one claimed bead is in build | serial: one builder, then one verifier |
 | reviews or critics are independent of each other and of CI | parallel subagents started alongside CI, each in a worktree nobody edits |
-| 5 or more read-only, independent items, the list known up front, each needing a structured result | say what fans out, how many items, and a rough cost (about 0.1 M tokens per agent). Run a workflow only if the user has opted in; otherwise ask |
+| 5 or more read-only, independent items, the list known up front, each needing a structured result | say what fans out, how many items, and a rough cost in tokens. Run a workflow only if the user has opted in; otherwise ask |
 | writers share a worktree, or a bead has no claim | serial, or one worktree per claimed writer |
 | a check takes more than 5 minutes and nothing waits on it | run it in the background |
 
