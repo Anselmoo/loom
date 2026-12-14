@@ -53,4 +53,4 @@ def test_second_verdict_exits_2_and_changes_nothing(
     err = capsys.readouterr().err.strip().splitlines()
     assert len(err) == 1
     assert "BLOCKING" in err[0]
-    assert "one verifier round per bead; the owner decides a second" in err[0]
+    assert "one verifier round per close; the owner decides a second" in err[0]

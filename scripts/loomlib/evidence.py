@@ -470,7 +470,7 @@ def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if existing and judges_current_close(existing, record["after"]):
         print(
             f"loom verdict: {args.bead} already has verdict {existing.get('value')}; "
-            "one verifier round per bead; the owner decides a second",
+            "one verifier round per close; the owner decides a second",
             file=sys.stderr,
         )
         return 2
