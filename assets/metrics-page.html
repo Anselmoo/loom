@@ -1,52 +1,120 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loom metrics</title><style>
-{css}
-*{{box-sizing:border-box;min-width:0}}
-body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}}
-main{{max-width:1100px;margin:0 auto;padding:12px 20px 40px}}
-h1{{font-size:clamp(28px,4vw,40px);font-weight:500;margin:6px 0 4px}} h2{{font-size:21px;font-weight:500;margin:30px 0 6px}}
-.mut,.sub{{color:var(--mut);fill:var(--mut)}} code{{font:13px var(--mono)}}
-.nums{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}}
-.num{{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}}
-.num b{{display:block;font:600 28px var(--mono)}} .num span{{font-size:14px;color:var(--mut)}}
-.panel{{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:8px 0}}
-svg{{width:100%;height:auto;overflow:visible}} svg text{{font-family:var(--font);fill:var(--ink);font-size:12px}}
-.ax{{stroke:var(--mut)}} .lab{{font-weight:600}} .tiny{{font-size:10px}} .span{{fill:var(--open)}}
-.gap{{stroke:var(--risk-h);stroke-width:2}} .pt{{fill:var(--ink);stroke:var(--card);stroke-width:2;cursor:pointer}}
-.pin circle{{stroke:var(--ink);stroke-width:1}} .pin .pm{{font:700 10px var(--mono);fill:var(--on-fill)}}
-.k-close{{fill:var(--take)}} .k-park{{fill:var(--risk-m)}} .pin .k-park+.pm{{fill:var(--on-amber)}} .k-override{{fill:var(--keep)}}
-.k-off-scope{{fill:var(--risk-h)}} .k-friction{{fill:var(--later)}}
-.chips{{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}}
-.chip{{font:13px var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:3px 10px;cursor:pointer}}
-.chip[aria-pressed=false]{{opacity:.45;text-decoration:line-through}} .chip i{{display:inline-block;width:10px;height:10px;margin-right:5px}}
-.off{{display:none}} #tip{{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:4px;max-width:420px;display:none}}
-table{{border-collapse:collapse;font-size:13px;width:100%}} th,td{{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}}
-.scroll{{overflow-x:auto}} caption{{text-align:left;font-size:13px;color:var(--mut);padding:4px 0}}
-ul.pins{{font-size:14px;padding-left:18px}} .theme{{float:right}} .theme button{{font:12px var(--font)}}
-button{{min-height:24px;min-width:24px}}
-@media (pointer:coarse){{.chip,.theme button{{min-height:44px;min-width:44px}}}}
-svg.defs{{position:absolute;width:0;height:0;overflow:hidden}}
-</style></head><body>{defs}<main>
-<div class="theme" role="group" aria-label="Theme"><button data-t="light">light</button><button data-t="dark">dark</button><button data-t="auto">auto</button></div>
-<h1>Where the work went</h1><p class="mut">{repo} · generated {generated} by <code>loom.py metrics --html</code>; never edit this page.</p>
-<div class="nums">{cards}</div>
-<div class="chips" role="group" aria-label="Filter">{chips}</div>
-<h2>Added lines over time</h2><div class="panel">{area}
-<details id="data-commits"><summary>Data: {n_commits}</summary>{t_commits}</details></div>
-<h2>Beads from claim to close</h2><p class="mut">Hatched: the lead before the first product commit. Two strokes: parked.</p>
-<div class="panel">{beads}<details id="data-beads"><summary>Data: {n_beads}</summary>{t_beads}</details></div>
-<h2>Events</h2><p class="mut">C close · P park · O override · S off-scope · F friction</p>
-<div class="panel">{pins}<ul class="pins">{pin_list}</ul><details id="data-events"><summary>Data: {n_pins}</summary>{t_pins}</details></div>
-</main><div id="tip" aria-hidden="true"></div>
+<style>
+/* METRICS page (assets/design/metrics-reference.html); the frame and shared components come from assets/page-frame.html */
+button{min-height:24px;min-width:24px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.num{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px}
+.num b{display:block;font:600 28px var(--mono)}.num span{font-size:var(--fs-small);color:var(--mut)}
+.filters{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0}
+.filters .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filters .lbl{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-right:4px}
+.fchip{display:inline-flex;align-items:center;gap:6px;font:var(--fs-small) var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--radius-pill);padding:3px 12px 3px 6px;cursor:pointer;min-height:28px}
+.fchip:hover{border-color:var(--ink)}
+.fchip[aria-pressed=false]{color:var(--mut);text-decoration:line-through}
+.fchip[aria-pressed=false] svg{opacity:.35}
+.fchip svg{width:16px;height:16px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--mut)}
+@media (pointer:coarse){.fchip{min-height:44px}}
+#wps .bar{cursor:pointer}
+.filters [hidden]{display:none}
+.ax{stroke:var(--mut)}.lab{font-weight:600}.tiny{font-size:10.5px}
+.span{fill:var(--open);stroke:var(--mut);stroke-width:.6}
+.gap{stroke:var(--risk-h);stroke-width:2}
+.pt{fill:var(--ink);stroke:var(--card);stroke-width:1.5}
+.tick{stroke-width:2}.k-close{stroke:var(--take)}.k-park{stroke:var(--risk-m)}.k-override{stroke:var(--keep)}.k-off-scope{stroke:var(--risk-h)}.k-friction{stroke:var(--later)}
+.lane{fill:var(--bg)}.brk{stroke:var(--mut);stroke-width:1.2}
+.dim{opacity:.15}.off{display:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin:6px 0 0}
+figure .legend svg{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:5px}
+</style>
+  <div class="nums" id="nums"><!--NUMS--></div>
+  <p class="hint mut small">Each chart has a data table below it. The tables are the keyboard and screen-reader route; the charts show the same rows and follow the same filter. Records start hidden because they outweigh code and tests; the records chip brings them back.</p>
+
+  <!--HERO-->
+
+  <div class="filters" role="group" aria-label="Filter for charts and tables">
+    <div class="grp" role="group" aria-labelledby="f-cat"><span class="lbl" id="f-cat">Lines</span><span id="cat-chips"><!--CHIPS--></span></div>
+    <div class="grp" id="hl" hidden><span id="hl-text"></span><button type="button" class="btn" id="hl-clear">Clear highlight</button></div>
+  </div>
+
+  <h2 id="h-area">Added lines over time</h2>
+  <!--AREA-->
+  <!--DATA_COMMITS-->
+
+  <h2 id="h-wps">Which work packages took longest, and how much of it was waiting?</h2>
+  <p class="mut">One bar per work package from claim to close, longest first. Hatched: the wait before the first product commit. A parked one ends in two red strokes. Select a bar to highlight that work package in every chart.</p>
+  <!--WPS-->
+  <!--DATA_WPS-->
+
+  <h2 id="h-ev">What happened during the run?</h2>
+  <p class="mut">One lane per kind of event, one tick per event. Long quiet stretches are cut short and marked with their length.</p>
+  <!--EVENTS-->
+  <!--CARDS-->
+  <!--DATA_EV-->
+  <script type="application/json" id="metrics-data"><!--DATA--></script>
 <script>
-const tip=document.getElementById("tip");
-const show=(e,el)=>{{tip.textContent=el.dataset.tip;tip.style.display="block";const r=el.getBoundingClientRect();tip.style.left=(r.left+12)+"px";tip.style.top=(r.top-34)+"px";}};
-document.querySelectorAll("[data-tip]").forEach(el=>{{el.addEventListener("mouseenter",e=>show(e,el));el.addEventListener("mouseleave",()=>tip.style.display="none");}});
-document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);
-document.querySelectorAll(`[data-${{b.dataset.f}}="${{CSS.escape(b.dataset.v)}}"]`).forEach(el=>el.classList.toggle("off",!on));}});
-const theme=t=>{{if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=t;
-document.querySelectorAll(".theme button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));try{{localStorage.setItem("loom-theme",t)}}catch{{}}}};
-document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>theme(b.dataset.t));
-try{{theme(new URLSearchParams(location.search).get("theme")||localStorage.getItem("loom-theme")||"auto")}}catch{{theme("auto")}}
-</script></body></html>
+/* METRICS page */
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const D = JSON.parse($('metrics-data').textContent);
+const CATS = D.cats, A = D.area;
+const filter = {cats: new Set(D.shown), bead: ''};
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
+const pct = (part, whole) => whole ? Math.round(100 * part / whole) : 0;
+const rowsSaid = (n, total) => n === total ? plural(total, 'row') : `${n} of ${plural(total, 'row')}`;
+
+/* the area chart re-stacks the shown categories; Python draws the same for the default filter */
+function stack() {
+  if (!A) return;
+  const shown = CATS.filter(k => filter.cats.has(k));
+  const peak = Math.max(1, shown.reduce((s, k) => s + A.total[k], 0)), y = v => A.top + A.h - A.h * v / peak;
+  let base = A.xs.map(() => 0);
+  for (const k of shown) {
+    const upper = base.map((b, i) => b + A.cum[k][i]);
+    const pts = A.xs.map((x, i) => `${x},${y(upper[i]).toFixed(1)}`).concat(A.xs.map((x, i) => `${x},${y(base[i]).toFixed(1)}`).reverse());
+    document.querySelector(`#area polygon[data-cat="${k}"]`).setAttribute('points', pts.join(' '));
+    base = upper;
+  }
+  document.querySelectorAll('#area .pt').forEach((c, i) => c.setAttribute('cy', y(base[i]).toFixed(1)));
+  const whole = CATS.reduce((s, k) => s + A.total[k], 0), hidden = CATS.filter(k => !filter.cats.has(k));
+  $('cap-area').textContent = `${whole.toLocaleString('en')} lines were added in ${plural(A.n, 'commit')}: ${CATS.map(k => `${k} ${pct(A.total[k], whole)} %`).join(', ')}.` +
+    (hidden.length ? ` The chart shows ${shown.join(', ') || 'nothing'}; ${hidden.join(', ')} ${hidden.length === 1 ? 'is' : 'are'} hidden.` : '') + ' The table "Data: commits" lists every commit.';
+}
+
+/* tables, legend and chart layers follow the category filter; the highlight only dims chart marks */
+function applyFilter() {
+  const out = [];
+  document.querySelectorAll('details.data table').forEach(t => {
+    let n = 0;
+    t.querySelectorAll('tbody tr').forEach(tr => { const on = !tr.dataset.cats || tr.dataset.cats.split(' ').some(k => filter.cats.has(k)); tr.hidden = !on; n += on; });
+    const total = t.tBodies[0].rows.length, said = rowsSaid(n, total), label = t.dataset.label, key = t.id.slice(2);
+    $('s-' + key).textContent = `Data: ${label} (${said})`;
+    $('c-' + key).textContent = `${label[0].toUpperCase() + label.slice(1)}: ${said}` + (t.dataset.filtered === 'true' && filter.cats.size < CATS.length ? `, lines in ${CATS.filter(k => filter.cats.has(k)).join(', ') || 'no kind'}` : '') + '.';
+    out.push(plural(n, label.replace(/s$/, ''), label));
+  });
+  document.querySelectorAll('svg [data-cat], .legend [data-cat], table [data-cat]').forEach(el => el.classList.toggle('off', !filter.cats.has(el.dataset.cat)));
+  return out.join(', ');
+}
+$('cat-chips').addEventListener('click', e => {
+  const b = e.target.closest('.fchip'); if (!b) return;
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(on));
+  on ? filter.cats.add(b.dataset.cat) : filter.cats.delete(b.dataset.cat);
+  stack();
+  say(`${b.dataset.cat} ${on ? 'shown' : 'hidden'}. Tables now list ${applyFilter()}.`);
+});
+const setHighlight = id => {
+  filter.bead = filter.bead === id ? '' : id;
+  document.querySelectorAll('#area .pt, #events g[data-bead], #wps g[data-bead]').forEach(el => el.classList.toggle('dim', !!filter.bead && el.dataset.bead !== filter.bead));
+  $('hl').hidden = !filter.bead;
+  $('hl-text').textContent = filter.bead ? `Highlighting ${filter.bead} in every chart.` : '';
+  say(filter.bead ? `Highlighting ${filter.bead} in the charts.` : 'Highlight cleared.');
+};
+if ($('wps')) $('wps').addEventListener('click', e => { const g = e.target.closest('[data-bead]'); if (g) setHighlight(g.dataset.bead); });
+$('hl-clear').addEventListener('click', () => setHighlight(filter.bead));
+const tip = $('tip');
+document.querySelectorAll('figure svg').forEach(svg => {
+  svg.addEventListener('mousemove', e => { const el = e.target.closest('[data-tip]'); if (!el) { tip.style.display = 'none'; return; } tip.textContent = el.dataset.tip; tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+});
+}
+</script>

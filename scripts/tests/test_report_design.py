@@ -184,72 +184,10 @@ def tally_metrics_page() -> str:
     return metrics_page.render(Path("tally"), Path("loom"), data)
 
 
-def test_metrics_page_charts_are_images_with_no_focusable_children() -> None:
-    """Points and pins are mouse-only; each chart is role=img with a one-sentence summary of its data."""
-    page = tally_metrics_page()
-    items = re.findall(r'<(?:circle class="pt"|g class="pin")[^>]*>', page)
-    assert len(items) == 4
-    assert not any("tabindex" in tag for tag in items), items
-    svgs = re.findall(r'<svg viewBox[^>]*aria-describedby="([^"]+)"[^>]*>', page)
-    assert svgs == ["data-commits", "data-beads", "data-events"]
-    for tag in re.findall(r"<svg viewBox[^>]*>", page):
-        assert 'role="img"' in tag, tag
-        svg = page[page.index(tag) : page.index("</svg>", page.index(tag))]
-        assert "tabindex" not in svg, "a role=img chart contains a focusable child"
-    assert 'aria-label="Cumulative added lines over 2 commits: code 4, tests 2, prose 0, records 0."' in page
-    assert 'aria-label="1 bead from claim to close, 1 closed."' in page
-    assert 'aria-label="2 events on the time axis: close 1, friction 1."' in page
-    script = page.split("<script>")[-1]
-    assert not ROVE.search(script) and '"focus"' not in script, "tooltips stay mouse-only"
-    tip = re.search(r'<div id="tip"[^>]*>', page)
-    assert tip and "role=" not in tip.group(0)
-
-
-def test_metrics_page_ids_are_unique_and_patterns_defined_once() -> None:
-    """Both charts fill from one hidden set of <pattern> defs; no id appears twice on the page."""
-    page = tally_metrics_page()
-    ids = re.findall(r'\sid="([^"]+)"', page)
-    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
-    assert page.count('<pattern id="p-code"') == 1 and page.count('<pattern id="p-lead"') == 1
-    assert re.search(r'<svg class="defs" width="0" height="0" aria-hidden="true"[^>]*><defs><pattern', page)
-    assert 'fill="url(#p-code)"' in page and 'fill="url(#p-lead)"' in page
-
-
-def test_metrics_page_data_tables_are_the_keyboard_route() -> None:
-    """Each Data disclosure says its row count; tables carry a caption, column scopes and a labelled scroll stop."""
-    page = tally_metrics_page()
-    for ident, summary, caption, rows in (
-        ("data-commits", "Data: 2 commits", "Added lines per commit", 2),
-        ("data-beads", "Data: 1 bead", "Beads from claim to close", 1),
-        ("data-events", "Data: 2 events", "Events on the time axis", 2),
-    ):
-        block = re.search(rf'<details id="{ident}"><summary>{summary}</summary>(.*?)</details>', page, re.S)
-        assert block, ident
-        body = block.group(1)
-        assert body.startswith(f'<div class="scroll" role="region" tabindex="0" aria-label="{caption}"><table>')
-        assert f"<caption>{caption}</caption>" in body
-        assert "<th>" not in body and '<th scope="col">' in body
-        assert body.count("<tr>") == rows + 1, ident
-    assert page.count('tabindex="0"') == 3, "the three scroll regions are the only tab stops besides buttons"
-
-
 @pytest.mark.parametrize(("n", "said"), [(0, "0 commits"), (1, "1 commit"), (2, "2 commits")])
 def test_metrics_count_word_at_zero_one_and_two(n: int, said: str) -> None:
     """The count word is plural at 0 and from 2 up, singular only at 1."""
     assert metrics_page._count(n, "commit") == said  # noqa: SLF001 - the helper behind every count label
-
-
-def test_metrics_page_empty_run_says_zero_rows() -> None:
-    """With nothing recorded, each Data disclosure says 0 and holds a table with only its header row."""
-    page = metrics_page.render(Path("tally"), Path("loom"), {"run": {}, "commits": [], "beads": [], "pins": []})
-    for ident, summary in (
-        ("data-commits", "Data: 0 commits"),
-        ("data-beads", "Data: 0 beads"),
-        ("data-events", "Data: 0 events"),
-    ):
-        block = re.search(rf'<details id="{ident}"><summary>{summary}</summary>(.*?)</details>', page, re.S)
-        assert block and block.group(1).count("<tr>") == 1, ident
-    assert "aria-describedby" not in page, "no chart is drawn, so nothing points at a table"
 
 
 def test_metrics_page_buttons_at_least_24px() -> None:

@@ -1,0 +1,603 @@
+"""METRICS.html in the approved standard: the shared page frame and the METRICS reference page.
+
+The page is rendered from data only (no git), from a small tally run and from a synthetic tally
+run scaled up ten times, so the tab-stop count can be shown not to grow with the data.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from pathlib import Path
+
+import pytest
+from conftest import SCRIPT
+
+from loomlib import metrics_page, report
+
+ASSETS = SCRIPT.parent.parent / "assets"
+T0 = dt.datetime(2026, 12, 8, 8, 0, tzinfo=dt.UTC)
+SPLIT = dict.fromkeys(("code", "tests", "prose", "records"), 0)
+TITLES = (
+    "--json reads stdin like a file",
+    "CRLF line endings count once",
+    "a missing file is named in the error",
+    "-w prints words only",
+    "a byte order mark is not a word",
+    "memory stays flat on large input",
+)
+FOCUSABLE = re.compile(r"<(a\b[^>]*\shref|button|summary|input|select|textarea)\b|tabindex=\"0\"")
+
+
+def iso(at: dt.datetime) -> str:
+    return at.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def tally_run(scale: int = 1, *, parks: int = 1, overrides: int = 2) -> dict:
+    """A synthetic tally run: 6 x scale work packages, 3 commits each, one park, two overrides.
+
+    Work packages after the third claim 20 h later than the first three, so the event axis has a
+    quiet stretch of more than 2 hours. Every value is arithmetic, so the run is the same each time.
+    """
+    beads, commits, pins = [], [], []
+    for i in range(6 * scale):
+        wid = f"tally-{i + 1}"
+        claim = T0 + dt.timedelta(minutes=30 * i) + (dt.timedelta(hours=20) if i % 6 >= 3 else dt.timedelta())
+        minutes = 20 + 15 * (i % 6)
+        parked = i < parks
+        end = claim + dt.timedelta(minutes=minutes)
+        verdict = ("PASS", "CONCERNS", "PASS", "BLOCKING", "", "PASS")[i % 6]
+        lines = dict(SPLIT)
+        for k in range(3):
+            split = {**SPLIT, "code": 10 + k, "tests": 5 * k, "records": 200 if k else 0}
+            if k == 2 and i % 2:
+                split = {**SPLIT, "records": 150}  # a records-only commit: hidden by default
+            for cat, n in split.items():
+                lines[cat] += n
+            commits.append(
+                {
+                    "sha": f"{i:04x}{k:03x}",
+                    "at": iso(claim + dt.timedelta(minutes=5 + 5 * k)),
+                    "subject": f"{wid}: {TITLES[i % 6]} ({k})",
+                    "split": split,
+                }
+            )
+        beads.append(
+            {
+                "id": wid,
+                "title": TITLES[i % 6],
+                "claim": iso(claim),
+                "close": None if parked else iso(end),
+                "park": {"at": iso(end), "reason": "needs a 1 GB fixture. The runner holds 512 MB."}
+                if parked
+                else None,
+                "lead": 5,
+                "closes": 0 if parked else 1 + (i % 3 == 2),
+                "off_scope": [],
+                "off_scope_reason": "",
+                "verdict": "" if parked else verdict,
+                "lines": lines,
+            }
+        )
+    for b in beads:
+        if b["close"]:
+            pins.append(
+                {
+                    "kind": "close",
+                    "at": b["close"],
+                    "bead": b["id"],
+                    "text": f"{b['id']} closed",
+                    "verdict": b["verdict"],
+                }
+            )
+        if b["park"]:
+            pins.append(
+                {
+                    "kind": "park",
+                    "at": b["park"]["at"],
+                    "bead": b["id"],
+                    "text": f"{b['id']} parked",
+                    "reason": b["park"]["reason"],
+                }
+            )
+    for n in range(overrides):
+        pins.append(
+            {
+                "kind": "override",
+                "at": iso(T0 + dt.timedelta(hours=1 + n)),
+                "bead": "",
+                "text": f"override README.md by owner: release notes {n}",
+                "scope": "README.md",
+                "who": "owner",
+                "reason": f"release notes {n} go out first. The checklist names README.md as hand-edited.",
+            }
+        )
+    pins.append({"kind": "friction", "at": iso(T0 + dt.timedelta(minutes=50)), "bead": "", "text": "a slow tally"})
+    pins.sort(key=lambda p: p["at"])
+    run = {cat: sum(c["split"][cat] for c in commits) for cat in SPLIT}
+    return {"run": run, "commits": commits, "beads": beads, "pins": pins}
+
+
+def page(data: dict | None = None) -> str:
+    return metrics_page.render(Path("tally"), Path("tally/loom"), data or tally_run(), generated="2026-12-14T09:12:00Z")
+
+
+def tab_stops(html: str) -> int:
+    """Tab stops in the static page: links, buttons, summaries and tabindex=0, outside hidden parts."""
+    html = re.sub(r'<div class="grp" id="hl" hidden>.*?</div>', "", html, flags=re.S)
+    html = re.sub(r"<script\b.*?</script>", "", html, flags=re.S)
+    html = re.sub(r'(<details class="data"><summary[^>]*>.*?</summary>).*?</details>', r"\1", html, flags=re.S)
+    return len(FOCUSABLE.findall(html))
+
+
+# ---------------------------------------------------------------- frame
+
+
+def test_frame_has_header_footer_page_switch_and_one_colour_mode_toggle() -> None:
+    html = page()
+    assert html.count('<use href="#loom-header"/>') == 1 and html.count('<use href="#loom-footer"/>') == 1
+    assert '<symbol id="loom-header"' in html and '<a class="skip" href="#main">Skip to the page</a>' in html
+    nav = re.search(r'<nav class="pages" aria-label="loom pages">(.*?)</nav>', html)
+    assert nav and nav.group(1) == (
+        '<a href="TRACE.html">Trace</a><span aria-hidden="true">·</span><span aria-current="page">Metrics</span>'
+    )
+    assert html.count('class="theme"') == 1
+    assert re.findall(r'data-t="(\w+)"', html) == ["auto", "light", "dark"]
+    assert '<span id="theme-label">Colour mode</span>' in html and "loom-theme" in html
+    assert '<span class="brand">loom · tally</span>' in html
+    assert (
+        '<p class="meta">tally · <code>loom/</code> · generated 2026-12-14 09:12 by '
+        "<code>loom.py metrics --html</code></p>"
+    ) in html
+    assert (
+        "Written by loom.py metrics --html from git log, evidence records, the override log and friction.md. "
+        "No model, no network."
+    ) in html
+    assert html.count('role="status"') == 1 and '<div id="tip" aria-hidden="true"></div>' in html
+    assert report.HERO in html, "the cropped hero sits below the headline numbers"
+
+
+def test_frame_shared_css_tokens_equal_loom_css() -> None:
+    """The frame's shared block carries the same tokens as assets/loom.css, the token source."""
+    frame = (ASSETS / "page-frame.html").read_text()
+    shared = frame[frame.index("/* shared:begin") : frame.index("/* shared:end */")]
+    css = (ASSETS / "loom.css").read_text()
+    root = re.search(r":root\{(.*?)\}", css, re.S)
+    assert root
+    tokens = re.findall(r"(--[\w-]+):([^;}]+)", root.group(1))
+    assert len(tokens) > 20
+    for name, value in tokens:
+        assert f"{name}:{value.strip()}" in shared, name
+
+
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [
+        (
+            "trace",
+            '<span aria-current="page">Trace</span><span aria-hidden="true">·</span><a href="METRICS.html">Metrics</a>',
+        ),
+        (
+            "metrics",
+            '<a href="TRACE.html">Trace</a><span aria-hidden="true">·</span><span aria-current="page">Metrics</span>',
+        ),
+    ],
+)
+def test_page_switch_marks_the_current_page(current: str, expected: str) -> None:
+    assert report.page_nav(current) == expected
+
+
+def test_page_switch_refuses_an_unknown_page() -> None:
+    with pytest.raises(ValueError, match="no page 'flow'"):
+        report.page_nav("flow")
+
+
+def test_frame_never_reads_page_text_as_a_slot() -> None:
+    """A page that says <!--FRAME_H1--> in its content keeps that text; slots fill in one pass."""
+    html = report.frame(
+        page="metrics",
+        repo="tally",
+        root="loom",
+        cmd="metrics --html",
+        sources="git log",
+        title="t",
+        h1="Where",
+        generated="now",
+        main="<p><!--FRAME_H1--> /*PAGE_CSS*/</p>",
+    )
+    assert "<p><!--FRAME_H1--> /*PAGE_CSS*/</p>" in html and "<h1>Where</h1>" in html
+
+
+# ---------------------------------------------------------------- added lines
+
+
+def test_records_are_hidden_by_default_and_the_chip_brings_them_back() -> None:
+    html = page()
+    chips = re.findall(r'<button type="button" class="fchip" data-cat="(\w+)" aria-pressed="(\w+)">', html)
+    assert chips == [("code", "true"), ("tests", "true"), ("prose", "true"), ("records", "false")]
+    assert re.search(r'<polygon class="off" data-cat="records"', html)
+    assert re.search(r'<th scope="col" class="n off" data-cat="records">records</th>', html)
+    cap = re.search(r'<figcaption id="cap-area">(.*?)</figcaption>', html)
+    assert cap and "The chart shows code, tests, prose; records is hidden." in cap.group(1)
+    assert cap.group(1).startswith(
+        "2,472 lines were added in 18 commits: code 7 %, tests 2 %, prose 0 %, records 91 %."
+    )
+    # three records-only commits (odd work packages, third commit) start hidden in the table
+    assert "Data: commits (15 of 18 rows)" in html
+    assert re.search(r'<caption id="c-commits">Commits: 15 of 18 rows, lines in code, tests, prose\.</caption>', html)
+
+
+def test_legend_gives_every_category_with_its_count() -> None:
+    legend = re.search(r'<div class="legend" id="leg-area" aria-hidden="true">(.*?)</div>', page())
+    assert legend
+    assert re.findall(r'<span data-cat="(\w+)"[^>]*>.*?</svg>\w+ ([\d,]+)</span>', legend.group(1)) == [
+        ("code", "162"),
+        ("tests", "60"),
+        ("prose", "0"),
+        ("records", "2,250"),
+    ]
+
+
+def test_no_bead_filter_chips() -> None:
+    html = page(tally_run(scale=3))
+    assert 'data-f="bead"' not in html
+    assert html.count('class="fchip"') == 4
+
+
+# ---------------------------------------------------------------- work packages
+
+
+def test_duration_chart_longest_first_with_wait_label_and_park_mark() -> None:
+    html = page()
+    chart = re.search(r'<svg id="wps"[^>]*>(.*?)</svg>', html, re.S)
+    assert chart
+    order = re.findall(r'<g class="bar" data-bead="([^"]+)"', chart.group(1))
+    assert order == ["tally-6", "tally-5", "tally-4", "tally-3", "tally-2", "tally-1"]
+    assert chart.group(1).count('fill="url(#p-lead)"') == 6
+    assert ">1 h 35 min<" in chart.group(1) and ">20 min · parked<" in chart.group(1)
+    assert chart.group(1).count('class="gap"') == 1
+
+
+@pytest.mark.parametrize(
+    ("minutes", "said"), [(0, "0 min"), (59, "59 min"), (60, "1 h 00 min"), (61, "1 h 01 min"), (1500, "25 h 00 min")]
+)
+def test_fmt_minutes_at_the_hour(minutes: int, said: str) -> None:
+    assert metrics_page.fmt_minutes(minutes) == said
+
+
+@pytest.mark.parametrize(
+    ("lead", "wait"),
+    [(5, 5), (0, 0), (30, 30), (31, 30), ("not started", 30), ("in progress", 30), (None, 0)],
+)
+def test_wait_is_the_lead_capped_at_the_duration(lead: object, wait: int) -> None:
+    """A lead past the end is capped; no product commit at all means the whole bar was waiting."""
+    bead = {
+        "id": "tally-1",
+        "title": "",
+        "claim": "2026-12-08T08:00:00Z",
+        "close": "2026-12-08T08:30:00Z",
+        "park": None,
+        "lead": lead,
+    }
+    (row,) = metrics_page.durations([bead], T0)
+    assert (row["minutes"], row["wait"], row["state"]) == (30, wait, "closed")
+
+
+def test_open_work_package_runs_to_now() -> None:
+    bead = {"id": "tally-1", "title": "", "claim": "2026-12-08T08:00:00Z", "close": None, "park": None, "lead": 3}
+    (row,) = metrics_page.durations([bead], T0 + dt.timedelta(minutes=45))
+    assert (row["minutes"], row["state"]) == (45, "open")
+
+
+def test_highlight_is_mouse_only_and_never_filters_tables() -> None:
+    html = page()
+    assert '<button type="button" class="btn" id="hl-clear">Clear highlight</button>' in html
+    assert re.search(r'<div class="grp" id="hl" hidden>', html)
+    script = html[html.index("/* METRICS page */") :]
+    highlight = script[script.index("const setHighlight") : script.index("$('hl-clear')")]
+    assert "tr.hidden" not in highlight and "applyFilter" not in highlight
+
+
+# ---------------------------------------------------------------- events
+
+
+def test_one_lane_per_occurring_kind_with_count() -> None:
+    data = tally_run()
+    lanes = re.findall(
+        r'<text x="120" y="[\d.]+" text-anchor="end">([\w-]+) <tspan class="sub">(\d+)</tspan>', page(data)
+    )
+    assert lanes == [("close", "5"), ("park", "1"), ("override", "2"), ("friction", "1")]
+    data["pins"] = [p for p in data["pins"] if p["kind"] == "close"]
+    lanes = re.findall(r'text-anchor="end">([\w-]+) <tspan class="sub">', page(data))
+    assert lanes == ["close"]
+
+
+def test_verdicts_sit_beside_the_close_lane() -> None:
+    assert ">2 PASS · 1 CONCERNS · 1 BLOCKING · 1 none<" in page()
+    pins = [{"kind": "close", "verdict": v} for v in ("", "PASS", "CONCERNS", "PASS", "SKIP", "")]
+    assert metrics_page.verdict_line(pins) == "2 PASS · 1 CONCERNS · 1 SKIP · 2 none"
+    assert metrics_page.verdict_line([]) == ""
+
+
+def _times(*minutes: float) -> list[dt.datetime]:
+    return [T0 + dt.timedelta(minutes=m) for m in minutes]
+
+
+@pytest.mark.parametrize(
+    ("minutes", "segments"),
+    [
+        ((), 0),
+        ((0,), 1),
+        ((0, 0, 0), 1),
+        ((0, 120), 1),
+        ((0, 120.5), 2),
+        ((0, 121), 2),
+        ((0, 10, 300, 305, 1000), 3),
+    ],
+)
+def test_quiet_stretches_over_two_hours_are_cut(minutes: tuple[float, ...], segments: int) -> None:
+    """Exactly 2 h joins one stretch; anything longer starts a new one."""
+    segs = metrics_page.broken_axis(_times(*minutes), 130, 640)
+    assert len(segs) == segments
+
+
+def test_broken_axis_keeps_order_and_fills_the_width() -> None:
+    times = _times(0, 1, 2, 3, 4, 5, 600, 1200)
+    segs = metrics_page.broken_axis(times, 130, 640)
+    xs = [metrics_page.axis_x(segs, t) for t in times]
+    assert xs == sorted(xs)
+    assert segs[0].x0 == 130 and segs[-1].x1 == pytest.approx(640)
+    for a, b in zip(segs, segs[1:], strict=False):
+        assert b.x0 - a.x1 == pytest.approx(metrics_page.GAP_W)
+    # half by time, half by count: the dense first stretch gets more than its time share
+    assert segs[0].x1 - segs[0].x0 > segs[1].x1 - segs[1].x0
+
+
+def test_quiet_stretch_is_labelled_in_the_chart() -> None:
+    chart = re.search(r'<svg id="events"[^>]*>(.*?)</svg>', page(), re.S)
+    assert chart
+    assert re.findall(r">(\d+) h quiet<", chart.group(1)) == ["21"]
+    assert chart.group(1).count('class="brk"') == 1
+
+
+def test_cards_only_for_parks_and_overrides_newest_first() -> None:
+    html = page()
+    cards = re.search(r'<section class="need att" aria-labelledby="g-ev">(.*?)</section>', html, re.S)
+    assert cards
+    assert '<h3 id="g-ev">1 park and 2 overrides</h3>' in cards.group(1)
+    whats = re.findall(r"<b>(.*?)</b>", cards.group(1))
+    assert whats == ["Override on README.md by owner", "Override on README.md by owner", "tally-1 parked"]
+    stamps = re.findall(r'<span class="mut small">([\d: -]+)</span>', cards.group(1))
+    assert stamps == sorted(stamps, reverse=True)
+    assert cards.group(1).count("data-copy=") == 1
+    assert 'data-copy="/loom:loom-claim tally-1" aria-label="Copy /loom:loom-claim tally-1"' in cards.group(1)
+    assert "<div>needs a 1 GB fixture.</div>" in cards.group(1)
+    assert cards.group(1).count("<summary>more</summary>") == 3
+    assert "closed" not in cards.group(1)
+
+
+def test_no_cards_without_parks_or_overrides() -> None:
+    html = page(tally_run(parks=0, overrides=0))
+    assert 'class="need' not in html
+
+
+def test_a_park_on_a_work_package_that_closed_later_has_no_copy() -> None:
+    data = tally_run()
+    data["beads"][0]["close"] = "2026-12-08T09:00:00Z"
+    (card,) = [c for c in metrics_page.cards(data["pins"], data["beads"]) if c["kind"] == "park"]
+    assert card["cmd"] == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "first", "rest"),
+    [
+        ("", "", ""),
+        ("one line", "one line", ""),
+        ("ends here.", "ends here.", ""),
+        ("First. Second.", "First.", "Second."),
+        ("v1.2 is out. Then more", "v1.2 is out.", "Then more"),
+    ],
+)
+def test_first_sentence(text: str, first: str, rest: str) -> None:
+    assert metrics_page.first_sentence(text) == (first, rest)
+
+
+def test_no_event_text_list_outside_the_data_table() -> None:
+    html = page()
+    assert 'class="pins"' not in html
+    assert html.count("a slow tally") == 2, "once as a tick tooltip, once in the Data: events table"
+
+
+# ---------------------------------------------------------------- structure
+
+
+def test_ids_are_unique() -> None:
+    for data in (tally_run(), tally_run(scale=10), {"run": {}, "commits": [], "beads": [], "pins": []}):
+        ids = re.findall(r'\sid="([^"]+)"', page(data))
+        assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
+
+
+def test_charts_are_images_with_no_focusable_child_described_by_a_short_summary() -> None:
+    html = page()
+    svgs = re.findall(r'<svg id="(\w+)" role="img" aria-labelledby="([\w-]+)" aria-describedby="([\w-]+)"', html)
+    assert svgs == [("area", "h-area", "cap-area"), ("wps", "h-wps", "cap-wps"), ("events", "h-ev", "cap-ev")]
+    for svg_id, _name, desc in svgs:
+        body = re.search(rf'<svg id="{svg_id}"[^>]*>(.*?)</svg>', html, re.S)
+        assert body and not FOCUSABLE.search(body.group(1)) and "tabindex" not in body.group(1)
+        cap = re.search(rf'<figcaption id="{desc}">(.*?)</figcaption>', html)
+        assert cap and len(cap.group(1)) < 400 and "&quot;Data: " in cap.group(1)
+    assert html.count('<pattern id="p-code"') == 1
+
+
+def test_data_tables_are_the_keyboard_route() -> None:
+    html = page()
+    for key, label, rows in (("commits", "commits", 18), ("wps", "work packages", 6), ("ev", "events", 9)):
+        block = re.search(
+            rf'<details class="data"><summary id="s-{key}">Data: {label} \(([^)]*)\)</summary>(.*?)</details>',
+            html,
+            re.S,
+        )
+        assert block, key
+        assert f"{rows} rows" in block.group(1)
+        body = block.group(2)
+        assert body.startswith(
+            f'<div class="tablewrap" role="region" aria-labelledby="c-{key}" tabindex="0"><table id="t-{key}"'
+        )
+        assert "<th>" not in body and body.count("<tr") == rows + 1
+        assert body.count('<th scope="row">') == rows
+
+
+def test_empty_run_says_zero_rows_and_draws_no_chart() -> None:
+    html = page({"run": {}, "commits": [], "beads": [], "pins": []})
+    for key, label in (("commits", "commits"), ("wps", "work packages"), ("ev", "events")):
+        assert f'<summary id="s-{key}">Data: {label} (0 rows)</summary>' in html
+    assert "aria-describedby" not in html and 'role="img"' not in html
+    assert "No commits in this run yet." in html and "No events yet." in html
+
+
+def test_tab_stops_are_bounded_by_cards_not_by_data() -> None:
+    """skip, Trace, 3 theme, 4 chips, 3 Data summaries = 12, plus a "more" per card and a Copy per open park."""
+    small, large = tally_run(), tally_run(scale=10)
+    assert len(large["commits"]) == 10 * len(small["commits"])
+    assert tab_stops(page(small)) == 12 + 3 + 1
+    assert tab_stops(page(large)) == 12 + 3 + 1
+    assert tab_stops(page({"run": {}, "commits": [], "beads": [], "pins": []})) == 12
+
+
+def test_commits_belong_to_the_work_package_their_subject_or_window_names() -> None:
+    beads = [
+        {"id": "tally-1", "claim": "2026-12-08T08:00:00Z", "close": "2026-12-08T09:00:00Z", "park": None},
+        {"id": "tally-2", "claim": "2026-12-08T08:30:00Z", "close": None, "park": {"at": "2026-12-08T10:00:00Z"}},
+    ]
+    commits = [
+        {"at": "2026-12-08T08:10:00Z", "subject": "count words"},  # inside tally-1 only
+        {"at": "2026-12-08T08:40:00Z", "subject": "count words"},  # inside both: nobody
+        {"at": "2026-12-08T08:40:00Z", "subject": "tally-2: count words"},  # the subject decides
+        {"at": "2026-12-08T09:30:00Z", "subject": "count words"},  # inside tally-2 only
+        {"at": "2026-12-08T11:00:00Z", "subject": "chore: format"},  # outside every window
+        {"at": "2026-12-08T08:10:00Z", "subject": "tally-10: other"},  # no such id: the window decides
+    ]
+    metrics_page.attribute(commits, beads)
+    assert [c["bead"] for c in commits] == ["tally-1", "", "tally-2", "tally-2", "", "tally-1"]
+
+
+def test_headline_close_runs_count_closed_work_packages_only() -> None:
+    nums = {h["key"]: h["value"] for h in metrics_page.headline(tally_run())}
+    assert nums["closes"] == "1.4"  # 7 close runs over 5 closed; the parked one is not counted
+    assert nums["lead"] == "5 min"
+    assert metrics_page.headline({"run": {}, "beads": []})[2]["value"] == "-"
+
+
+def test_page_script_escapes_closing_tags_in_the_data_island() -> None:
+    data = tally_run()
+    data["commits"][0]["subject"] = "</script><b>x"
+    html = page(data)
+    island = re.search(r'<script type="application/json" id="metrics-data">(.*?)</script>', html, re.S)
+    assert island and "</" not in island.group(1)
+    assert "&lt;/script&gt;&lt;b&gt;x" in html
+
+
+def test_frame_matches_the_metrics_reference_page_byte_for_byte() -> None:
+    """The shared CSS block and the theme script are the accepted reference's, so TRACE can share them."""
+    frame = (ASSETS / "page-frame.html").read_text()
+    ref = (ASSETS / "design" / "metrics-reference.html").read_text()
+
+    def shared(text: str) -> str:
+        return text[text.index("/* shared:begin") : text.index("/* shared:end */")]
+
+    def theme(text: str) -> list[str]:
+        return re.findall(r"<script>\n\{const r=document\.documentElement.*?</script>", text, re.S)
+
+    assert shared(frame) == shared(ref)
+    assert len(theme(frame)) == 1 and theme(frame) == theme(ref)
+
+
+def test_commits_are_drawn_in_time_order_whatever_git_log_says() -> None:
+    data = tally_run()
+    data["commits"].reverse()
+    html = page(data)
+    xs = [float(x) for x in re.findall(r'<circle class="pt" r="3" cx="([\d.]+)"', html)]
+    assert xs == sorted(xs) and len(xs) == 18
+    times = re.findall(r'<tr data-i="\d+" data-cats="[^"]*"(?: hidden)?><th scope="row">([\d: -]+)</th>', html)
+    assert times[:18] == sorted(times[:18])
+
+
+def test_axis_labels_never_overlap_on_many_short_stretches() -> None:
+    """Twelve single events 3 h apart: twelve stretches, labels only where they fit."""
+    segs = metrics_page.broken_axis(_times(*(180 * k for k in range(12))), 130, 640)
+    assert len(segs) == 12
+    svg = metrics_page.axis_marks(segs, 100)
+    for row in ("120", "132"):
+        lefts = []
+        for x, anchor in re.findall(rf'<text x="([\d.]+)" y="{row}"(?: text-anchor="(\w+)")?', svg):
+            shift = {"middle": metrics_page.LABEL_W / 2, "end": metrics_page.LABEL_W}.get(anchor, 0)
+            lefts.append(float(x) - shift)
+        assert lefts, row
+        assert all(b - a >= metrics_page.LABEL_W + 4 for a, b in zip(lefts, lefts[1:], strict=False)), (row, lefts)
+    assert svg.count('class="brk"') == 11, "every cut keeps its mark even when its label is left out"
+
+
+@pytest.mark.parametrize(("left", "placed"), [(63.9, False), (64, True), (64.1, True)])
+def test_label_placement_needs_4_px_clear_of_the_last_label(left: float, placed: bool) -> None:
+    row = [60.0]
+    assert metrics_page._place(row, left) is placed
+
+
+def test_rows_with_no_lines_at_all_stay_in_the_tables() -> None:
+    """A work package claimed but without lines, and a commit touching only other files, are never hidden."""
+    data = tally_run()
+    data["beads"].append(
+        {
+            "id": "tally-99",
+            "title": "",
+            "claim": "2026-12-09T09:00:00Z",
+            "close": None,
+            "park": None,
+            "lead": "not started",
+            "closes": 0,
+            "off_scope": "n/a",
+            "off_scope_reason": "",
+            "verdict": "",
+            "lines": {},
+        }
+    )
+    data["commits"].append({"sha": "abc", "at": "2026-12-09T09:10:00Z", "subject": "chore: tidy", "split": dict(SPLIT)})
+    html = page(data)
+    assert "Data: work packages (7 rows)" in html
+    assert "Data: commits (16 of 19 rows)" in html
+    row = re.search(r'<tr data-i="\d+" data-cats=""( hidden)?><th scope="row">tally-99</th>', html)
+    assert row and not row.group(1)
+
+
+@pytest.mark.parametrize("stretches", [2, 3, 6])
+def test_every_cut_is_labelled_while_the_stretches_fit(stretches: int) -> None:
+    """Each stretch is at least MIN_SEG wide, so neighbouring "N h quiet" labels always clear each other."""
+    times = _times(*(180 * k for k in range(stretches)))
+    times += [times[0]] * 40  # one dense stretch takes most of the width
+    segs = metrics_page.broken_axis(times, 130, 640)
+    assert min(s.x1 - s.x0 for s in segs) >= metrics_page.MIN_SEG
+    svg = metrics_page.axis_marks(segs, 100)
+    assert svg.count(" h quiet</text>") == stretches - 1
+
+
+def test_verdicts_are_escaped_in_the_chart() -> None:
+    data = tally_run()
+    for p in data["pins"]:
+        if p["kind"] == "close":
+            p["verdict"] = "<b>"
+    assert "5 &lt;b&gt;" in page(data)
+
+
+@pytest.mark.parametrize(
+    ("minutes", "said"),
+    [
+        ((0,), "1 event: 1 friction. The table"),
+        ((0, 0), "2 events: 2 friction. 2 of them fall at Tue 08:00. The table"),
+        ((0, 1), "2 events: 2 friction. 2 of them fall between Tue 08:00 and Tue 08:01. The table"),
+    ],
+)
+def test_event_caption_for_one_event_and_one_minute(minutes: tuple[float, ...], said: str) -> None:
+    pins = [{"kind": "friction", "at": iso(t), "bead": "", "text": "slow"} for t in _times(*minutes)]
+    segs = metrics_page.broken_axis(_times(*minutes), 130, 640)
+    assert metrics_page.event_caption(pins, segs).startswith(said)
+    assert metrics_page.axis_marks(segs, 100).count(">Tue 08:00<") == 1
