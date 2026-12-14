@@ -57,8 +57,9 @@ Give every file exactly one section headed `## Example` (or `## Worked example`)
 
 ## length
 A body is every line after the frontmatter. Keep every station body at 500 lines or fewer: Anthropic's
-limit for a SKILL.md body ("Skill authoring best practices"). No official number exists for agents or
-commands, so the same ceiling applies. Short is not the goal; each line has to earn its tokens.
+limit for a SKILL.md body. Source: "Skill authoring best practices",
+<https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>, retrieved 2026-12-14.
+No official number exists for agents or commands, so the same ceiling applies. Short is not the goal; each line has to earn its tokens.
 - Ask of every paragraph: does the agent already know this? Cut what it knows.
 - Move record formats, flag lists and examples over 10 lines to `references/`.
 - Link every reference file straight from the station, one level deep. A reference linked from
@@ -66,7 +67,8 @@ commands, so the same ceiling applies. Short is not the goal; each line has to e
 - Give a reference file over 100 lines a contents list at the top.
 
 ## form
-Pick the form from the failure you saw in a baseline run (superpowers writing-skills):
+Pick the form from the failure you saw in a baseline run.
+Adapted from superpowers writing-skills (MIT, © 2025 Jesse Vincent); see THIRD_PARTY_NOTICES.md
 
 | The agent... | Write | Not |
 |---|---|---|
