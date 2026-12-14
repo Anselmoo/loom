@@ -9,7 +9,8 @@ A bead is one unit of work with a runnable acceptance command. The commands run 
 skill says why, and how to build the product change test-first.
 
 `L` is shorthand: type `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/loom.py"` in its place. A bead
-exists to change the product, so a diff that touches only loom records has failed.
+exists to change the product, so a diff that touches only loom records has failed. Spend your
+turns on the product code, not on loom.
 
 | bead shows | do |
 |---|---|
@@ -28,11 +29,11 @@ exists to change the product, so a diff that touches only loom records has faile
 1. Claim (mark the bead yours on this branch) with `/loom:loom-claim <id>` -> verify: `L status` names the bead.
 2. The before state fails. Claim refuses a passing acceptance, because it proves nothing -> verify: `grep -A3 '^\[before\]' <root>/evidence/<id>/record.toml` shows `exit = 1`.
 3. Plan in ten lines in the chat. Name what a user types today, where it breaks, the smallest change, the `--predict` files and one `--neighbour` -> verify: `L bead show <id>` matches the plan.
-4. Write the failing test on a small real-looking input. Write the expected value out -> verify: `<test cmd>` exits 1 for the reason the bead names, not an import error.
+4. Write the failing test a user would recognise. Make the real call on a small real-looking input. Write the expected value out -> verify: `<test cmd>` exits 1 for the reason the bead names, not an import error.
 5. Lock it before building: `L amend <id> --run '<test cmd>' --why test-first`. Close refuses a changed or vanished locked test -> verify: `L amend` exits 0.
-6. Build the smallest change to green, where the fault lives. Leave the test and nearby code alone -> verify: `<test cmd>` and `<neighbour cmd>` exit 0.
+6. Build the smallest change to green, where the fault lives. Leave the test alone unless it was wrong, and nearby code unless the fix calls for it. A fix that breaks a neighbour is not a fix -> verify: `<test cmd>`, `<neighbour cmd>` and the module's existing tests exit 0.
 7. After each commit read the pace line, which Python computes from git and the record -> verify: `L metrics` prints it; act on the table below.
-8. Run the drift check: at least one product source file is in the diff -> verify: `git diff --stat <before.sha>` lists one.
+8. Run the drift check: at least one product source file is in the diff. With only tests, tooling, config or loom records, stop and tell the owner why instead of closing -> verify: `git diff --stat <before.sha>` lists one.
 9. When main moved, rebase onto main before close. Merge only a branch that is on top of main -> verify: `git merge-base --is-ancestor main HEAD` exits 0.
 10. Close with `/loom:loom-close <id>` in a shell call of its own, at most twice -> verify: `L close <id>` exits 0.
 11. Get one verdict: one `verifier` round with the acceptance text, the diff and the evidence folder; a `chore` bead gets none. Commit the evidence right after `L verdict` -> verify: `git log -1 -- <root>/evidence/<id>/verdict.md`.
@@ -45,8 +46,9 @@ exists to change the product, so a diff that touches only loom records has faile
 | off-scope above 0 | revert the file, or name the reason: `L close <id> --off-scope "<reason>"` |
 | test:code over 2 | stop adding tests and build the behaviour |
 
-Wrong `--predict` files: keep building. Close fingerprints the bead's files and prints the rest as `outside_files`; name each surprise file in the close report.
-evidence/2 keeps the output tails in `record.toml`; evidence/1 folders may still hold `before.txt` and `after.txt`.
+Wrong `--predict` files: keep building. Close fingerprints the bead's files and prints the rest as `outside_files`; name each surprise file and why in the close report.
+Refactor only inside the claimed scope, and only with every test green. Put a wider cleanup in the close report as a candidate bead.
+When the fix spreads past the bead's acceptance, park it with a reason, so the owner can split it.
 
 | excuse | reality |
 |---|---|
