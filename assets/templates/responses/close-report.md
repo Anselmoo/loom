@@ -20,7 +20,7 @@ Next: <exactly one command>
 **Evidence**: before exit 1 at 4c8f8fb, after exit 0 at 9a1e2d3, neighbour exit 0, prediction miss 0
 | claim | command | result | why it matters |
 |---|---|---|---|
-| the test fails without the change | `git stash; pytest tests/test_json.py -k single` | 1 failed | before is red for the right reason |
+| the before tail is red for the REQ's reason | `grep -A4 '^\[before\]' loom/evidence/tally-1/record.toml` | exit 1, 1 failed | before is red for the right reason |
 | the test passes with it | `pytest tests/test_json.py -k single` | 1 passed | matches `after.output` in record.toml |
 | plain output is unchanged | `pytest tests/test_plain.py` | 4 passed | the neighbour still holds |
 **Findings**: none
