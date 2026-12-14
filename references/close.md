@@ -30,6 +30,11 @@ dispatch after CONCERNS, so a second dispatch only wastes a turn.
 At most two `L close` runs per bead. Close refuses a third run with exit 2 and names the park
 command: park the bead and tell the owner. The rule holds whatever the argument for one more try,
 because "one more" is how a bead reaches five closes. Park, then claim again, resets the count.
+The BLOCKING count does not reset. It counts `[[verdicts]]` and `[verdict]` together. At two,
+close and verdict refuse with exit 2, because park and claim would otherwise rerun the verifier
+until it passes. The owner decides: park with `--owner`, or the owner
+records `L override --branch <branch>`, which lets close and verdict through and is stored as
+`[close] override`. A paths override does not count.
 
 ## What close records
 `[after] actual_files` and `fingerprint` hold the bead's files only. That is every file committed
