@@ -45,4 +45,4 @@ next: /loom:loom-trace
  M tests/conftest.py
 ```
 
-`python3 scripts/loom.py trace --html`: `wrote loom/reports/TRACE.html`
+`python3 scripts/loom.py trace --html`: `open: loom/reports/TRACE.html`
