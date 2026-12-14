@@ -47,7 +47,7 @@ const STEP={{ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}};
 const rove=(box,items)=>{{if(!items.length)return()=>{{}};const shown=()=>items.filter(x=>x.getClientRects().length);let cur=items[0];
 const take=el=>{{if(cur!==el)cur.setAttribute("tabindex","-1");cur=el;el.setAttribute("tabindex","0");}};take(cur);
 box.addEventListener("focusin",e=>{{if(items.includes(e.target))take(e.target);}});
-box.addEventListener("keydown",e=>{{if(!items.includes(e.target))return;const v=shown(),i=v.indexOf(e.target);
+box.addEventListener("keydown",e=>{{if(!items.includes(e.target)||e.altKey||e.ctrlKey||e.metaKey)return;const v=shown(),i=v.indexOf(e.target);
 const to=e.key==="Home"?0:e.key==="End"?v.length-1:e.key in STEP?i+STEP[e.key]:null;if(to===null||!v.length)return;
 e.preventDefault();const el=v[Math.max(0,Math.min(v.length-1,to))];take(el);el.focus();}});
 return()=>{{if(!cur.getClientRects().length){{const v=shown();if(v.length)take(v[0]);}}}};}};
