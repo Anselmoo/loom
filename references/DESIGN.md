@@ -76,7 +76,7 @@ One frame makes every report page read as one product. It lives once in `assets/
 It asks three questions. Where did the added lines go? Which beads took longest, and how much was waiting? What happened during the run?
 - The data tables are the keyboard and screen-reader route. Points, bars and ticks have no tab stop, so no focusable element sits inside `role=img`.
 - Each chart is `role=img`, named by its heading and described by its one-sentence `figcaption`; the caption names its table.
-- Each table sits in `<details>` with the row count in the summary ("Data: commits (102 rows)"). Inside is a focusable, labelled scroll region with a caption and `th scope` on header and row cells.
+- Each table sits in `<details>` with the row count in the summary ("Data: commits (n rows)"). Inside is a focusable, labelled scroll region with a caption and `th scope` on header and row cells.
 - Added lines: records start hidden, because they outweigh code and tests and flatten them; the records chip brings them back. The caption gives every share, the legend every count.
 - A category chip hides its layer in the chart, its column in the tables and the rows with no lines left. Summaries and captions show "n of m rows".
 - Beads: one duration bar each, longest first. The wait before the first product commit is hatched, the duration sits at the bar end, and a parked one ends in two red strokes.

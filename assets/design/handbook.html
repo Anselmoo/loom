@@ -442,11 +442,11 @@ ACCEPTANCE (testable)
 <ul>
 <li>The <code>svg</code> is <code>role=img</code>, named by its heading (<code>aria-labelledby</code>) and described by its one-sentence <code>figcaption</code> (<code>aria-describedby</code>). The caption names the table.</li>
 <li>Points, bars and ticks carry <code>data-tip</code> for a mouse-only tooltip; none has a <code>tabindex</code>.</li>
-<li>The table sits in <code>&lt;details class="data"&gt;</code>, its summary says the row count ("Data: commits (102 rows)"). Inside: a focusable scroll region labelled by the caption, <code>th scope</code> on header and row cells.</li>
+<li>The table sits in <code>&lt;details class="data"&gt;</code>, its summary says the row count ("Data: commits (n rows)"). Inside: a focusable scroll region labelled by the caption, <code>th scope</code> on header and row cells.</li>
 <li>A category chip hides its layer, its column and the rows with no lines left; summaries and captions say "n of m rows".</li>
 </ul>
 <pre>&lt;figure&gt;&lt;svg id="area" role="img" aria-labelledby="h-area" aria-describedby="cap-area"&gt;…&lt;/svg&gt;&lt;figcaption id="cap-area"&gt;…The table "Data: commits" lists every commit.&lt;/figcaption&gt;&lt;/figure&gt;
-&lt;details class="data"&gt;&lt;summary id="s-commits"&gt;Data: commits (102 rows)&lt;/summary&gt;&lt;div class="tablewrap" role="region" aria-labelledby="c-commits" tabindex="0"&gt;&lt;table&gt;&lt;caption id="c-commits"&gt;…&lt;/caption&gt;…&lt;/table&gt;&lt;/div&gt;&lt;/details&gt;</pre>
+&lt;details class="data"&gt;&lt;summary id="s-commits"&gt;Data: commits (n rows)&lt;/summary&gt;&lt;div class="tablewrap" role="region" aria-labelledby="c-commits" tabindex="0"&gt;&lt;table&gt;&lt;caption id="c-commits"&gt;…&lt;/caption&gt;…&lt;/table&gt;&lt;/div&gt;&lt;/details&gt;</pre>
 </section>
 
 <section class="e" id="c-duration"><span class="kicker">Components</span><h2>Duration bars and event lanes</h2>
