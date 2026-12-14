@@ -383,12 +383,52 @@ def cmd_amend(args: argparse.Namespace, repo: Path, root: Path) -> int:
     return 0
 
 
+def judges_current_close(verdict: dict, after: dict) -> bool:
+    """True when the verdict judged the close recorded in `after`.
+
+    A verdict stores the `[after] at` of the close it judged as `after_at`. A legacy verdict
+    without it judged the current close when it was written at or after that close.
+
+    Args:
+        verdict: the record's `[verdict]` table.
+        after: the record's `[after]` table.
+
+    Returns:
+        bool: False for a verdict on an earlier close.
+    """
+    if "after_at" in verdict:
+        return verdict["after_at"] == after.get("at")
+    return str(verdict.get("at", "")) >= str(after.get("at", ""))
+
+
+def seal_refusal(record: dict) -> str | None:
+    """Why the verdict forbids a seal, or None.
+
+    No verdict at all seals (chore beads get no verifier). A verdict on the current close
+    seals unless it is BLOCKING; a verdict on an earlier close never seals this one.
+    """
+    verdict, after = record.get("verdict"), record["after"]
+    if not verdict:
+        return None
+    if not judges_current_close(verdict, after):
+        return "the last verdict judged an earlier close; run the verifier on this close first"
+    if verdict.get("value") == "BLOCKING":
+        return "verdict BLOCKING; fix and close again, or park"
+    return None
+
+
 def cmd_seal(args: argparse.Namespace, repo: Path, root: Path) -> int:
-    """After committing exactly what close saw, move after.sha to HEAD so `check` is not stale."""
+    """After committing exactly what close saw, move after.sha to HEAD so `check` is not stale.
+
+    Refused while the verdict forbids it (see `seal_refusal`).
+    """
     record = load_record(root, args.bead)
     after = record.get("after")
     if not after:
         raise LoomError(f"{args.bead} is not closed: run `loom.py close {args.bead}` first")
+    refusal = seal_refusal(record)
+    if refusal:
+        raise LoomError(refusal)
     current = fingerprint(repo, after.get("actual_files", []))
     if current != after.get("fingerprint", current):
         raise LoomError("files changed since close; run `loom.py close` again")
@@ -416,11 +456,18 @@ def cmd_park(args: argparse.Namespace, repo: Path, root: Path) -> int:
 
 
 def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    """Store the verifier's report for the current close.
+
+    One verdict per close: a second verdict on the close an existing verdict judged exits 2
+    and writes nothing. A verdict on a later close moves the old `[verdict]` to the end of
+    `[[verdicts]]`, a history that is only appended to; verdict.md is overwritten (git keeps
+    its history). The new `[verdict]` stores `after_at`, the `[after] at` of the close it judges.
+    """
     record = load_record(root, args.bead)
     if "after" not in record:
         raise LoomError("close the evidence before a verdict: the verifier judges the after state")
     existing = record.get("verdict")
-    if existing:
+    if existing and judges_current_close(existing, record["after"]):
         print(
             f"loom verdict: {args.bead} already has verdict {existing.get('value')}; "
             "one verifier round per bead; the owner decides a second",
@@ -430,7 +477,9 @@ def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
     report = Path(args.report)
     folder = record_path(root, args.bead).parent
     (folder / "verdict.md").write_text(report.read_text(encoding="utf-8"), encoding="utf-8")
-    record["verdict"] = {"value": args.value, "sha": head(repo), "at": now()}
+    if existing:
+        record.setdefault("verdicts", []).append(existing)
+    record["verdict"] = {"value": args.value, "sha": head(repo), "at": now(), "after_at": record["after"]["at"]}
     save_record(root, record)
     print(f"verdict {args.value} recorded for {args.bead}")
     return 0
