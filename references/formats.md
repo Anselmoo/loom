@@ -3,6 +3,8 @@
 One format per record type. Markdown records are field lines (`- key: value`) that a regex
 reads, so `loom.py` and `loom.py trace` link them without a model.
 
+Contents: [Ids](#ids) · [Evidence record additions in 0.2](#evidence-record-additions-in-02) · [Claim](#claim) · [Override](#override) · [Links that `loom.py trace` follows](#links-that-loompy-trace-follows) · [Example](#example)
+
 | Record | Place | Written by | Read by | Template |
 |---|---|---|---|---|
 | Brief | `<root>/BRIEF.md` | `/loom:loom`, brainstorm | `/loom:loom-decide`, trace | `assets/templates/BRIEF.md` |

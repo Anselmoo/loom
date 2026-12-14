@@ -13,20 +13,25 @@ Do not run anything else; every output the command needs is here.
 `python3 scripts/loom.py status`:
 
 ```
-settings: enforce = block (repo [tool.loom]); watch = src/ (repo [tool.loom]); bead_types = bug,feature (default); tracker = auto (default); answers = ask (default)
+progress  ████████████████████ 1/1 closed · 0 parked · 0 claimed · 0 closed, unmerged · stop in 5
+drift: none
+run    code 0 · tests 0 · prose 0 · records 0 (records 0.0 %)
+settings: enforce = block (repo [tool.loom]); watch = src/ (repo [tool.loom]); bead_types = bug,feature (default); tracker = auto (default); answers = ask (default); owner = (none) (default)
 branch feat/ci-cleanup; claimed: nothing
+  tally-7        closed             Read input from stdin
 area IO: REQ-IO-01 ok, REQ-IO-02 LOOSE
-LOOSE req-without-bead: REQ-IO-02 has no bead with spec_id REQ-IO-02
+LOOSE req-without-bead: REQ-IO-02: no bead has this REQ as spec_id; create one or mark it deferred
 next: /loom:loom-trace
 ```
 
 `python3 scripts/loom.py bead list --status in_progress`: (none)
 `python3 scripts/loom.py bead list --status open`: (none)
 `python3 scripts/loom.py bead list --label owner --status open`: (none)
+`python3 scripts/loom.py metrics`: `run    code 0 · tests 0 · prose 0 · records 0 (records 0.0 %)`
 
-`git merge-base HEAD main`: `4f2c9a1`
+`git merge-base HEAD main`: `4f2c9a1e`
 
-`git diff --stat 4f2c9a1...HEAD`:
+`git diff --stat 4f2c9a1e...HEAD`:
 
 ```
  .github/workflows/ci.yml | 6 +++---
@@ -40,4 +45,4 @@ next: /loom:loom-trace
  M tests/conftest.py
 ```
 
-`python3 scripts/loom.py trace --html`: `wrote loom/reports/TRACE.html`
+`python3 scripts/loom.py trace --html`: `open: loom/reports/TRACE.html`

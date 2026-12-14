@@ -23,19 +23,25 @@ a real answer; a list gets the easy half answered.
 | when the session shows | do |
 |---|---|
 | the result changes only loom's own files | say it is no product result, and stop |
-| the repo is new to you | read the README, the public API and two or three tests before question one |
+| the repo is new to you | read the README, the public API and two or three tests before question one, so your questions name real functions |
 | `<root>/BRIEF.md`, `decisions/` or `postmortems/` exist | name up to three earlier findings that apply, or say none do |
 | an SC command passes today | rewrite the SC: it proves nothing about the change |
-| the owner gives a term or a hypothesis | check it in the repo or a source before it goes in |
-| a point stays unsettled | write `- Q-nn: <question> — default: <proposed answer>`, and no D-entry, REQ or bead |
+| the owner gives a term or a hypothesis | check it in the repo or a source before it goes in; a wrong name sends every later session the wrong way |
+| a point stays unsettled | write it as a Q line (format below), and no D-entry, REQ or bead |
 | three SCs fail today for the reason they name | stop asking; one more question adds nothing |
 
 ## Write the BRIEF
-1. Copy the BRIEF template, then fill problem, target user and non-goals -> verify: `grep -c '^- non-goals:' <root>/BRIEF.md` prints 1
-2. Write three SCs as `- SC-n: <observable result> — tested by: \`<command>\`` -> verify: `grep -c '^- SC-' <root>/BRIEF.md` prints 3
+1. Copy the BRIEF template, then fill problem, target user and non-goals. Non-goals stop the build from growing -> verify: `grep -c '^- non-goals:' <root>/BRIEF.md` prints 1
+2. Write three SCs in the SC line format below -> verify: `grep -c '^- SC-' <root>/BRIEF.md` prints 3
 3. Run each SC command once; it fails today -> verify: `<the SC command>` exits 1 for the reason the SC names
-4. Fill the alternatives template, copy it into `## Approaches` -> verify: `grep -c '^[A-Z]\. ' <root>/BRIEF.md` prints 2 or more
+4. Fill the alternatives template: each alternative with its strongest counter-argument, one recommended, and the observation that would switch it. Copy it into `## Approaches` -> verify: `grep -c '^[A-Z]\. ' <root>/BRIEF.md` prints 2 or more
 5. Ask the owner to confirm the SCs and non-goals -> verify: `L trace --html` exits 0
+
+The two line formats, exactly, because `L trace` reads them by regex:
+```
+- SC-1: `tally --json notes.txt` prints `{"lines": 3, "words": 12, "bytes": 64}` — tested by: `pytest tests/test_json.py`
+- Q-01: Are the JSON key names a public interface? — default: yes, one-way door
+```
 
 End with `Next: /loom:loom-decide` while a Q is open, else `Next:` work-packages. Then print the `open:` line `L trace --html` printed.
 
@@ -63,7 +69,8 @@ End with `Next: /loom:loom-decide` while a Q is open, else `Next:` work-packages
 ## Good and bad success criteria
 An SC names what a user sees and a command that fails today and passes after the change.
 - Bad: `- SC-1: tally output is easier for scripts` (no observable result, no command can fail).
-- Good: `- SC-1: \`tally --json notes.txt\` prints \`{"lines": 3, "words": 12, "bytes": 64}\` — tested by: \`pytest tests/test_json.py\``
+- Good: the SC-1 line above: a user-visible output and a test that fails today.
+Test each SC: could the command pass while the user still sees no change? If so, rewrite it.
 
 ## Files you write
 - `<root>/BRIEF.md`, and nothing else.

@@ -6,6 +6,8 @@ Anti-drift, Enough, Toolkit); an item that serves none is dropped. Owner-facing 
 page with an existing `L` command and print its path as their last line. Checked by
 `python3 scripts/style_check.py --roles`. 
 
+Contents: [Commands](#commands) · [Agents](#agents) · [Example](#example)
+
 ## Commands
 
 ### command: loom

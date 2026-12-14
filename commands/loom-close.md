@@ -18,7 +18,7 @@ Writes: nothing by hand under `<root>/`; the scripts write `<root>/evidence/<id>
 2. A `chore` bead gets no verifier: go to step 4. Otherwise dispatch the `verifier` with only the acceptance text, `git diff <before.sha>` and `<root>/evidence/<id>/`; you may recommend opus -> verify: `ls <root>/evidence/<id>/`.
 3. Save its report to `/tmp/verdict-<id>.md`, run `L verdict <id> <PASS|CONCERNS|BLOCKING> --report /tmp/verdict-<id>.md`, commit `<root>/evidence/<id>/` at once. CONCERNS: log them. BLOCKING: fix once, test red first, back to step 1; seal waits for a verdict on the fix close -> verify: `git log -1 -- <root>/evidence/<id>/verdict.md`.
 4. Commit exactly what close saw, run `L seal <id>`, commit `<root>/evidence/<id>/`; a change after close blocks the commit -> verify: `L check --bead <id>`.
-5. Merge one branch at a time: rebase onto main, rerun the bead's acceptance, merge `--no-ff`, close the bead in main's store. A conflict in `loom/work/store.jsonl` keeps one line per bead id; the newer status wins -> verify: `git merge-base --is-ancestor main <branch>`.
+5. Merge one branch at a time: rebase onto main, rerun the bead's acceptance, merge `--no-ff`, close the bead in main's store -> verify: `git merge-base --is-ancestor main <branch>`.
 6. After merge: `L bead close <id> --reason "merged <ref> at <sha>, evidence <root>/evidence/<id>"` and `L release <id>`. Commit these records from the main checkout (`git -C <main> ...`), not the bead's worktree -> verify: `L bead show <id>`.
 7. Run `L trace --html`; end with `Next: <command>` from `L status` (for `/loom:loom-trace`, the first `LOOSE` line's action), then the `open:` line it printed -> verify: `L status`.
 
@@ -34,5 +34,11 @@ Writes: nothing by hand under `<root>/`; the scripts write `<root>/evidence/<id>
 | a verdict, CI or guard-limit case needs its rules | `${CLAUDE_PLUGIN_ROOT}/references/close.md` |
 
 ## Example
-"close tally-2": `L close tally-2` exits 0, the verifier answers CONCERNS, you log it, run `L verdict`, `L seal`, and end `Next: /loom:loom-claim tally-3`.
+"close tally-2": the verifier answers CONCERNS, with one finding and its check. You log it and do not rework it.
+```
+L close tally-2                     -> exit 0
+L verdict tally-2 CONCERNS --report /tmp/verdict-tally-2.md; git commit loom/evidence/tally-2/
+git commit src/tally/cli.py tests/test_json.py; L seal tally-2; git commit loom/evidence/tally-2/
+Next: /loom:loom-claim tally-3
+```
 When not to use: the acceptance command still fails and you want help finding why: use the `debug` skill, then come back here.

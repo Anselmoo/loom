@@ -30,7 +30,12 @@ Turn the BRIEF's SCs and settled D-entries into REQs and small vertical beads. E
 5. Give each bead an acceptance with exactly one backticked span, the command, since `L claim` runs the first backticked span; the result text has no backticks. Run it once -> verify: it exits non-zero today
 6. Show one table: epic | bead | REQ | acceptance | depends on | group -> verify: every `depends on` cell names a bead above it
 7. Create beads only on the owner's go, or when the request said "create now" -> verify: the owner's message says so
-8. Create each bead from `assets/templates/bead.md` with `L bead new --type feature --spec-id REQ-<AREA>-NN --acceptance '<result> (\`<cmd>\`)' --paths <prefix> --description "<filled bead.md>"` -> verify: `L bead list --status open` lists each new id
+8. Create each bead from `assets/templates/bead.md` with `L bead new`, filled as in this real call -> verify: `L bead list --status open` lists each new id
+   ```
+   L bead new --title 'tally --json: one file as one object' --type feature --spec-id REQ-OUT-01 --paths src/tally/ tests/ \
+     --acceptance 'one file prints one JSON object (`pytest tests/test_json.py -k single`)' \
+     --description "$(cat /tmp/tally-1.md)"
+   ```
 9. Add each order edge with `L bead dep <later> <earlier>`, then list the order with `L bead list --order dgraph` -> verify: `L bead show <later>` lists the earlier bead
 10. Run `L trace` and fix each REQ and bead loose end (a link with no target). Then run `L trace --html` -> verify: `L trace --strict` exits 0
 
