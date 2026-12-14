@@ -18,10 +18,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+from . import overrides
 from .beads import bead_from_branch, read_bead
-from .common import LoomError, blob_of, dump_toml, head, now, run_shell, sh
+from .common import LoomError, blob_of, current_branch, dump_toml, head, now, run_shell, sh
 from .config import default_base
-from .locks import lock_problems, lock_tests, unlocked_functions
+from .locks import broken_locks, lock_problems, lock_tests, unlocked_functions
 from .scope import classify, store_item
 
 SCHEMA = "evidence/2"
@@ -201,15 +202,31 @@ def refuse_extra_close(record: dict, bead: str) -> bool:
     return True
 
 
-def refuse_unlocked_tests(repo: Path, record: dict, bead: str) -> bool:
+def override_lines(repo: Path, root: Path, record: dict) -> list[str]:
+    """One line per active paths override that covers the file of a changed or vanished lock.
+
+    An override never lifts a lock; these lines make that visible where close refuses.
+    """
+    files = sorted({key.rsplit("::", 1)[0] for key, _how in broken_locks(repo, record)})
+    branch = current_branch(repo)
+    return [
+        f"override {entry.describe()} covers {path} but does not unlock locked tests; restore the test or park"
+        for path in files
+        for entry in overrides.path_overrides(root, path, branch)
+    ]
+
+
+def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bool:
     """Print why close is refused by the test lock.
 
     Two kinds of refusal, reported together: a `test_` function in a file the acceptance or
     a criterion names has no lock (the first one is named, with the amend that locks it);
-    a locked function changed or vanished, or a named `::test_` id has no lock.
+    a locked function changed or vanished, or a named `::test_` id has no lock. An active
+    paths override covering a broken lock's file is named too: an override never lifts a lock.
 
     Args:
         repo: the repository root.
+        root: the loom root, where the overrides live.
         record: the loaded record.toml.
         bead: the bead id named in the amend and park commands.
 
@@ -220,6 +237,7 @@ def refuse_unlocked_tests(repo: Path, record: dict, bead: str) -> bool:
     problems = lock_problems(repo, record)
     if not unlocked and not problems:
         return False
+    problems += override_lines(repo, root, record)
     lines = ["loom: close refused, the acceptance test is locked, so the builder cannot weaken it:"]
     if unlocked:
         key, command = unlocked[0]
@@ -251,7 +269,7 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     from .metrics import format_lines, format_pace, record_for_close, run_lines
 
     record = load_record(root, args.bead)
-    if refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, record, args.bead):
+    if refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, root, record, args.bead):
         return 2
     measured = record_for_close(repo, root, args.bead)
     off = measured["pace"]["off_scope"]

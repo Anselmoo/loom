@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fnmatch
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,14 +43,17 @@ class Override:
         if self.branch and not fnmatch.fnmatch(branch, self.branch):
             return False
         if self.paths:
-            return rel_path is not None and any(
-                rel_path.startswith(p) or fnmatch.fnmatch(rel_path, p) for p in self.paths
-            )
+            return rel_path is not None and any(path_covers(p, rel_path) for p in self.paths)
         return bool(self.branch) or self.scope == "all"
 
     def describe(self) -> str:
         where = ", ".join(self.paths) or (f"branch {self.branch}" if self.branch else "everything")
         return f"{where} — {self.who}: {self.why} (until {self.expires})"
+
+
+def path_covers(pattern: str, rel_path: str) -> bool:
+    """True when an override path covers `rel_path`: a prefix of it, or an fnmatch glob matching it."""
+    return rel_path.startswith(pattern) or fnmatch.fnmatch(rel_path, pattern)
 
 
 def parse_expiry(text: str) -> dt.datetime | None:
@@ -105,6 +109,57 @@ def matching(root: Path, rel_path: str | None, branch: str, at: dt.datetime | No
     return None
 
 
+def path_overrides(root: Path, rel_path: str, branch: str, at: dt.datetime | None = None) -> list[Override]:
+    """Every valid, active override with non-empty `paths` that covers `rel_path` on `branch`.
+
+    Branch-only and `--all` overrides are left out: they name no file, so they never claim to
+    cover a locked test.
+    """
+    at = at or utcnow()
+    return [
+        entry
+        for entry in load(root)
+        if entry.paths and entry.active(at) and entry.who and entry.why and entry.covers(rel_path, branch)
+    ]
+
+
+def locked_keys(root: Path) -> dict[str, list[str]]:
+    """bead -> its lock keys (`file.py::test_x`), for every record under <root>/evidence with [locks].
+
+    Unreadable records are skipped; this feeds a note, never a refusal.
+    """
+    found: dict[str, list[str]] = {}
+    folder = root / "evidence"
+    for path in sorted(folder.glob("*/record.toml")) if folder.is_dir() else []:
+        try:
+            record = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        locks = record.get("locks")
+        if isinstance(locks, dict) and locks:
+            found[str(record.get("bead", path.parent.name))] = sorted(locks)
+    return found
+
+
+def lock_notes(root: Path, paths: list[str]) -> list[str]:
+    """One note per (given path, bead) where the path covers a locked test of that bead.
+
+    An override lets the guard pass edits and commits; close's test lock ignores it. The note
+    says so when the override is written, so nobody expects it to unlock a test.
+    """
+    notes = []
+    records = locked_keys(root)
+    for pattern in paths:
+        for bead, keys in records.items():
+            covered = [key for key in keys if path_covers(pattern, key.rsplit("::", 1)[0])]
+            if covered:
+                notes.append(
+                    f"loom: note: {pattern} covers locked test(s) of {bead}: {', '.join(covered)}; "
+                    "an override lets the guard pass edits and commits but does not unlock a locked test"
+                )
+    return notes
+
+
 def cmd_override(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if not (args.paths or args.branch or args.all):
         raise LoomError("scope the override: --paths P [P ...], --branch NAME, or --all")
@@ -133,4 +188,6 @@ def cmd_override(args: argparse.Namespace, repo: Path, root: Path) -> int:
     header = "# Logged overrides of the loom guard. Written by `loom.py override`; commit this file.\n"
     path.write_text(header + dump_toml({"override": items}), encoding="utf-8")
     print(f"override recorded in {path.relative_to(repo)} until {expires}; status lists it")
+    for note in lock_notes(root, list(args.paths or [])):
+        print(note, file=sys.stderr)
     return 0
