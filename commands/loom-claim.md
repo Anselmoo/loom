@@ -25,10 +25,8 @@ A bead is one unit of work with an acceptance command. To claim it marks it your
 |---|---|
 | the acceptance passes already, so claim with `--expect-pass` | claim refuses a passing acceptance, because it proves nothing; `--expect-pass` is for a behaviour kept on purpose, not a change |
 | `--predict` is a guess, so leave it out | close compares it with the files you really change, and the verifier reads the gap |
-| I will write the test after the claim, under the record | the before state then fails for a missing file, which says nothing about the bead |
 
 **Red flags**
-- `before: exit` 4 or 5, or an import error: the before failed for a reason the bead does not name
 - a claim with no `--neighbour`
 
 | when | read |
