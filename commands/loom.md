@@ -31,6 +31,7 @@ bd init --prefix <p> --skip-agents --skip-hooks
    - trivial (the diff fits in one sentence, no interface changes): a `chore` bead, claim, close; no BRIEF, REQ, D-entry or verifier. Budget 30 min, about 3 dispatches.
    - normal (a behaviour change with a runnable acceptance command): the `work-packages` skill; a D-entry only for a question the code cannot settle. Budget 2 h, about 10 dispatches.
    - one-way door (published format, public interface, data migration, someone else's work): `brainstorm`, then `/loom:loom-decide`. Budget 4 h, about 15 dispatches.
+   Before fanning out, read the fan-out table in front-door.md; offer a workflow, never start one unasked, because a workflow cannot ask the owner.
 5. Write no REQ, D-entry or bead here. Process rules (CI, branches, pins, floors) go in `<root>/STANDARD.md`: when the owner names the first one, copy `${CLAUDE_PLUGIN_ROOT}/assets/templates/STANDARD.md` there and fill that rule.
 6. Run `L trace --html`. End with `Next: <command>`, then the `open:` line the command printed -> verify: `L trace --html` prints `open:`
 

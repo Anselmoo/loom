@@ -35,6 +35,7 @@ Terms: a Q is an open question; a D-entry is one decision file; a one-way door i
 |---|---|
 | `answers =` is `suggest` or `overnight` | `${CLAUDE_PLUGIN_ROOT}/references/decide.md` |
 | a D-entry field or link is unclear | `${CLAUDE_PLUGIN_ROOT}/references/formats.md` |
+| 5 or more new D-entries to classify | the fan-out table in `${CLAUDE_PLUGIN_ROOT}/references/front-door.md` |
 ## Example
 ```
 /loom:loom-decide OUT        (tally's JSON output, two open questions)
