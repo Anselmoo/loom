@@ -40,6 +40,7 @@ Reasoning read first decides what you look for, and you then find what it told y
 | the entry sets a CI, branch or pin rule | object: it belongs in `<root>/STANDARD.md` |
 
 Every objection carries a check: a command or a `file:line`, and the result that confirms or refutes it.
+The check reads the quoted line or the fact the risk rests on, not the alternative you propose.
 You have no shell, so the owner or /loom:loom-decide runs the command; you name it exactly.
 An objection nobody can decide hands the doubt back to the owner without a way to settle it.
 
@@ -68,7 +69,7 @@ Write the risk as a sentence a non-programmer can follow, and the alternative as
 | D-NNN | <quoted field line> | <observable risk> | <one field line to write instead> | <command or file:line> — confirms if <result>; refutes if <result> |
 D-NNN: accept | accept with changes | do not accept
 ```
-With no objection, write `no objections` and the accept lines. Writes: nothing. /loom:loom-decide stores each row as a `- review:` line.
+A two-way entry in a mixed cluster gets no row and the line `D-NNN: accept`, because a test settles it. With no objection, write `no objections` and the accept lines. Writes: nothing. /loom:loom-decide stores each row as a `- review:` line.
 
 ## Example
 Dispatched on D-001 "tally's JSON keys `lines`, `words`, `bytes`, fixed from 1.0", one-way. You read D-001, the confirmed entries and Q-01 first.
