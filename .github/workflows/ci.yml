@@ -2,6 +2,8 @@
 # - pushes to main and pull requests: lint, types, tests on Python 3.12 to 3.15, plugin validation,
 #   and the chain gate run against the complete fixture chain in scripts/tests/fixtures
 # - nightly and on demand: `tox -e mutation`, every mutant of scripts/loomlib against the floor
+# - pushes to main after tox: release-on-merge releases a merged pull request labelled release:*
+# - v* tags: the GitHub release of a tag pushed by hand
 name: ci
 on:
   push:
@@ -16,8 +18,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # one group per pull request ref; any other run gets its own per ref and commit, never replaced
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  # never cancel a push run: a cancelled run on a main commit would skip or interrupt its release
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tox:
@@ -47,6 +51,48 @@ jobs:
       - run: uv tool install tox --with tox-uv
       - name: mutation score against the floor
         run: tox -e mutation
+
+  # Release on merge: for a push to main whose commit is a merged pull request labelled
+  # release:patch, release:minor or release:major, release.py raises the version, adds a CHANGELOG
+  # section built from the pull request, commits on top of the tested commit, pushes main and tag
+  # vX.Y.Z atomically (it fails, and nothing ships, when main moved) and creates the GitHub release.
+  # A push made with GITHUB_TOKEN starts no workflow, so the bump commit starts no new ci run, and
+  # the tag job `release` below does not run for that tag. The bump commit has no pull request, so
+  # find-pr would find nothing for it anyway. A v* tag pushed by hand still releases through
+  # `release`.
+  release-on-merge:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: tox
+    runs-on: ubuntu-latest
+    # one release at a time; a pending one replaced by a newer push is missed, never wrong
+    concurrency:
+      group: release-on-merge
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Find the merged pull request and its release label
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/release.py find-pr
+      - name: Bump version, changelog, tag and release
+        if: steps.pr.outputs.part != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # through the environment, never inlined into run: pull request authors control this text
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
+          PR_BODY: ${{ steps.pr.outputs.body }}
+          LABELS: ${{ steps.pr.outputs.labels }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .github/scripts/release.py
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
