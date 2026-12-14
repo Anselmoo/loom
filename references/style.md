@@ -4,6 +4,8 @@ Write every skill, command and agent to this guide. Check a file with
 `python3 scripts/style_check.py <path>` and its length with `--length`. Each problem prints as
 `<path>:<line>: <rule>: <detail>`. The rule name in that line is the heading here.
 
+Contents: [Voice](#voice) · [long-sentence](#long-sentence) · [banned-word](#banned-word) · [glossary](#glossary) · [when-not-to-use](#when-not-to-use) · [worked-example](#worked-example) · [length](#length) · [form](#form) · [code-fence](#code-fence) · [agents](#agents) · [Modal verbs](#modal-verbs) · [Scope of the check](#scope-of-the-check) · [running-example](#running-example) · [generic](#generic) · [Example](#example)
+
 ## Voice
 - Write to the agent in the second person and the imperative: "Run the check", not "The check is run".
 - Use plain English. Prefer a short common word to a long rare one.

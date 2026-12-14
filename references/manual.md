@@ -2,6 +2,8 @@
 
 The details behind the README: how loom proves a result, metrics, parallel work, safety, words and layout.
 
+Contents: [Requirements](#requirements) · [The path](#the-path) · [How it proves the result](#how-it-proves-the-result) · [Run metrics](#run-metrics) · [Parallel beads](#parallel-beads) · [Safety](#safety) · [Words you will see](#words-you-will-see) · [Layout](#layout) · [Develop](#develop)
+
 ## Requirements
 
 - Claude Code with plugin support (checked with 2.1.346).
