@@ -28,7 +28,7 @@ from .common import changed_files, sh
 from .config import settings
 from .locks import named_files, record_commands
 
-EXPORT = ("work", "beads.jsonl")  # the tracker export `close` refreshes, relative to the root
+EXPORT = ("work", "beads.jsonl")  # mirrors evidence.refresh_bead_export; scope cannot import evidence
 
 
 @dataclass(frozen=True)

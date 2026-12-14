@@ -205,3 +205,13 @@ def test_two_tracking_refs_without_origin_are_refused(repo: Path, tmp_path_facto
         config.default_base(repo)
     message = str(refused.value)
     assert "mirror/main" in message and "upstream/main" in message and "[tool.loom] base" in message
+
+
+def test_remote_head_on_a_non_main_branch_wins_over_its_main(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    add_remote(repo, "upstream", tmp_path_factory, head=False)
+    git(repo, "push", "-q", "upstream", "main:develop")
+    git(repo, "fetch", "-q", "upstream")
+    git(repo, "remote", "set-head", "upstream", "develop")
+    assert config.default_base(repo) == "upstream/develop"

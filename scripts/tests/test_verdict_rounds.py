@@ -103,6 +103,22 @@ def test_blocking_then_second_close_then_pass_seals(repo: Path, tmp_path: Path) 
     assert [v["value"] for v in record(repo)["verdicts"]] == ["BLOCKING"]
 
 
+def test_three_closes_keep_the_first_two_verdicts_in_order(repo: Path, tmp_path: Path) -> None:
+    claimed_and_closed(repo)
+    assert verdict(tmp_path, "BLOCKING") == 0
+    first_at = record(repo)["after"]["at"]
+    assert loom.main(["close", BEAD]) == 0
+    assert verdict(tmp_path, "CONCERNS") == 0
+    second_at = record(repo)["after"]["at"]
+    assert loom.main(["park", BEAD, "--reason", "owner decides"]) == 0
+    assert loom.main(["claim", BEAD]) == 0
+    assert loom.main(["close", BEAD]) == 0
+    assert verdict(tmp_path, "PASS") == 0
+    rec = record(repo)
+    assert [(v["value"], v["after_at"]) for v in rec["verdicts"]] == [("BLOCKING", first_at), ("CONCERNS", second_at)]
+    assert rec["verdict"]["value"] == "PASS"
+
+
 def test_second_verdict_on_the_same_close_exits_2(repo: Path, tmp_path: Path) -> None:
     claimed_and_closed(repo)
     assert verdict(tmp_path, "PASS") == 0

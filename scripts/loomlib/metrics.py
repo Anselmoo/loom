@@ -32,7 +32,7 @@ DEFAULTS: dict[str, list[str]] = {
     "code": ["scripts/"],
     "tests": ["scripts/tests/"],
     "prose": ["skills/", "commands/", "agents/", "references/", "assets/"],
-    "records": ["loom/"],  # replaced by the actual loom root's prefix, see categories
+    "records": ["loom/"],  # the default root; categories() swaps in the configured root
 }
 LABEL_WIDTH = 7  # "lines  ", "run    ", "pace   "
 
