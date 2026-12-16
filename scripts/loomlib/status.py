@@ -133,7 +133,7 @@ def next_command(repo: Path, root: Path) -> str:
 
     g = build(repo, root)
     kinds = {end["kind"] for end in g.loose}
-    if "question-unanswered" in kinds:
+    if "question-unanswered" in kinds or "decision-review-open" in kinds:
         return "/loom:loom-decide"
     if kinds:
         return TRACE_HINT

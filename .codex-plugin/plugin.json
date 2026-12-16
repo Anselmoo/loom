@@ -1,0 +1,13 @@
+{
+  "name": "loom",
+  "version": "0.2.0",
+  "description": "Decide before you build: turns open questions into written decisions, then works one task at a time, each closed by a test that failed before and passes after. Hooks act only in repos with a .loom.toml; local only, no network calls.",
+  "author": {
+    "name": "Anselm Hahn"
+  },
+  "homepage": "https://github.com/Anselmoo/loom",
+  "repository": "https://github.com/Anselmoo/loom",
+  "license": "MIT",
+  "skills": "./codex/skills/",
+  "hooks": "./hooks/codex.json"
+}

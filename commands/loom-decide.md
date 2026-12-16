@@ -8,7 +8,8 @@ Terms: a Q is an open question; a D-entry is one decision file; a one-way door i
 | condition | action |
 |---|---|
 | `answers =` in the `settings:` line of `L status` reads `suggest` or `overnight` | follow references/decide.md; `overnight` ends with `L morning` |
-| the code or a `mode: confirmed` D-entry already answers the question | drop it; cite that entry |
+| the code or a confirmed D-entry with no open review already answers the question | drop it; cite that entry |
+| a confirmed D-entry has `decision-review-open` | show the amended text to the owner; ask for approval |
 | `answers =` reads `ask` and the door is one-way, unknown or missing | ask the owner once, proposal first, with the native multiple-choice prompt |
 | the door is two-way and a test in the work settles it | decide it as `mode: provisional` with that test; no critic |
 | three or more options or criteria | fill `decision-table.md` or `options-matrix.md` from `${CLAUDE_PLUGIN_ROOT}/assets/templates/` |
@@ -18,7 +19,8 @@ Terms: a Q is an open question; a D-entry is one decision file; a one-way door i
    Give the critic the D-entry paths and the confirmed entries they could contradict, and nothing of your own reasoning.
    It reads the files first; your reasons would decide what it looks for.
 4. Write each objection row into the D-entry it names as `- review: <objection> -> <accepted|rejected|open>`. Keep the row's check in `<objection>`, so the owner can settle it -> verify: `grep -c '^- review:' <root>/decisions/D-NNN.md`
-5. Name each REQ the decision settles. End with `Next: <command>` (the action /loom:loom-status gives the first `LOOSE` line, else `/loom:loom-claim <id>`), then the `open:` line the command printed -> verify: `L questions --force`
+5. After the owner explicitly accepts the final text, run `L decision-confirm <D-id> --by <owner>`. Do not write a review hash for an unconfirmed entry.
+6. Name each REQ the decision settles. End with `Next: <command>` (the action /loom:loom-status gives the first `LOOSE` line, else `/loom:loom-claim <id>`), then the `open:` line the command printed -> verify: `L questions --force`
 ## Red flags
 - a file under `<root>/reports/` other than `QUESTIONS.html` and `MORNING.html`
 - `parents: —` on a D-entry that extends or overrides another

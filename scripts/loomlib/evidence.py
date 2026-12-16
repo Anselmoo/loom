@@ -289,6 +289,12 @@ def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bo
         ]
     if problems:
         lines += [f"  {problem}" for problem in problems]
+        for path in sorted({key.rsplit("::", 1)[0] for key, _ in broken_locks(repo, record)}):
+            sibling = str(Path(path).with_name(Path(path).stem + "_extra.py"))
+            lines.append(
+                f"  restore the locked function(s) in {path} to their original source; "
+                f"put additional cases in {sibling} and lock them with amend while they fail"
+            )
         lines.append(f"  restore the locked tests, or park: /loom:loom-close park {bead} <reason>")
     print("\n".join(lines), file=sys.stderr)
     return True

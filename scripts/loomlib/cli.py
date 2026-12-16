@@ -20,6 +20,8 @@ from .overrides import cmd_override
 from .pages import cmd_clusters, cmd_morning, cmd_questions
 from .pm import cmd_pm_check, cmd_pm_new
 from .progress import cmd_statusline
+from .resume import cmd_checkpoint, cmd_resume
+from .review import cmd_confirm, cmd_snapshot, cmd_snapshot_compare
 from .setup import cmd_setup
 from .status import cmd_status
 from .trace import cmd_trace
@@ -215,6 +217,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("morning", help="write <root>/reports/MORNING.html: the overnight decisions to review")
     p.set_defaults(func=cmd_morning)
+
+    p = sub.add_parser("checkpoint", help="save the active bead's local recovery checkpoint")
+    p.set_defaults(func=cmd_checkpoint)
+    p = sub.add_parser("resume", help="inspect the current bead and recovery checkpoint without running acceptance")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_resume)
+
+    p = sub.add_parser("decision-confirm", help="bind owner confirmation to the current decision text")
+    p.add_argument("decision")
+    p.add_argument("--by", required=True)
+    p.set_defaults(func=cmd_confirm)
+
+    p = sub.add_parser("review-snapshot", help="capture the current tree before a verifier round")
+    p.set_defaults(func=cmd_snapshot)
+
+    p = sub.add_parser("review-compare", help="check whether a verifier round saw a stable tree")
+    p.add_argument("snapshot")
+    p.set_defaults(func=cmd_snapshot_compare)
 
     p = sub.add_parser("setup", help="loom section in CLAUDE.md/AGENTS.md, PRIME.md, bd init advice")
     p.add_argument("--statusline", action="store_true", help="print the settings.json statusLine snippet only")

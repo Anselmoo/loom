@@ -72,6 +72,11 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str =
     if dec is None:
         verdict.gaps.append(f"{d_id} ({why}) does not exist: write it with /loom:loom-decide")
         return
+    if dec.get("review status") == "open":
+        verdict.gaps.append(
+            f"{d_id} ({why}) changed after confirmation; the owner runs decision-confirm {d_id} --by <name>"
+        )
+        return
     if confirmed(dec, owner):
         return
     if one_way(dec):

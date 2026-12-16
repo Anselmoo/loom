@@ -33,7 +33,8 @@ def _too_old() -> None:
     if event in ("session-start", "user-prompt-submit"):
         print(msg)  # plain stdout becomes context for both events
         sys.exit(0)
-    if os.environ.get("CLAUDE_PLUGIN_OPTION_ENFORCE", "").strip().lower() == "block":
+    enforce = os.environ.get("LOOM_OPTION_ENFORCE") or os.environ.get("CLAUDE_PLUGIN_OPTION_ENFORCE", "")
+    if enforce.strip().lower() == "block":
         print(msg, file=sys.stderr)  # block mode fails closed
         sys.exit(2)
     print(json.dumps({"systemMessage": f"[warn] {msg}"}))

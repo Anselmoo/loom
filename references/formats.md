@@ -131,3 +131,9 @@ The owner answers Q-01 of the tally Brief, "Are the JSON key names a public inte
 ```
 
 When not to use: to run a question round; read `references/decide.md` and run /loom:loom-decide.
+
+### Review and recovery (additive)
+
+A D-entry may carry `- review hash: <SHA-256>` from `decision-confirm`. Trace reports
+`decision-review-open` when reviewed text changes; claim refuses affected decisions.
+Local recovery checkpoints live at `<root>/.state/checkpoints/` and are not evidence.

@@ -2,7 +2,7 @@
 
 ![loom: question, decision, task, proof](assets/readme-banner.webp)
 
-A Claude Code plugin that makes the agent decide before it builds.
+A coding-agent plugin that makes the agent decide before it builds. Claude Code is the original host; an initial [Codex adapter](references/codex.md) is also included.
 
 loom turns open questions into written decisions (`D-001`, `D-002`, ...), each with the
 alternatives it rejected and the condition that would reverse it. Work then starts from a

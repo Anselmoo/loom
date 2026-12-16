@@ -151,3 +151,25 @@ tox -e mutation              # every mutant (nightly in CI); tox -e eval calls a
 The process rules a repo can adopt are in `assets/templates/STANDARD.md`.
 
 No third-party code: TRACE.html draws its graphs with its own script, so it works offline.
+
+## Codex and recovery
+
+Loom's shared Python CLI and repository format are unchanged. The Codex compatibility
+manifest is `.codex-plugin/plugin.json`; it selects `hooks/codex.json` and the Codex
+workflow skill. The latter routes to the existing skill, command and reviewer text, with
+the plugin path and host tool names adapted. See [Codex setup](codex.md) for installation
+and verification.
+
+- Configure `generated = ["docs/tree.txt"]` in the repo's loom settings for generated
+  outputs. They go to `outside_files`, even if committed. Watched paths, named Python test inputs and predicted
+  evidence inputs and files under the loom root remain covered. Do not use this for source
+  or other inputs that affect an acceptance command.
+- The store reader and commit guard reject merge conflict markers with line numbers.
+- The verifier captures a read-only tree snapshot. An interrupted review gets no verdict,
+  does not consume a close, and is retried on a stable worktree.
+- An owner-confirmed decision can carry a review hash. Run
+  `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval of its final text.
+  Changed entries surface as `decision-review-open` and block claims that depend on them.
+- `loom.py checkpoint` writes a local checkpoint for the active claim. `loom.py resume`
+  derives the next action from the current sealed claim, evidence and Git state, not a
+  transcript. It does not run acceptance, change a claim, or create a verdict.

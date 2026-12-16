@@ -23,6 +23,35 @@ def sh(cmd: list[str], cwd: Path, check: bool = True) -> str:
     return out.stdout.strip()
 
 
+def conflict_marker_lines(text: str) -> list[int]:
+    """Git's standard and diff3 conflict markers, including a non-default marker width."""
+    marker = re.compile(r"^(?:<{7,}|\|{7,}|={7,}|>{7,})(?:\s.*)?$")
+    return [number for number, line in enumerate(text.splitlines(), 1) if marker.fullmatch(line.lstrip())]
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """Read a complete JSONL store, rejecting a broken merge with file and line numbers."""
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8")
+    conflicts = conflict_marker_lines(text)
+    if conflicts:
+        lines = ", ".join(map(str, conflicts))
+        raise LoomError(f"{path}: unresolved Git conflict markers at lines {lines}; resolve the merge first")
+    items = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise LoomError(f"{path}:{number}: invalid JSONL: {error.msg}") from error
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"]:
+            raise LoomError(f"{path}:{number}: store entry needs a non-empty string id")
+        items.append(item)
+    return items
+
+
 def repo_root(start: Path) -> Path:
     return Path(sh(["git", "rev-parse", "--show-toplevel"], start))
 
