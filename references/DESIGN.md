@@ -85,20 +85,24 @@ It asks what needs a person now, where the requirements are, and how records mov
   - Waiting requirements and every other loose end fold into one "Also open, not urgent" line with their commands.
 - "Where the requirements are": above 60 requirements, a segmented bar shows done, in progress, waiting, deferred and broken.
   Each segment is at least 4 px wide, has a pattern as well as a colour, and is labelled when wide enough. Up to 60, the strip shows one tile per requirement.
-- The five counts under it are the legend and the table filter. Each shows its change since the last report, and one sentence says what changed.
+- The five counts under it are the legend and the table filter; a click on a bar segment filters the same way. Each count shows its change since the last report, and one sentence says what changed.
 - Changes since the last report come from `<root>/reports/.trace-counts.json`. `trace --html` writes it beside TRACE.html after reading the previous one.
   It holds the time, the count per state and one key per Needs-you item. A new item gets a "new since <date>" mark; a first report says so instead.
-- One chain per goal, the first missing link marked "next step here", or "broken here" when it holds a missing id or failing evidence. Every dot has a tooltip.
+- One chain per goal, the first missing link marked "next step here", or "broken here" when it holds a missing id or failing evidence.
+  Every dot has a tooltip; a click on a dot opens that step's first record under "One record".
 - "How records flow from stage to stage": questions, decisions, requirements and beads, each split by state, with bands for the links between them.
   Hover gives the counts ("118 of 241 decisions (cited by a requirement) → 104 of 124 requirements (done)"). Selecting a block filters the table.
   The keyboard route is the select "Show in the requirements table", so the figure has no tab stop.
+  Each option says how many requirements it lists.
+  The caption counts the requirements a missing id breaks apart from those broken by failing evidence.
 - Lineage: "One record" is the default. It opens at the first Needs-you referrer and draws at most 7 records per stage.
   A picker and the chain as a list by stage go with it.
   "All records" draws every id in four columns: hover previews a chain, selecting keeps it lit. Labels show for every sixth record and for missing ids.
   Both drawings are `role=img` without tab stops, and neither is in the DOM until asked. The picker and the roving chain list are the keyboard route.
 - "How long requirements take": open requirements oldest first (15 shown, the rest on request), a lead-time histogram and the ten slowest done.
 - Requirements table: rows not done first, broken first; done rows hidden until a filter asks for them. It has a text filter, a state column and a mini graph per row.
-  The mini graph is solid when linked, dashed red for a missing id, dashed grey when a bead is expected but not there yet. Ids show once per cell.
+  The mini graph is solid when linked, dashed red for a missing id, dashed grey when a bead is expected but not there yet.
+  Missing ids take the three source places first, and "+2 more, 1 missing" counts any that still do not fit. Ids show once per cell.
   Hovering or focusing a chip lights the same id in its row and in the lineage.
 - Tab stops stay bounded, about 30 by default at any size. There is one per id group (arrow keys move inside it).
   Add five counts, one select, the lineage controls, and the table's filter, region and chips.

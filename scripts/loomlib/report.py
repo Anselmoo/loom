@@ -145,8 +145,6 @@ def frame(
     return FRAME_SLOT.sub(lambda m: slots.get(m.group(1) or m.group(2), m.group(0)), template)
 
 
-# ---------------------------------------------------------------- TRACE
-
 COUNTS_FILE = ".trace-counts.json"
 TRACE_SOURCES = "field lines, work packages and evidence records"
 STRIP_MAX = 60
@@ -247,6 +245,7 @@ QUIET = {
 
 
 def _esc(text: object) -> str:
+    """Text made safe for HTML content and attribute values."""
     return html.escape(str(text))
 
 
@@ -261,15 +260,13 @@ def _sign(n: int) -> str:
 
 
 def _natural(ident: str) -> list:
+    """Sort key that orders the numbers inside an id by value: tally-2 before tally-10."""
     return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", ident)]
 
 
 def stamp(at: str) -> str:
     """`2026-12-14T09:12:00Z` as `2026-12-14 09:12`."""
     return at[:16].replace("T", " ")
-
-
-# ---- counts since the last report
 
 
 def need_keys(data: dict) -> list[str]:
@@ -304,9 +301,6 @@ def read_counts(path: Path) -> dict | None:
     return stored
 
 
-# ---- one index of every record, for chips, pills and tooltips
-
-
 class Index:
     """Records by id from the lineage data: stage, title, state key and the ids each comes from."""
 
@@ -315,14 +309,17 @@ class Index:
         self.missing: dict[str, list[str]] = lineage["missing"]
 
     def title(self, ident: str) -> str:
+        """The record's plain title, or what kind of record a missing id would be."""
         if ident in self.rec:
             return self.rec[ident][1]
         return f"missing: no {TYPES.get(ident.split('-')[0], 'record')} has this id"
 
     def word(self, ident: str) -> str:
+        """The record's state word, as `state_word` gives it."""
         return state_word(self.rec, ident)
 
     def tip(self, ident: str) -> str:
+        """The tooltip of a chip or pill: id, plain title and state word."""
         return f"{ident} · {self.title(ident)} · {self.word(ident)}"
 
     def chip(self, ident: str, *, first: bool = False) -> str:
@@ -340,6 +337,7 @@ class Index:
         )
 
     def chips(self, ids: list[str], first: bool = False) -> str:
+        """Chips for the ids in order; with `first`, the first chip carries the group's tab stop."""
         return "".join(self.chip(i, first=first and k == 0) for k, i in enumerate(ids))
 
 
@@ -349,10 +347,10 @@ def state_word(rec: dict, ident: str) -> str:
         return "missing"
     kind, _title, state = rec[ident][:3]
     if kind == 2:
-        return WORD.get(state, state)
+        return str(WORD.get(state, state))
     if kind == 3:
-        return EV.get(state, EV["open"])[1]
-    return OTHER.get(state, state)
+        return str(EV.get(state, EV["open"])[1])
+    return str(OTHER.get(state, state))
 
 
 def copy_cmd(cmd: str) -> str:
@@ -364,19 +362,19 @@ def copy_cmd(cmd: str) -> str:
     )
 
 
-# ---- needs you
-
-
 def failing_beads(data: dict) -> list[str]:
+    """Work packages whose evidence record fails its after state, in natural id order."""
     ends = [e for e in data["loose_ends"] if e["kind"] == "evidence-not-passing" and e.get("state") == "failed"]
     return sorted({e["id"] for e in ends}, key=_natural)
 
 
 def _new_mark(n: int, date: str) -> str:
+    """The "new since <date>" mark, with the count when more than one item is new; empty for none."""
     return f'<span class="new">{f"{n} " if n > 1 else ""}new since {_esc(date)}</span>' if n else ""
 
 
 def _ref_kinds(refs: list[str], kind_of: dict[str, int]) -> str:
+    """How many referrers of each stage, requirements first: "35 requirements, 26 decisions"."""
     parts = []
     for k in (2, 1, 3, 0):
         n = sum(1 for r in refs if kind_of.get(r, 0) == k)
@@ -385,7 +383,7 @@ def _ref_kinds(refs: list[str], kind_of: dict[str, int]) -> str:
     return ", ".join(parts)
 
 
-def _fold_rows(rows: list[str], ul_id: str, more: str) -> str:
+def fold_rows(rows: list[str], ul_id: str, more: str) -> str:
     """The first SHOWN_ROWS rows, the rest under one "Show n more …" fold."""
     shown, rest = rows[:SHOWN_ROWS], rows[SHOWN_ROWS:]
     out = f'<ul class="rows" id="{ul_id}">{"".join(shown)}</ul>'
@@ -469,7 +467,7 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
             f'{len(targets)}</span><div><h3 id="g-missing">{_count(len(targets), "missing record")}</h3><p>'
             f"{_count(ref_total, 'reference points', 'references point')} to {'an id' if len(targets) == 1 else 'ids'} "
             "that no record defines. Write the record, or point the references to one that exists.</p></div></div>"
-            f"{_fold_rows(rows, 'rows-missing', 'missing records')}</section>"
+            f"{fold_rows(rows, 'rows-missing', 'missing records')}</section>"
         )
     if failing:
         rows = [failing_row(ix, b, fresh(f"fail|{b}"), since) for b in failing]
@@ -478,7 +476,7 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
             f'{len(failing)}</span><div><h3 id="g-fail">'
             f"{_count(len(failing), 'failing evidence', 'failing evidence records')}</h3><p>A work package whose "
             "acceptance command no longer passes. Rerun close after the fix.</p></div></div>"
-            f"{_fold_rows(rows, 'rows-failing', 'failing evidence records')}</section>"
+            f"{fold_rows(rows, 'rows-failing', 'failing evidence records')}</section>"
         )
     cards += quiet_html(data)
     return line, cards
@@ -509,9 +507,6 @@ def quiet_html(data: dict) -> str:
     )
 
 
-# ---- where the requirements are
-
-
 def overview_html(rows: list[dict], counts: dict[str, int], previous: dict | None) -> str:
     """The segmented bar (more than 60 requirements) or the strip, the five state counts and the change since."""
     total = sum(counts.values())
@@ -534,7 +529,7 @@ def overview_html(rows: list[dict], counts: dict[str, int], previous: dict | Non
                 tip += f". Pick “{WORD[k]}” below to list them."
                 label = f"<em>{WORD[k]} {counts[k]}</em>" if counts[k] / total > 0.12 else ""
                 spans.append(
-                    f'<span class="s-{k}" style="--n:{counts[k]}" aria-hidden="true" '
+                    f'<span class="s-{k}" data-state="{k}" style="--n:{counts[k]}" aria-hidden="true" '
                     f'data-tip="{_esc(tip)}">{label}</span>'
                 )
         top = f'<div class="segbar" role="img" aria-label="{_esc(sentence)}">{"".join(spans)}</div>'
@@ -573,6 +568,7 @@ def overview_html(rows: list[dict], counts: dict[str, int], previous: dict | Non
 
 
 def stages_html(stages: list) -> str:
+    """The four stage tiles: "n of m" in words and a bar, or "none yet" when the stage is empty."""
     out = []
     for name, done, total, said in stages:
         body = (
@@ -583,9 +579,6 @@ def stages_html(stages: list) -> str:
         )
         out.append(f'<div class="stage"><b>{_esc(name)}</b>{body}</div>')
     return "".join(out)
-
-
-# ---- one chain per goal
 
 
 def chains_html(chains: list[dict]) -> str:
@@ -608,7 +601,8 @@ def chains_html(chains: list[dict]) -> str:
             listed = f"{len(ids)} ({', '.join(ids[:5])}{', …' if len(ids) > 5 else ''})" if ids else "none"
             said = "done" if done else ("broken here" if broken else "next step here") if here else "waiting"
             g += (
-                f'<circle data-tip="{_esc(f"{c['sc']} · {step['stage']}: {listed} · {said}")}" cx="{x:g}" cy="34" '
+                f'<circle data-pick="{_esc(ids[0]) if ids else ""}" '
+                f'data-tip="{_esc(f"{c['sc']} · {step['stage']}: {listed} · {said}")}" cx="{x:g}" cy="34" '
                 f'r="{13 if here else 10}" style="fill:{col}{";stroke:var(--ink);stroke-width:2.5" if here else ""}"/>'
             )
             if done:
@@ -630,18 +624,31 @@ def chains_html(chains: list[dict]) -> str:
     return "".join(out)
 
 
-# ---- flow between stages
-
-
-def flow_html(columns: list[dict], bands: list[dict], counts: dict[str, int]) -> tuple[str, str]:
+def flow_html(
+    columns: list[dict], bands: list[dict], counts: dict[str, int], rows: list[dict], keys: dict[str, list[str]]
+) -> tuple[str, str]:
     """The flow figure (four columns split by state, bands between them) and the select's options.
 
     Block heights follow the record count; a band's height at each end is its share of the block.
     Blocks that filter the table carry `data-flow`; every block and band carries its counts as a tooltip.
+    Each option of the select says how many requirements its filter lists. The caption counts the
+    requirements a missing id breaks apart from those broken by failing evidence.
+
+    Args:
+        columns (list[dict]): `flow.flow_columns`.
+        bands (list[dict]): `flow.flow_bands`.
+        counts (dict[str, int]): requirements per state.
+        rows (list[dict]): the matrix rows, each with its `missing` ids.
+        keys (dict[str, list[str]]): `flow.filter_keys`, the blocks each requirement belongs to.
+
+    Returns:
+        tuple[str, str]: the figure (or a "no records" line) and the options of the select.
     """
     filters = [s for col in columns for s in col["segs"] if s["key"] in LABELS and s["items"]]
+    listed = {s["key"]: sum(1 for k in keys.values() if s["key"] in k) for s in filters}
     pick = '<option value="">Rows not done (default)</option>' + "".join(
-        f'<option value="{_esc(s["key"])}">{_esc(col["stage"])}: {_esc(s["word"])} ({len(s["items"])})</option>'
+        f'<option value="{_esc(s["key"])}">{_esc(col["stage"])}: {_esc(s["word"])} → '
+        f"{_count(listed[s['key']], 'requirement')}</option>"
         for col in columns
         for s in col["segs"]
         if s["key"] in LABELS and s["items"]
@@ -723,13 +730,18 @@ def flow_html(columns: list[dict], bands: list[dict], counts: dict[str, int]) ->
                 f"{_esc(s['word'])} {n}</text>"
             )
     seg = {s["key"]: s["items"] for col in columns for s in col["segs"]}
-    lost = len(seg.get("q-missing", [])) + len(seg.get("d-missing", []))
+    by_missing = sum(1 for r in rows if r.get("missing"))
+    other = counts.get("broken", 0) - by_missing
+    broken = ""
+    if by_missing:
+        broken = f" {_count(by_missing, 'requirement points', 'requirements point')} to a missing id"
+        broken += f"; {other} more {'is' if other == 1 else 'are'} broken by failing evidence." if other else "."
+    elif other:
+        broken = f" {_count(other, 'requirement is', 'requirements are')} broken by failing evidence."
     caption = (
         f"{len(seg.get('d-cited', []))} of {totals[1]} decisions are cited by a requirement; "
         f"{counts.get('done', 0)} of {totals[2]} requirements are done; {len(seg.get('wp-pass', []))} of {totals[3]} "
-        f"work packages pass."
-        + (f" {_count(lost, 'missing id')} feed {counts.get('broken', 0)} broken requirements." if lost else "")
-        + " The table below lists any block you pick."
+        f"work packages pass.{broken} The table below lists any block you pick."
     )
     figure = (
         f'<figure><svg id="sankey" role="img" aria-labelledby="sankey-cap" viewBox="0 0 {width} '
@@ -739,10 +751,8 @@ def flow_html(columns: list[dict], bands: list[dict], counts: dict[str, int]) ->
     return figure, pick
 
 
-# ---- how long requirements take
-
-
 def _lt_row(row: dict, max_days: int, note: str, *, fold: bool = False) -> str:
+    """One lead-time row: title and id, a bar scaled to the longest lead time, days and state; hidden when folded."""
     days = row["days"]
     if row["end"]:
         tip = f"{row['req']}: first decision {row['start']}, passing {row['end']}, {days} days"
@@ -798,7 +808,8 @@ def lead_html(lead: list[dict], undated: int) -> dict[str, str]:
         tick = f"{lo}+" if hi is None else f"{lo}–{hi}"
         g += (
             f'<rect x="{x + 4:g}" y="{height - 30 - h}" width="{bw - 8:g}" height="{max(h, 1)}" rx="3" '
-            f'style="fill:{"var(--risk-m)" if lo > 21 else "var(--take)"}" data-tip="{n} done requirements took '
+            f'style="fill:{"var(--risk-m)" if lo > 21 else "var(--take)"}" '
+            f'data-tip="{_count(n, "done requirement")} took '
             f'{span}"/>'
             f'<text x="{x + bw / 2:g}" y="{height - 34 - h}" text-anchor="middle">{n}</text>'
             f'<text class="sub" x="{x + bw / 2:g}" y="{height - 12}" text-anchor="middle">{tick} d</text>'
@@ -816,28 +827,25 @@ def lead_html(lead: list[dict], undated: int) -> dict[str, str]:
     return {"OPEN": items, "OPEN_MORE": more, "HIST": figure, "SLOW": slow}
 
 
-# ---- requirements table
-
-
 def shown_sources(ups: list[str], known: set[str] | dict, limit: int = 3) -> list[str]:
-    """Up to `limit` sources in their own order, missing ids first in line for a place."""
-    missing = [u for u in ups if u not in known][:limit]
-    rest = [u for u in ups if u in known][: limit - len(missing)]
-    keep = set(missing) | set(rest)
-    return [u for u in ups if u in keep]
+    """Up to `limit` sources: missing ids first, then the others, each group in its own order."""
+    missing = [u for u in ups if u not in known]
+    return (missing + [u for u in ups if u in known])[:limit]
 
 
 def mini_edges(ups: list[str], beads: list[str], known: set[str] | dict) -> list[tuple[str, str | None, str]]:
     """The edges of a row's mini graph, at most three sources and three work packages.
 
-    The three sources shown keep every missing id there is room for, so a break never hides
-    behind "+n more".
+    Missing ids take the three source places first, so a break hides behind "+n more" only when
+    there are more than three, and the overflow label then counts the hidden missing ones.
 
     Returns:
         list[tuple[str, str | None, str]]: `(source, "REQ", linked|missing)` per source, then
         `("REQ", bead, "linked")` per work package, or `("REQ", None, "expected")` when there is none.
     """
-    edges = [(u, "REQ", "linked" if u in known else "missing") for u in shown_sources(ups, known)]
+    edges: list[tuple[str, str | None, str]] = [
+        (u, "REQ", "linked" if u in known else "missing") for u in shown_sources(ups, known)
+    ]
     if beads:
         return edges + [("REQ", b, "linked") for b in beads[:3]]
     return [*edges, ("REQ", None, "expected")]
@@ -847,6 +855,7 @@ def mini_svg(req: str, ups: list[str], beads: list[str], deferred: bool, rec: di
     """The handbook mini graph of one requirement: sources, the requirement, its work packages.
 
     Solid = linked, dashed red = a missing id (a real break), dashed grey = expected, not there yet.
+    Pill strokes come from `pl-*` classes, not inline styles, so the hover highlight can recolour them.
     """
     left, right = shown_sources(ups, rec), beads[:3]
     rows = max(len(left), len(right), 1) + (1 if len(ups) > 3 or len(beads) > 3 else 0)
@@ -857,12 +866,13 @@ def mini_svg(req: str, ups: list[str], beads: list[str], deferred: bool, rec: di
         return rec[i][1] if i in rec else "missing"
 
     def pill(i: str, x: float, y: float, fill: str, stroke: str, ink: str, dash: bool) -> str:
+        """One pill: `stroke` names its `pl-*` class (line, miss, take, keep, err, ink)."""
         tip = f"{i} · {title(i)} · {state_word(rec, i)}"
         label = i if len(i) <= 11 else i[:10] + "…"
         dashed = ' stroke-dasharray="3 2"' if dash else ""
         return (
             f'<g class="pill" data-id="{_esc(i)}" data-tip="{_esc(tip)}"><rect x="{x:g}" y="{y - 8:g}" width="{pw}" '
-            f'height="16" rx="8" style="fill:{fill};stroke:{stroke}"{dashed}/>'
+            f'height="16" rx="8" class="pl-{stroke}" style="fill:{fill}"{dashed}/>'
             f'<text x="{x + pw / 2:g}" y="{y + 3.5:g}" text-anchor="middle" style="fill:{ink}">{_esc(label)}</text></g>'
         )
 
@@ -881,30 +891,34 @@ def mini_svg(req: str, ups: list[str], beads: list[str], deferred: bool, rec: di
                 2,
                 y,
                 "var(--card)",
-                "var(--risk-h)" if miss else "var(--line)",
+                "miss" if miss else "line",
                 "var(--risk-h)" if miss else "var(--ink)",
                 miss,
             )
         )
     if right:
         for b, y in zip(right, ys(len(right)), strict=True):
-            fill = EV.get(rec[b][2] if b in rec else "open", EV["open"])[2]
+            cls, _word, fill = EV.get(rec[b][2] if b in rec else "open", EV["open"])
             g += (
                 f'<path d="M{cx + pw},{cy:g}C{cx + pw + 20},{cy:g} {rx - 20},{y:g} {rx},{y:g}" fill="none" '
-                f'style="stroke:var(--mut)" stroke-width="1.2"/>' + pill(b, rx, y, fill, fill, "var(--on-fill)", False)
+                f'style="stroke:var(--mut)" stroke-width="1.2"/>' + pill(b, rx, y, fill, cls, "var(--on-fill)", False)
             )
     else:
         g += (
             f'<path d="M{cx + pw},{cy:g}H{rx}" fill="none" style="stroke:var(--mut)" stroke-dasharray="3 3"/><g>'
-            f'<rect x="{rx}" y="{cy - 8:g}" width="{pw}" height="16" rx="8" style="fill:var(--card);stroke:var(--mut)" '
-            f'stroke-dasharray="3 2"/><text x="{rx + pw / 2:g}" y="{cy + 3.5:g}" text-anchor="middle" class="sub">'
+            f'<rect x="{rx}" y="{cy - 8:g}" width="{pw}" height="16" rx="8" class="pl-mut" '
+            f'style="fill:var(--card)" stroke-dasharray="3 2"/>'
+            f'<text x="{rx + pw / 2:g}" y="{cy + 3.5:g}" text-anchor="middle" class="sub">'
             f"{'deferred' if deferred else 'none yet'}</text></g>"
         )
     if len(ups) > 3:
-        g += f'<text class="sub" x="4" y="{height - 4}">+{len(ups) - 3} more</text>'
+        hidden = [u for u in ups if u not in left]
+        lost = sum(1 for u in hidden if u not in rec)
+        said_more = f"+{len(hidden)} more" + (f", {lost} missing" if lost else "")
+        g += f'<text class="sub" x="4" y="{height - 4}">{said_more}</text>'
     if len(beads) > 3:
         g += f'<text class="sub" x="{rx + 2}" y="{height - 4}">+{len(beads) - 3} more</text>'
-    g += pill(req, cx, cy, "var(--ink)", "var(--ink)", "var(--bg)", False)
+    g += pill(req, cx, cy, "var(--ink)", "ink", "var(--bg)", False)
     came = ", ".join(u if u in rec else f"{u} (missing)" for u in ups) or "nothing"
     goes = (
         f"work packages {', '.join(f'{b} ({state_word(rec, b)})' for b in beads)}." if beads else "no work package yet."
@@ -946,6 +960,7 @@ def matrix_html(ix: Index, rows: list[dict], keys: dict[str, list[str]]) -> tupl
 
 
 def friction_html(entries: list[dict]) -> str:
+    """Friction log rows: date and F-id, step, what was observed, the fix and the work package."""
     if not entries:
         return '<tr><td colspan="5" class="mut">No friction entries.</td></tr>'
     return "".join(
@@ -954,9 +969,6 @@ def friction_html(entries: list[dict]) -> str:
         f"<td><code>{_esc(e['bead'] or '—')}</code></td></tr>"
         for e in entries
     )
-
-
-# ---- the page
 
 
 def trace_flow(g: Graph, today: str) -> dict:
@@ -1006,7 +1018,7 @@ def render_trace(repo: str, root: str, data: dict, previous: dict | None, genera
     fl = data["flow"]
     ix = Index(fl["lineage"])
     line, cards = needs_html(ix, data, previous)
-    figure, pick = flow_html(fl["columns"], fl["bands"], data["states"])
+    figure, pick = flow_html(fl["columns"], fl["bands"], data["states"], data["matrix"], fl["keys"])
     rows, caption = matrix_html(ix, data["matrix"], fl["keys"])
     dated = {r["req"] for r in fl["lead"]}
     undated = sum(1 for r in data["matrix"] if r["req"] not in dated and r["state"] not in ("done", "deferred"))

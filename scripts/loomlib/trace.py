@@ -403,7 +403,7 @@ def matrix(g: Graph) -> list[dict]:
 
 def state_counts(g: Graph) -> dict[str, int]:
     """How many requirements are in each state; every state is a key, zero included."""
-    counts = dict.fromkeys(STATES, 0)
+    counts: dict[str, int] = dict.fromkeys(STATES, 0)
     for state in states(g).values():
         counts[state] += 1
     return counts

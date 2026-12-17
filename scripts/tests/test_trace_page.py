@@ -107,9 +107,6 @@ def island(html: str) -> dict:
     return json.loads(found.group(1))
 
 
-# ---------------------------------------------------------------- frame
-
-
 def test_frame_has_header_footer_page_switch_and_one_colour_mode_toggle(repo: Path) -> None:
     html = page(repo)
     nav = re.search(r'<nav class="pages" aria-label="loom pages">(.*?)</nav>', html)
@@ -156,9 +153,6 @@ def test_page_is_offline_and_uses_tokens_only(repo: Path) -> None:
     assert re.search(r"@media \(pointer:coarse\)\{[^}]*min-height:44px", css.group(1))
     script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
     assert not re.search(r"#[0-9a-fA-F]{6}\b", script)
-
-
-# ---------------------------------------------------------------- needs you
 
 
 def test_broken_links_group_by_missing_target_with_five_referrers_and_a_fold(repo: Path) -> None:
@@ -224,9 +218,6 @@ def test_more_missing_targets_than_three_fold_into_one_line(repo: Path) -> None:
     assert "<summary>Show 5 more missing records</summary>" in html
 
 
-# ---------------------------------------------------------------- counts since the last report
-
-
 def test_new_since_marks_and_deltas_from_a_previous_counts_file(repo: Path) -> None:
     root, planted = tally(repo, 3, targets=2, failing=1)
     data = trace.as_dict(trace.build(repo, root))
@@ -281,9 +272,6 @@ def test_json_output_writes_no_counts_file(repo: Path, capsys: pytest.CaptureFix
     assert not (repo / "loom" / "reports" / ".trace-counts.json").exists()
 
 
-# ---------------------------------------------------------------- where the requirements are
-
-
 @pytest.mark.parametrize(("scale", "strip"), [(1, True), (10, False)])
 def test_strip_up_to_sixty_requirements_and_the_segmented_bar_above(repo: Path, scale: int, strip: bool) -> None:
     html = page(repo, scale)
@@ -300,13 +288,10 @@ def test_state_counts_partition_the_requirements_in_bar_counts_and_table(repo: P
         for k, n in re.findall(r'<button type="button" class="cnt" data-state="(\w+)"[^>]*>.*?<b>(\d+)</b>', html)
     }
     assert list(counts) == list(trace.STATES) and sum(counts.values()) == 210
-    bar = {k: int(n) for k, n in re.findall(r'<span class="s-(\w+)" style="--n:(\d+)"', html)}
+    bar = {k: int(n) for k, n in re.findall(r'<span class="s-(\w+)" data-state="\w+" style="--n:(\d+)"', html)}
     assert bar == {k: n for k, n in counts.items() if n}
     rows = re.findall(r'<tr id="r-[^"]+" data-state="(\w+)"', html)
     assert {k: rows.count(k) for k in counts} == counts
-
-
-# ---------------------------------------------------------------- flow
 
 
 def test_flow_blocks_carry_counts_and_filter_keys(repo: Path) -> None:
@@ -337,9 +322,6 @@ def test_every_requirement_row_lists_its_flow_keys(repo: Path) -> None:
         assert f'<tr id="r-{req}" data-state="{state}" data-keys="{" ".join(row_keys)}"' in html
 
 
-# ---------------------------------------------------------------- requirements table
-
-
 def test_table_shows_rows_not_done_first_and_hides_done_rows(repo: Path) -> None:
     html = page(repo, 2)
     rows = re.findall(r'<tr id="r-[^"]+" data-state="(\w+)" data-keys="[^"]*"( hidden)?>', html)
@@ -354,20 +336,20 @@ def test_table_shows_rows_not_done_first_and_hides_done_rows(repo: Path) -> None
     ("ups", "beads", "deferred", "edges"),
     [
         (["SC-1", "D-001"], ["tally-1"], False, [("SC-1", "linked"), ("D-001", "linked"), ("tally-1", "linked")]),
-        (["SC-1", "D-330"], [], False, [("SC-1", "linked"), ("D-330", "missing"), (None, "expected")]),
+        (["SC-1", "D-330"], [], False, [("D-330", "missing"), ("SC-1", "linked"), (None, "expected")]),
         (["SC-1"], [], True, [("SC-1", "linked"), (None, "expected")]),
         (["A-1", "A-2", "A-3", "A-4"], ["b-1", "b-2", "b-3", "b-4"], False, None),
         (
             ["SC-1", "A-1", "A-2", "D-330"],
             ["b-1"],
             False,
-            [("SC-1", "linked"), ("A-1", "linked"), ("D-330", "missing"), ("b-1", "linked")],
+            [("D-330", "missing"), ("SC-1", "linked"), ("A-1", "linked"), ("b-1", "linked")],
         ),
         (
             ["A-1", "D-404", "A-2", "A-3", "D-330"],
             [],
             False,
-            [("A-1", "linked"), ("D-404", "missing"), ("D-330", "missing"), (None, "expected")],
+            [("D-404", "missing"), ("D-330", "missing"), ("A-1", "linked"), (None, "expected")],
         ),
     ],
 )
@@ -396,9 +378,6 @@ def test_ids_appear_once_per_cell(repo: Path) -> None:
     for cell in re.findall(r"<td>(.*?)</td>", row.group(0), re.S):
         ids = re.findall(r'data-id="([^"]+)"', cell)
         assert len(ids) == len(set(ids)), cell
-
-
-# ---------------------------------------------------------------- structure and keyboard
 
 
 @pytest.mark.parametrize("scale", [1, 10])

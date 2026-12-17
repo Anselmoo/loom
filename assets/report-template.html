@@ -46,10 +46,12 @@ details.quiet li{margin:6px 0}
 #lin-svg.active .e.miss.on{stroke:var(--risk-h)}
 #lin-svg.active .node:not(.on){opacity:.35}
 #lin-svg .node{cursor:pointer}
+#lin-svg circle.n-ok{stroke:var(--mut)}#lin-svg circle.n-miss{stroke:var(--risk-h)}
 #lin-svg .node.hl circle{stroke:var(--keep);stroke-width:3}
 #lin-svg.active #lab-static{display:none}
 #lin-svg text.lab{font:12px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 #lin-svg text.lab.sel{font-weight:700;font-size:13px}
+.segbar span,.chain circle[data-pick]:not([data-pick=""]){cursor:pointer}
 #sankey .seg{cursor:pointer}#sankey .seg.nolink{cursor:default}
 #sankey .band{opacity:.28}#sankey .band:hover{opacity:.6}
 #sankey text.lab{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
@@ -57,6 +59,7 @@ details.quiet li{margin:6px 0}
 td.links{min-width:320px}
 .mini text{font:12px var(--mono)}
 .mini .pill{cursor:pointer}
+.mini rect.pl-line{stroke:var(--line)}.mini rect.pl-miss,.mini rect.pl-err{stroke:var(--risk-h)}.mini rect.pl-take{stroke:var(--take)}.mini rect.pl-keep{stroke:var(--keep)}.mini rect.pl-ink{stroke:var(--ink)}.mini rect.pl-mut{stroke:var(--mut)}
 .mini .hl rect{stroke:var(--keep);stroke-width:2.5}
 .chip.hl{box-shadow:0 0 0 2px var(--keep)}
 tr.flash>*{animation:flash 1.8s}
@@ -148,7 +151,6 @@ const FILL = {done: 'var(--take)', progress: 'var(--keep)', waiting: 'var(--open
 const EV = {pass: ['take', 'passing', 'var(--take)'], open: ['keep', 'open', 'var(--keep)'], fail: ['err', 'failing', 'var(--risk-h)']};
 const OTHER = {goal: 'goal', answered: 'answered', open: 'without a decision', cited: 'cited', uncited: 'no requirement cites it'};
 
-/* ---------- records: one per id, the ids it comes from, and the missing ids with their referrers ---------- */
 const REC = new Map(D.records.map(([id, kind, title, s, up]) => [id, {id, kind, title, s, up, down: []}]));
 for (const x of REC.values()) for (const u of x.up) if (REC.has(u)) REC.get(u).down.push(x.id);
 const MISSING = new Map(Object.entries(D.missing));
@@ -181,7 +183,6 @@ function chainOf(id) {
   return keep;
 }
 
-/* ---------- lineage: one record (default) or all records, drawn only when asked ---------- */
 const STAGE_NAMES = ['Goals and questions', 'Decisions', 'Requirements', 'Work packages'];
 const NOUNS = [['goal or question', 'goals and questions'], ['decision', 'decisions'], ['requirement', 'requirements'], ['work package', 'work packages']];
 const PER_COL = 7, LIST_FOLD = 12, PITCH = 5, LABEL_EVERY = 6;
@@ -203,7 +204,7 @@ function drawChain(id) {
   for (const [x, [cx, cy]] of Object.entries(pos)) {
     const miss = !REC.has(x), t = titleOf(x);
     g += `<g class="node" data-id="${esc(x)}" data-tip="${esc(`${x} · ${t} · ${stateWordOf(x)}`)}">` + (x === id ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" style="stroke:var(--ink)" stroke-width="2.5"/>` : '') +
-      `<circle cx="${cx}" cy="${cy}" r="6.5" style="fill:${colorOf(x)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
+      `<circle cx="${cx}" cy="${cy}" r="6.5" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(x)}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
       `<rect x="${cx + 12}" y="${cy - 15}" width="194" height="33" rx="3" style="fill:var(--card)" opacity=".92"/>` +
       `<text x="${cx + 16}" y="${cy - 2}" font-weight="700" style="font-family:var(--mono)">${esc(x)}${miss ? ' · missing' : ''}</text>` +
       `<text class="sub" x="${cx + 16}" y="${cy + 13}">${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</text></g>`;
@@ -231,7 +232,7 @@ function drawLineage() {
   for (const id of ALL_IDS) for (const d of downs(id)) if (L.pos[d] && kindOf(d) > kindOf(id)) edges += `<path class="e${REC.has(id) ? '' : ' miss'}" data-a="${esc(id)}" data-b="${esc(d)}" d="${L.curve(L.pos[id], L.pos[d])}"/>`;
   for (const id of ALL_IDS) {
     const [x, y] = L.pos[id], miss = !REC.has(id);
-    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" style="fill:${colorOf(id)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
+    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(id)}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
     if (L.lab[id]) labels += `<text class="lab" x="${(x + 7).toFixed(1)}" y="${(y + 3.5).toFixed(1)}">${esc(id)}${miss ? ' · missing' : ''}</text>`;
   }
   svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
@@ -289,7 +290,6 @@ function setChain(id, {announce = true, scroll = false} = {}) {
   if (scroll) { $('h-lineage').scrollIntoView({block: 'start'}); $('h-lineage').focus({preventScroll: true}); }
 }
 
-/* ---------- requirements table: one filter shared by the state counts, the strip, the flow blocks and the select ---------- */
 const ROWS = [...$('mx').querySelectorAll('tr[data-state]')];
 let mxFilter = null, query = '';
 function applyMatrix() {
@@ -326,7 +326,6 @@ function jumpToRow(id) {
   c.focus({preventScroll: true});
 }
 
-/* ---------- keyboard: one tab stop per id group, arrow keys move inside it ---------- */
 const roveItems = box => [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg') && b.closest('[data-rove]') === box && !b.closest('[hidden]') && b.getClientRects().length);
 function rove(root) {
   const init = box => { const items = [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg') && !b.closest('[hidden]')); items.forEach((b, i) => b.setAttribute('tabindex', i ? '-1' : '0')); };
@@ -345,7 +344,6 @@ document.addEventListener('keydown', e => {
   next.focus();
 });
 
-/* ---------- pointer: chips open a chain, blocks and counts filter the table (the frame handles Copy) ---------- */
 document.addEventListener('click', e => {
   if (e.target.closest('[data-copy]')) return;
   const tile = e.target.closest('a[data-strip]');
@@ -360,6 +358,10 @@ document.addEventListener('click', e => {
   const pill = e.target.closest('.mini [data-id]');
   if (pill) { setChain(pill.dataset.id, {scroll: true}); return; }
   if (e.target.closest('#lin-svg')) { const n = e.target.closest('.node'); if (n) setChain(n.dataset.id); return; }
+  const bar = e.target.closest('.segbar [data-state]');
+  if (bar) { setMxFilter('state:' + bar.dataset.state, {toggle: true, scroll: true}); return; }
+  const dot = e.target.closest('.chain [data-pick]');
+  if (dot) { if (dot.dataset.pick) { setView('one'); setChain(dot.dataset.pick, {scroll: true}); } return; }
   const seg = e.target.closest('#sankey .seg');
   if (seg && seg.dataset.flow) { setMxFilter(seg.dataset.flow, {scroll: true}); return; }
   const cnt = e.target.closest('.cnt');
@@ -389,10 +391,16 @@ $('pick').addEventListener('submit', e => {
   if (!v || !hit) { say(`No record matches “${v}”.`); return; }
   setChain(hit);
 });
-document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
-  view = b.dataset.view;
-  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+/** Switch the lineage to "one" or "all"; the drawing is made only now. */
+function setView(next) {
+  if (next === view) return false;
+  view = next;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === view)));
   if (view === 'one') { LIN = null; if (focusId) drawChain(focusId); } else drawLineage();
+  return true;
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  if (!setView(b.dataset.view)) return;
   setChain(focusId, {announce: false});
   say(view === 'one' ? 'One record: the selected chain.' : `All ${ALL_IDS.length} records, layered by stage.`);
 }));
