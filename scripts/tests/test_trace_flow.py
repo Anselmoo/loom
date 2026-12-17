@@ -119,6 +119,22 @@ def test_chain_per_goal_marks_the_first_missing_link_and_whether_it_is_broken() 
     assert chain["title"] == "tally --json prints the counts"
 
 
+def test_a_goal_without_requirements_has_no_done_step_after_requirements() -> None:
+    """No requirement names SC-2: the chain stops at Requirements, and nothing after it counts as done."""
+    g = small()
+    g.sc.append("SC-2")
+    chain = flow.sc_chains(g)[1]
+    steps = {s["stage"]: s["done"] for s in chain["steps"]}
+    assert chain["sc"] == "SC-2" and chain["first_missing"] == 2 and not chain["broken"]
+    assert steps == {
+        "Questions": True,
+        "Decisions": True,
+        "Requirements": False,
+        "Work packages": False,
+        "Evidence": False,
+    }
+
+
 def test_lead_times_from_the_first_decision_to_passing_evidence() -> None:
     rows = {r["req"]: r for r in flow.lead_times(small(), "2026-10-31")}
     assert rows["REQ-OUT-01"] == {

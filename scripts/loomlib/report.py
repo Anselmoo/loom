@@ -819,14 +819,25 @@ def lead_html(lead: list[dict], undated: int) -> dict[str, str]:
 # ---- requirements table
 
 
+def shown_sources(ups: list[str], known: set[str] | dict, limit: int = 3) -> list[str]:
+    """Up to `limit` sources in their own order, missing ids first in line for a place."""
+    missing = [u for u in ups if u not in known][:limit]
+    rest = [u for u in ups if u in known][: limit - len(missing)]
+    keep = set(missing) | set(rest)
+    return [u for u in ups if u in keep]
+
+
 def mini_edges(ups: list[str], beads: list[str], known: set[str] | dict) -> list[tuple[str, str | None, str]]:
     """The edges of a row's mini graph, at most three sources and three work packages.
+
+    The three sources shown keep every missing id there is room for, so a break never hides
+    behind "+n more".
 
     Returns:
         list[tuple[str, str | None, str]]: `(source, "REQ", linked|missing)` per source, then
         `("REQ", bead, "linked")` per work package, or `("REQ", None, "expected")` when there is none.
     """
-    edges = [(u, "REQ", "linked" if u in known else "missing") for u in ups[:3]]
+    edges = [(u, "REQ", "linked" if u in known else "missing") for u in shown_sources(ups, known)]
     if beads:
         return edges + [("REQ", b, "linked") for b in beads[:3]]
     return [*edges, ("REQ", None, "expected")]
@@ -837,7 +848,7 @@ def mini_svg(req: str, ups: list[str], beads: list[str], deferred: bool, rec: di
 
     Solid = linked, dashed red = a missing id (a real break), dashed grey = expected, not there yet.
     """
-    left, right = ups[:3], beads[:3]
+    left, right = shown_sources(ups, rec), beads[:3]
     rows = max(len(left), len(right), 1) + (1 if len(ups) > 3 or len(beads) > 3 else 0)
     height = 6 + rows * 20
     cy, pw, cx, rx = height / 2, 80, 112, 222

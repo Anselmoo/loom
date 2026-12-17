@@ -204,9 +204,10 @@ def sc_chains(g: Graph) -> list[dict]:
 
     Questions: those the requirements cite or that their decisions answer, all present and
     answered. Decisions: those the requirements cite or that answer those questions, all present.
-    Requirements: those naming the criterion, none with a missing link. Work packages: every
-    requirement has one or is deferred. Evidence: every work package passes. A step is broken when
-    it holds a missing id, a requirement with a missing link or a failing work package.
+    Requirements: those naming the criterion, none with a missing link. Work packages: there are
+    requirements, and every one has a work package or is deferred. Evidence: every work package
+    passes. A step is broken when it holds a missing id, a requirement with a missing link or a
+    failing work package.
     """
     state, up, ans = states(g), ups(g), answered(g)
     known, every = set(g.questions) | set(g.decisions), known_ids(g)
@@ -225,7 +226,12 @@ def sc_chains(g: Graph) -> list[dict]:
             ("Questions", sorted(questions, key=natural), all(q in ans for q in questions), questions - known),
             ("Decisions", sorted(decisions, key=natural), decisions <= known, decisions - known),
             ("Requirements", reqs, bool(reqs) and all(state[r] != "broken" for r in reqs), set()),
-            ("Work packages", beads, all(beads_for(g, r) or state[r] == "deferred" for r in reqs), set()),
+            (
+                "Work packages",
+                beads,
+                bool(reqs) and all(beads_for(g, r) or state[r] == "deferred" for r in reqs),
+                set(),
+            ),
             ("Evidence", passing, bool(beads) and len(passing) == len(beads), set()),
         ]
         broken = [

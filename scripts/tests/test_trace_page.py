@@ -357,6 +357,18 @@ def test_table_shows_rows_not_done_first_and_hides_done_rows(repo: Path) -> None
         (["SC-1", "D-330"], [], False, [("SC-1", "linked"), ("D-330", "missing"), (None, "expected")]),
         (["SC-1"], [], True, [("SC-1", "linked"), (None, "expected")]),
         (["A-1", "A-2", "A-3", "A-4"], ["b-1", "b-2", "b-3", "b-4"], False, None),
+        (
+            ["SC-1", "A-1", "A-2", "D-330"],
+            ["b-1"],
+            False,
+            [("SC-1", "linked"), ("A-1", "linked"), ("D-330", "missing"), ("b-1", "linked")],
+        ),
+        (
+            ["A-1", "D-404", "A-2", "A-3", "D-330"],
+            [],
+            False,
+            [("A-1", "linked"), ("D-404", "missing"), ("D-330", "missing"), (None, "expected")],
+        ),
     ],
 )
 def test_mini_graph_edges_solid_dashed_red_and_dashed_grey(
