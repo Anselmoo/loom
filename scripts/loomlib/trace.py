@@ -159,7 +159,8 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
     for d_id, dec in g.decisions.items():
         if dec.get("review status") == "open":
             add(
-                "decision-review-open", d_id,
+                "decision-review-open",
+                d_id,
                 f"decision changed after confirmation; owner runs decision-confirm {d_id} --by <name>",
             )
 

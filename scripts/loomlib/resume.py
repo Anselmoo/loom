@@ -1,4 +1,5 @@
 """Recover an interrupted bead without replaying tests, changing a claim or inventing evidence."""
+
 from __future__ import annotations
 
 import argparse
@@ -22,8 +23,13 @@ def checkpoint_path(root: Path, branch: str) -> Path:
 def inspect_resume(repo: Path, root: Path) -> dict:
     branch = current_branch(repo)
     claim = current_claim(repo, root)
-    result = {"branch": branch, "head": head(repo), "bead": "", "phase": "unclaimed",
-              "next": "Inspect loom status and select a bead; do not fabricate a claim."}
+    result = {
+        "branch": branch,
+        "head": head(repo),
+        "bead": "",
+        "phase": "unclaimed",
+        "next": "Inspect loom status and select a bead; do not fabricate a claim.",
+    }
     if not claim:
         return result
     bead = str(claim["bead"])
@@ -35,10 +41,15 @@ def inspect_resume(repo: Path, root: Path) -> dict:
         phase, action = "spike", "Continue the probe; convert it to a bead before committing watched files."
     elif not record or "park" in record:
         phase, action = "needs-claim", f"Inspect the existing record, then explicitly claim {bead}."
-    elif record.get("before", {}).get("sha") and subprocess.run(
-        ["git", "merge-base", "--is-ancestor", record["before"]["sha"], "HEAD"],
-        cwd=repo, capture_output=True, check=False,
-    ).returncode:
+    elif (
+        record.get("before", {}).get("sha")
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", record["before"]["sha"], "HEAD"],
+            cwd=repo,
+            capture_output=True,
+            check=False,
+        ).returncode
+    ):
         phase, action = "review-base", "Claim base is no longer an ancestor; inspect history before resuming."
     elif not after or not after_passes(record):
         phase, action = "building", f"Inspect the diff and recorded acceptance; continue {bead}, then close it."
@@ -47,10 +58,17 @@ def inspect_resume(repo: Path, root: Path) -> dict:
         and fingerprint(repo, after.get("actual_files", [])) != after["fingerprint"]
     ):
         phase, action = "stale", f"The tree changed after close; inspect the diff before closing {bead} again."
-    elif after.get("sealed_at") and not problems_of(record, repo, root, require_verdict=False) and subprocess.run(
-        ["git", "merge-base", "--is-ancestor", after["sha"], "HEAD"],
-        cwd=repo, capture_output=True, check=False,
-    ).returncode == 0:
+    elif (
+        after.get("sealed_at")
+        and not problems_of(record, repo, root, require_verdict=False)
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", after["sha"], "HEAD"],
+            cwd=repo,
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    ):
         phase, action = "sealed", f"Inspect the sealed evidence for {bead}; finish the tracker/merge workflow."
     elif after.get("sealed_at"):
         phase, action = "stale", f"The sealed state of {bead} no longer matches Git; inspect before resuming."

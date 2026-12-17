@@ -1,4 +1,5 @@
 """Content-bound decision reviews and a read-only verifier tree snapshot."""
+
 from __future__ import annotations
 
 import argparse
@@ -97,10 +98,7 @@ def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if len(matches) != 1:
         raise LoomError(f"{args.decision}: expected exactly one D-entry, found {len(matches)}")
     path, content, block = matches[0]
-    body = "\n".join(
-        line for line in block.splitlines()
-        if not (REVIEW_HASH.match(line) or MODE.match(line))
-    ).rstrip()
+    body = "\n".join(line for line in block.splitlines() if not (REVIEW_HASH.match(line) or MODE.match(line))).rstrip()
     body += f"\n- mode: confirmed ({who})"
     updated = f"{body}\n- review hash: {digest(body)}"
     path.write_text(content.replace(block, updated, 1), encoding="utf-8")

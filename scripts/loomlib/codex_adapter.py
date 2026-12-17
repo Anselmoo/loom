@@ -1,4 +1,5 @@
 """Translate Codex hook payloads into the shared guard's decisions."""
+
 from __future__ import annotations
 
 import contextlib

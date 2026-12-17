@@ -33,7 +33,9 @@ def configure(repo: Path) -> None:
 def test_codex_patch_refuses_unclaimed_watched_path(repo: Path) -> None:
     configure(repo)
     result = codex_hook(
-        repo, "pre-tool-use", tool_name="apply_patch",
+        repo,
+        "pre-tool-use",
+        tool_name="apply_patch",
         tool_input={"command": "*** Begin Patch\n*** Update File: docs/x.md\n*** Move to: src/moved.md\n*** End Patch"},
     )
     assert result.returncode == 2
@@ -45,14 +47,23 @@ def test_codex_patch_allows_claim_and_checks_each_path(repo: Path) -> None:
     configure(repo)
     assert loom.main(["claim", "tl-b1n.1", "--no-bd"]) == 0
     result = codex_hook(
-        repo, "pre-tool-use", tool_name="apply_patch",
+        repo,
+        "pre-tool-use",
+        tool_name="apply_patch",
         tool_input={"command": "*** Begin Patch\n*** Add File: src/new.txt\n+hi\n*** End Patch"},
     )
     assert result.returncode == 0
-    assert codex_hook(
-        repo, "pre-tool-use", tool_name="apply_patch",
-        tool_input={"command": "*** Begin Patch\n*** Add File: src/new.txt\n*** Add File: .git/forged\n*** End Patch"},
-    ).returncode == 2
+    assert (
+        codex_hook(
+            repo,
+            "pre-tool-use",
+            tool_name="apply_patch",
+            tool_input={
+                "command": "*** Begin Patch\n*** Add File: src/new.txt\n*** Add File: .git/forged\n*** End Patch"
+            },
+        ).returncode
+        == 2
+    )
 
 
 def test_codex_session_start_provides_json_context(repo: Path) -> None:
