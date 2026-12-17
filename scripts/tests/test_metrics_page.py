@@ -10,10 +10,11 @@ import datetime as dt
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
-from conftest import SCRIPT
+from conftest import SCRIPT, loom
 
 from loomlib import metrics_page, report
 
@@ -696,26 +697,6 @@ def test_collect_links_commits_on_the_bead_branch(tmp_path: Path) -> None:
     assert (row["minutes"], row["wait"]) == (60, 20), "the first product commit on the branch ends the wait"
 
 
-@pytest.mark.parametrize(
-    ("lead", "first", "wait"),
-    [(None, "2026-12-08T08:20:00Z", 20), ("not started", "2026-12-08T08:20:00Z", 20), (7, "2026-12-08T08:20:00Z", 7)],
-)
-def test_wait_comes_from_the_first_linked_product_commit_when_the_record_has_no_lead(
-    lead: object, first: str, wait: int
-) -> None:
-    data = {
-        "run": {},
-        "beads": [_bead("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z", lead=lead)],
-        "commits": [
-            {"at": "2026-12-08T08:05:00Z", "subject": "s", "bead": "tally-1", "split": {**SPLIT, "records": 9}},
-            {"at": first, "subject": "s", "bead": "tally-1", "split": {**SPLIT, "code": 3}},
-        ],
-        "pins": [],
-    }
-    (row,) = metrics_page.durations(metrics_page.with_leads(data), T0)
-    assert row["wait"] == wait
-
-
 def test_open_bar_tooltip_says_hours() -> None:
     data = tally_run()
     data["beads"].append(_bead("tally-99", "2026-12-12T00:00:00Z", lead="not started"))
@@ -867,3 +848,198 @@ def test_clear_highlight_hands_focus_to_the_work_package_chart() -> None:
     script = html[html.index("/* METRICS page */") :]
     clear = script[script.index("$('hl-clear').addEventListener") :]
     assert "$('fig-wps').focus()" in clear.split("\n")[0]
+
+
+def _repo(tmp_path: Path) -> tuple[Path, str]:
+    """A git repo with one init commit, metrics prefixes for src/ and tests/, and the loom root ignored."""
+    repo = tmp_path
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.email", "t@example.org")
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "config", "commit.gpgsign", "false")
+    (repo / ".loom.toml").write_text(
+        'root = "loom"\ntracker = "file"\n\n[metrics]\ncode = ["src/"]\ntests = ["tests/"]\n'
+    )
+    (repo / ".gitignore").write_text("loom/\n")
+    (repo / "src").mkdir()
+    (repo / "src" / "a.py").write_text("x\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "init", at="2026-12-08T07:00:00Z")
+    return repo, _git(repo, "rev-parse", "HEAD").strip()
+
+
+def _put(repo: Path, rel: str, subject: str, at: str) -> None:
+    (repo / rel).parent.mkdir(exist_ok=True)
+    (repo / rel).write_text("a\nb\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", subject, at=at)
+
+
+def _record(repo: Path, bid: str, base: str, claim: str, *, close: str = "", park: str = "", extra: str = "") -> None:
+    folder = repo / "loom" / "evidence" / bid
+    folder.mkdir(parents=True)
+    text = f'schema = "evidence/2"\nbead = "{bid}"\n\n[before]\nsha = "{base}"\nexit = 1\nat = "{claim}"\n{extra}'
+    if close:
+        text += f'\n[after]\nexit = 0\nat = "{close}"\n\n[pace]\nlead = 10\ncloses = 1\n'
+    if park:
+        text += f'\n[park]\nreason = "blocked."\nat = "{park}"\n'
+    (folder / "record.toml").write_text(text)
+
+
+def test_a_lead_measured_on_this_checkout_never_beats_the_bead_branch(tmp_path: Path) -> None:
+    """tally-1 parks on its unmerged branch; tally-2's merged commit would give a measured lead of 120 min."""
+    repo, base = _repo(tmp_path)
+    _git(repo, "checkout", "-qb", "bead/tally-1")
+    _put(repo, "src/one.py", "count words", "2026-12-08T08:20:00Z")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "checkout", "-qb", "bead/tally-2")
+    _put(repo, "src/two.py", "parser", "2026-12-08T10:00:00Z")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge two", "bead/tally-2", at="2026-12-08T10:30:00Z")
+    _record(repo, "tally-1", base, "2026-12-08T08:00:00Z", park="2026-12-08T09:00:00Z")
+    _record(repo, "tally-2", base, "2026-12-08T08:00:00Z", close="2026-12-08T10:30:00Z")
+    data = metrics_page.collect(repo, repo / "loom")
+    waits = {r["id"]: r["wait"] for r in metrics_page.durations(metrics_page.with_leads(data), T0)}
+    assert waits == {"tally-1": 20, "tally-2": 10}, "the stored lead stays; the branch's first commit beats the measure"
+
+
+def test_a_catch_up_merge_does_not_take_another_beads_commits(tmp_path: Path) -> None:
+    """bead/tally-4 merges main after tally-3 landed: tally-3's commit stays tally-3's (first-parent history)."""
+    repo, base = _repo(tmp_path)
+    _git(repo, "checkout", "-qb", "bead/tally-3")
+    _put(repo, "src/three.py", "count words", "2026-12-08T08:20:00Z")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge three", "bead/tally-3", at="2026-12-08T08:40:00Z")
+    _git(repo, "branch", "-D", "bead/tally-3")
+    _git(repo, "checkout", "-qb", "bead/tally-4", base)
+    _put(repo, "src/four.py", "parser", "2026-12-08T10:20:00Z")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "catch up", "main", at="2026-12-08T10:30:00Z")
+    _git(repo, "checkout", "-q", "main")
+    _record(repo, "tally-3", base, "2026-12-08T08:00:00Z", close="2026-12-08T08:40:00Z")
+    _record(repo, "tally-4", base, "2026-12-08T10:00:00Z", close="2026-12-08T11:00:00Z")
+    data = metrics_page.collect(repo, repo / "loom")
+    linked = {c["subject"]: c["bead"] for c in data["commits"]}
+    assert linked == {"count words": "tally-3", "merge three": "tally-3", "parser": "tally-4", "catch up": "tally-4"}
+
+
+def test_a_commit_on_two_bead_branches_belongs_to_neither_by_branch(tmp_path: Path) -> None:
+    """bead/tally-6 starts from bead/tally-5: the shared commit is left to the window and the subject."""
+    repo, base = _repo(tmp_path)
+    _git(repo, "checkout", "-qb", "bead/tally-5")
+    _put(repo, "src/five.py", "shared step", "2026-12-08T08:20:00Z")
+    _git(repo, "checkout", "-qb", "bead/tally-6")
+    _put(repo, "src/six.py", "own step", "2026-12-08T08:30:00Z")
+    _git(repo, "checkout", "-q", "main")
+    rows = [{"id": "tally-5", "base": base}, {"id": "tally-6", "base": base}]
+    branches = {"tally-5": ["bead/tally-5"], "tally-6": ["bead/tally-6"]}
+    owners = metrics_page.branch_owners(repo, rows, branches)
+    by_subject = {_git(repo, "log", "-1", "--format=%s", sha).strip(): bid for sha, bid in owners.items()}
+    assert by_subject == {"own step": "tally-6"}
+
+
+@pytest.mark.parametrize(
+    ("ref", "owner"),
+    [
+        ("bead/tally-1", "tally-1"),
+        ("tally-1", "tally-1"),
+        ("bead/tally-10", "tally-10"),
+        ("bead/tally-1-parser", "tally-1"),
+        ("feat/tally-1.x", None),
+        ("bead/tally-1.2", "tally-1.2"),
+        ("bead/tally-100", None),
+        ("xtally-1", None),
+        ("main", None),
+    ],
+)
+def test_a_branch_names_an_id_as_a_whole_token_and_the_longest_id_wins(ref: str, owner: str | None) -> None:
+    assert metrics_page.branch_owner(ref, ["tally-1", "tally-10", "tally-1.2"]) == owner
+
+
+def test_branch_from_the_claim_file_and_from_the_record(tmp_path: Path) -> None:
+    """A branch that names no id still links: through the claim file while claimed, through [before] branch after."""
+    repo, base = _repo(tmp_path)
+    for ref in ("feature-a", "feature-b", "gone"):
+        _git(repo, "branch", ref)
+    claims = repo / "loom" / ".state" / "claims"
+    claims.mkdir(parents=True)
+    (claims / "feature-a.toml").write_text('bead = "tally-1"\nbranch = "feature-a"\n')
+    rows = [
+        {"id": "tally-1", "base": base, "branch": ""},
+        {"id": "tally-2", "base": base, "branch": "feature-b"},
+        {"id": "tally-3", "base": base, "branch": "gone-too"},
+    ]
+    assert metrics_page.bead_branches(repo, repo / "loom", rows) == {"tally-1": ["feature-a"], "tally-2": ["feature-b"]}
+
+
+def test_open_stores_the_branch_in_the_before_state(repo: Path) -> None:
+    assert loom.main(["open", "tl-b1n.1", "--run", "test -f src/feature.txt"]) == 0
+    rec = tomllib.loads((repo / "loom" / "evidence" / "tl-b1n.1" / "record.toml").read_text())
+    assert rec["before"]["branch"] == "slice/tl-b1n.1"
+
+
+def test_beads_read_the_branch_and_keep_only_a_stored_lead(tmp_path: Path) -> None:
+    repo, base = _repo(tmp_path)
+    _record(repo, "tally-1", base, "2026-12-08T08:00:00Z", extra='branch = "feature-a"\n')
+    _record(repo, "tally-2", base, "2026-12-08T08:00:00Z", close="2026-12-08T09:00:00Z")
+    rows = {b["id"]: b for b in metrics_page.beads(repo, repo / "loom")}
+    assert rows["tally-1"]["branch"] == "feature-a" and rows["tally-1"]["lead"] is None
+    assert rows["tally-2"]["lead"] == 10
+
+
+@pytest.mark.parametrize(
+    ("stored", "measured", "linked", "wait"),
+    [
+        (7, 5, "2026-12-08T08:20:00Z", 7),
+        ("not started", 5, "2026-12-08T08:20:00Z", 60),
+        (None, 5, "2026-12-08T08:20:00Z", 20),
+        (None, "not started", "2026-12-08T08:20:00Z", 20),
+        (None, 5, None, 5),
+        (None, "not started", None, 60),
+        (None, None, None, 0),
+    ],
+)
+def test_lead_rule_stored_then_linked_commit_then_measured(
+    stored: object, measured: object, linked: str | None, wait: int
+) -> None:
+    """Decision table: the record's own lead wins; else the first linked product commit; else the measured lead."""
+    commits = [{"at": "2026-12-08T08:05:00Z", "subject": "s", "bead": "tally-1", "split": {**SPLIT, "records": 9}}]
+    if linked:
+        commits.append({"at": linked, "subject": "s", "bead": "tally-1", "split": {**SPLIT, "code": 3}})
+    bead = _bead("tally-1", "2026-12-08T08:00:00Z", "2026-12-08T09:00:00Z", lead=stored, measured_lead=measured)
+    data = {"run": {}, "beads": [bead], "commits": commits, "pins": []}
+    (row,) = metrics_page.durations(metrics_page.with_leads(data), T0)
+    assert row["wait"] == wait
+
+
+def test_the_table_shows_the_lead_the_chart_draws() -> None:
+    data = tally_run()
+    data["beads"][1] |= {"lead": None, "measured_lead": "not started"}
+    data["commits"] = [c | {"bead": c["subject"].split(":")[0]} for c in data["commits"]]
+    html = page(data)
+    row = re.search(r'<th scope="row">tally-2</th>(.*?)</tr>', html)
+    assert row
+    cells = re.findall(r"<td[^>]*>([^<]*)</td>", row.group(1))
+    assert cells[3] == "5", "Lead (min) from the first linked commit, like the bar"
+    assert "not started" not in row.group(1)
+
+
+@pytest.mark.parametrize(("cards", "folded"), [(4, False), (5, True)])
+def test_the_fold_starts_at_the_fifth_card(cards: int, folded: bool) -> None:
+    html = page(tally_run(parks=0, overrides=cards))
+    assert ('<details class="cards-more">' in html) is folded
+    assert html.count('<li class="row">') == cards
+
+
+@pytest.mark.parametrize("cuts", [13, 119])
+def test_exactly_the_twelve_longest_quiet_stretches_are_cut_and_labelled(cuts: int) -> None:
+    times = _times(*(180 * k + (k % 5) * 10 for k in range(cuts + 1)))
+    segs = metrics_page.broken_axis(times, 130, 640)
+    assert len(segs) - 1 == metrics_page.MAX_CUTS == 12
+    svg = metrics_page.axis_marks(segs, 100)
+    assert svg.count('class="brk"') == 12 == len(_quiet_labels(svg))
+    raw = sorted(
+        (b - a for a, b in zip(sorted(times), sorted(times)[1:], strict=False) if b - a > metrics_page.QUIET),
+        reverse=True,
+    )
+    kept = sorted(((b.first - a.last) for a, b in zip(segs, segs[1:], strict=False)), reverse=True)
+    assert kept == raw[:12]

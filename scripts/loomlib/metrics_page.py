@@ -112,36 +112,55 @@ def _id_pattern(bead_id: str, *, in_branch: bool = False) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w.-]){re.escape(bead_id)}{after}")
 
 
+def branch_owner(ref: str, ids: list[str]) -> str | None:
+    """The work package id a branch name names as a whole token, the longest id first; else None.
+
+    bead/tally-1, tally-1 and bead/tally-1-parser name tally-1; bead/tally-10 names tally-10, not
+    tally-1; feat/tally-1.x and xtally-1 name nothing.
+    """
+    return next(
+        (bid for bid in sorted(ids, key=len, reverse=True) if _id_pattern(bid, in_branch=True).search(ref)), None
+    )
+
+
 def bead_branches(repo: Path, root: Path, bead_rows: list[dict]) -> dict[str, list[str]]:
     """Work package id -> the local branches that work on it.
 
-    A branch belongs to the work package whose id it names as a whole token (bead/tally-1,
-    tally-1, feat/tally-1-parser), the longest id winning when it names several; a claim file
-    under <root>/.state/claims also names its branch. Branches are read with `git for-each-ref`.
+    Three routes, each only for a branch that exists (`git for-each-ref refs/heads`):
+
+    1. the branch names the id (`branch_owner`);
+    2. the record's `[before] branch`, written when the evidence was opened, so a parked work
+       package keeps its branch after park removed the claim file;
+    3. a claim file under <root>/.state/claims names it while the work package is claimed.
     """
     refs = _git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
-    ids = sorted((b["id"] for b in bead_rows), key=len, reverse=True)
+    ids = [b["id"] for b in bead_rows]
     found: dict[str, list[str]] = {bid: [] for bid in ids}
+
+    def add(bid: str | None, branch: str | None) -> None:
+        if bid in found and branch in refs and branch not in found[bid]:
+            found[bid].append(branch)
+
     for ref in refs:
-        owner = next((bid for bid in ids if _id_pattern(bid, in_branch=True).search(ref)), None)
-        if owner:
-            found[owner].append(ref)
+        add(branch_owner(ref, ids), ref)
+    for b in bead_rows:
+        add(b["id"], b.get("branch"))
     for path in sorted((root / ".state" / "claims").glob("*.toml")):
         try:
             claim = tomllib.loads(path.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError):
             continue
-        branch, bid = claim.get("branch"), claim.get("bead")
-        if branch in refs and bid in found and branch not in found[bid]:
-            found[bid].append(branch)
+        add(claim.get("bead"), claim.get("branch"))
     return {bid: refs_ for bid, refs_ in found.items() if refs_}
 
 
 def branch_owners(repo: Path, bead_rows: list[dict], branches: dict[str, list[str]]) -> dict[str, str]:
     """Full commit sha -> work package id, for commits on a work package's branch after its claim commit.
 
-    A commit on the branches of two work packages (one branch started from the other) belongs to
-    neither here; the window and the subject decide it.
+    Only the branch's first-parent history counts, so commits a catch-up merge brings in from
+    the mainline (another work package's work) stay out. A commit on the branches of two work
+    packages (one branch started from the other) belongs to neither here; the window and the
+    subject decide it.
     """
     base = {b["id"]: b.get("base", "") for b in bead_rows}
     owners: dict[str, str] = {}
@@ -149,7 +168,7 @@ def branch_owners(repo: Path, bead_rows: list[dict], branches: dict[str, list[st
     for bid, refs in branches.items():
         if not base.get(bid):
             continue
-        shas = {sha for ref in refs for sha in _git(repo, "rev-list", f"{base[bid]}..{ref}").split()}
+        shas = {sha for ref in refs for sha in _git(repo, "rev-list", "--first-parent", f"{base[bid]}..{ref}").split()}
         for sha in shas:
             if owners.get(sha, bid) != bid:
                 shared.add(sha)
@@ -158,7 +177,12 @@ def branch_owners(repo: Path, bead_rows: list[dict], branches: dict[str, list[st
 
 
 def beads(repo: Path, root: Path) -> list[dict]:
-    """One row per evidence record with a claim: times, pace, verdict and lines."""
+    """One row per evidence record with a claim: times, pace, verdict, lines and branch.
+
+    `lead` is the record's own `[pace] lead` (stored by close) or None; `measured_lead` is the lead
+    measured over the claim commit to this checkout's HEAD, which may not hold the work package's
+    commits. `with_leads` decides between them and the linked commits.
+    """
     rows = []
     for path in sorted((root / "evidence").glob("*/record.toml")):
         try:
@@ -181,7 +205,9 @@ def beads(repo: Path, root: Path) -> list[dict]:
                 "claim": rec["before"]["at"],
                 "close": rec.get("after", {}).get("at"),
                 "park": rec.get("park"),
-                "lead": pace.get("lead"),
+                "lead": (stored or {}).get("lead"),
+                "measured_lead": measured["pace"].get("lead"),
+                "branch": rec["before"].get("branch", ""),
                 "closes": pace.get("closes", 1 if "after" in rec else 0),
                 "off_scope": pace.get("off_scope", "n/a"),
                 "off_scope_reason": pace.get("off_scope_reason", ""),
@@ -293,11 +319,19 @@ def attribute(commit_rows: list[dict], bead_rows: list[dict], by_branch: dict[st
 
 
 def with_leads(data: dict) -> list[dict]:
-    """The work packages with a lead in minutes wherever a linked commit gives one.
+    """The work packages with the lead every view uses (chart, tooltip, table, headline).
 
-    A record's own lead (minutes, stored by close) stays. A missing lead or one in words
-    ("not started", "in progress", measured on a branch that does not hold the work) becomes the
-    minutes from claim to the first linked commit with code, tests or prose, when there is one.
+    Decision, first match wins:
+
+    | record `lead` | linked product commit | lead used |
+    |---|---|---|
+    | set (minutes or words) | any | the record's |
+    | none | yes | minutes from claim to the first one |
+    | none | no | `measured_lead` (may be words or None) |
+
+    A linked commit is one `attribute` gave to the work package (branch, window, subject) with
+    code, tests or prose in it. A lead measured from this checkout never beats it, because this
+    checkout may hold another work package's commits and not this one's.
     """
     first: dict[str, dt.datetime] = {}
     for c in data["commits"]:
@@ -307,8 +341,10 @@ def with_leads(data: dict) -> list[dict]:
             first[bid] = min(first.get(bid, at), at)
     rows = []
     for b in data["beads"]:
-        if not isinstance(b.get("lead"), int) and b["id"] in first:
-            b = {**b, "lead": max(0, int((first[b["id"]] - _time(b["claim"])).total_seconds() // 60))}
+        if b.get("lead") is None:
+            linked = first.get(b["id"])
+            lead = max(0, int((linked - _time(b["claim"])).total_seconds() // 60)) if linked else b.get("measured_lead")
+            b = {**b, "lead": lead}
         rows.append(b)
     return rows
 
@@ -1096,6 +1132,7 @@ def render(repo: Path, root: Path, data: dict, generated: str | None = None) -> 
     and a rebased or back-dated commit would otherwise fold the stacked area back on itself.
     """
     data = {**data, "commits": sorted(data["commits"], key=lambda c: _time(c["at"]))}
+    data["beads"] = with_leads(data)
     model = area_model(data) if data["commits"] else None
     nums = "".join(
         f'<div class="num" data-key="{h["key"]}"><b>{_esc(h["value"])}</b><span>{_esc(h["say"])}</span></div>'
@@ -1112,7 +1149,7 @@ def render(repo: Path, root: Path, data: dict, generated: str | None = None) -> 
         "HERO": report.HERO,
         "CHIPS": chips,
         "AREA": area_chart(data, model) if model else area_chart(data, {}),
-        "WPS": duration_chart(durations(with_leads(data), _time(stamp_now))),
+        "WPS": duration_chart(durations(data["beads"], _time(stamp_now))),
         "EVENTS": event_chart(data["pins"]),
         "CARDS": event_cards(cards(data["pins"], data["beads"])),
         "DATA": json.dumps({"cats": CATS, "shown": SHOWN, "area": model}).replace("</", "<\\/"),

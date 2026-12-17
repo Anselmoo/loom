@@ -120,7 +120,13 @@ def open_record(
         "neighbour": neighbour or "",
         "predicted_files": sorted(predict or []),
         "expect_pass": bool(expect_pass),
-        "before": {"sha": head(repo), "exit": code, "at": now(), "output": tail(output)},
+        "before": {
+            "sha": head(repo),
+            "branch": current_branch(repo),
+            "exit": code,
+            "at": now(),
+            "output": tail(output),
+        },
     }
     locks: dict[str, str] = {}
     if lock_tests(repo, run, locks):
