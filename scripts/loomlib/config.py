@@ -32,6 +32,7 @@ import os
 import subprocess
 import tomllib
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .common import LoomError
@@ -62,7 +63,7 @@ def repo_config(repo: Path) -> dict:
 def env_options() -> dict[str, str]:
     found = {}
     for key in KEYS:
-        value = os.environ.get(f"CLAUDE_PLUGIN_OPTION_{key.upper()}")
+        value = os.environ.get(f"LOOM_OPTION_{key.upper()}") or os.environ.get(f"CLAUDE_PLUGIN_OPTION_{key.upper()}")
         if value not in (None, ""):
             found[key] = value
     return found
@@ -75,7 +76,10 @@ def options_cache(repo: Path) -> Path | None:
     if out.returncode != 0 or not out.stdout.strip():
         return None
     path = Path(out.stdout.strip())
-    return path if path.is_absolute() else repo / path
+    path = path if path.is_absolute() else repo / path
+    if os.environ.get("LOOM_RUNTIME") == "codex":
+        return path.with_name("loom-options-codex.toml")
+    return path
 
 
 def cached_options(repo: Path) -> dict[str, str]:
@@ -254,6 +258,11 @@ class Settings:
     tracker: str = "auto"
     answers: str = "ask"
     owner: str = ""  # whose `decided by:` or `confirmed by` confirms a D-entry without `mode:`
+    generated: tuple[str, ...] = ()
+
+    def is_generated(self, rel_path: str) -> bool:
+        """Only configured, unwatched outputs may be excluded from a bead's fingerprint."""
+        return not self.watched(rel_path) and any(fnmatchcase(rel_path, pattern) for pattern in self.generated)
 
     def watched(self, rel_path: str) -> bool:
         return any(rel_path == w.rstrip("/") or rel_path.startswith(_dir(w)) for w in self.watch)
@@ -326,4 +335,5 @@ def settings(repo: Path) -> Settings:
         tracker=str(pick("tracker")).strip().lower() or "auto",
         answers=answers,
         owner=owner,
+        generated=tuple(_split(repo_config(repo).get("generated", []))),
     )

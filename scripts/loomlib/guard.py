@@ -22,13 +22,14 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import overrides
 from .claims import current_claim, state_dir
-from .common import LoomError, current_branch, repo_root, sh
+from .common import LoomError, conflict_marker_lines, current_branch, repo_root, sh
 from .config import Settings, loom_root, opted_in, remember_options, settings
 from .evidence import after_passes, existed_at, is_open, try_record
 
@@ -353,7 +354,26 @@ def added_then_removed(ctx: Ctx, path: str, content: str, covered: dict[str, str
 
 
 def decide_commit(ctx: Ctx, command: str) -> Verdict:
-    watched = [p for p in files_to_commit(ctx, command) if guarded(ctx, p)]
+    files = files_to_commit(ctx, command)
+    from .scope import root_prefix
+
+    store = f"{root_prefix(ctx.repo, ctx.root)}work/store.jsonl"
+    if store in files:
+        # A plain commit uses the index. A compound or path commit may use either tree.
+        staged = subprocess.run(
+            ["git", "show", f":{store}"], cwd=ctx.repo, capture_output=True, text=True, check=False
+        ).stdout
+        candidates = [("index", staged)]
+        if commits_worktree(command) and (ctx.repo / store).is_file():
+            candidates.append(("worktree", (ctx.repo / store).read_text(encoding="utf-8")))
+        for location, text in candidates:
+            lines = conflict_marker_lines(text)
+            if lines:
+                nums = ", ".join(map(str, lines))
+                return Verdict(
+                    f"loom: {store} has Git conflict markers in the {location} at lines {nums}; resolve the merge"
+                )
+    watched = [p for p in files if guarded(ctx, p)]
     if not watched:
         return Verdict()
     unlocked = [p for p in watched if not overrides.matching(ctx.root, p, ctx.branch)]
@@ -504,7 +524,8 @@ def run(event: str, stdin_text: str) -> int:
         if event in ("session-start", "user-prompt-submit"):
             print(msg)
             return 0
-        if os.environ.get("CLAUDE_PLUGIN_OPTION_ENFORCE", "").strip().lower() == "block":
+        enforce = os.environ.get("LOOM_OPTION_ENFORCE") or os.environ.get("CLAUDE_PLUGIN_OPTION_ENFORCE", "")
+        if enforce.strip().lower() == "block":
             print(msg, file=sys.stderr)
             return 2
         print(json.dumps({"systemMessage": f"[warn] {msg}"}))

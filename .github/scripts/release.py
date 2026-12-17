@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PARTS = ("major", "minor", "patch")  # highest first: two labels release the higher one
 VERSION_FILES = {
     ".claude-plugin/plugin.json": r'("version":\s*")(\d+\.\d+\.\d+)(")',
+    ".codex-plugin/plugin.json": r'("version":\s*")(\d+\.\d+\.\d+)(")',
     ".claude-plugin/marketplace.json": r'("version":\s*")(\d+\.\d+\.\d+)(")',
     "pyproject.toml": r'^(version\s*=\s*")(\d+\.\d+\.\d+)(")',
     "CITATION.cff": r"^(version:\s*)(\d+\.\d+\.\d+)()",

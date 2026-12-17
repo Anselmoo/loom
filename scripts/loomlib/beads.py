@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .common import LoomError
+from .common import LoomError, read_jsonl
 
 BEAD_IN_BRANCH = re.compile(r"(?P<bead>[a-z][a-z0-9]*-[a-z0-9]{2,}(?:\.[0-9]+)*)")
 
@@ -104,10 +104,7 @@ STATUS_RANK = {"closed": 2, "in_progress": 1, "blocked": 1}
 
 def _store_lines(root: Path) -> list[dict]:
     """Every store line as written, duplicates of one id included."""
-    path = store_path(root)
-    if not path.is_file():
-        return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return read_jsonl(store_path(root))
 
 
 def one_per_id(items: list[dict]) -> list[dict]:

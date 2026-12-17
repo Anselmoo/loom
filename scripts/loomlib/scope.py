@@ -20,11 +20,10 @@ Imports only common, config and locks, so metrics and evidence can both import i
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from .common import changed_files, sh
+from .common import changed_files, read_jsonl, sh
 from .config import settings
 from .locks import named_files, record_commands
 
@@ -57,12 +56,9 @@ def root_prefix(repo: Path, root: Path) -> str:
 def store_item(root: Path, bead: str) -> dict:
     """The bead's line in `<root>/work/store.jsonl`, or {} when the store or the bead is missing."""
     path = root / "work" / "store.jsonl"
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                item = json.loads(line)
-                if item.get("id") == bead:
-                    return item
+    for item in read_jsonl(path):
+        if item.get("id") == bead:
+            return item
     return {}
 
 
@@ -113,13 +109,16 @@ def classify(repo: Path, root: Path, record: dict, paths: list[str] | None) -> S
     evidence_prefix, export = own_writes(repo, root, record["bead"])
     loom_prefix = root_prefix(repo, root)
     committed = _committed(repo, base)
-    watched = settings(repo).watched
+    cfg = settings(repo)
+    watched = cfg.watched
     claimed = [*(paths or []), loom_prefix]
     named = _named(repo, record) | set(record.get("predicted_files", []))
     found: dict[str, list[str]] = {"attributed": [], "own": [], "outside": []}
     for path in changed_files(repo, base):
         if path == export or path.startswith(evidence_prefix):
             found["own"].append(path)
+        elif cfg.is_generated(path) and path not in named and not under(path, loom_prefix):
+            found["outside"].append(path)
         elif path in committed or path in named or watched(path) or any(under(path, p) for p in claimed):
             found["attributed"].append(path)
         else:

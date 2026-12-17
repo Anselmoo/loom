@@ -38,6 +38,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.email", "t@example.org")
     git(tmp_path, "config", "user.name", "t")
+    git(tmp_path, "config", "commit.gpgsign", "false")  # commits in test fixtures never use a signing agent
     (tmp_path / "loom" / "work").mkdir(parents=True)
     (tmp_path / "loom" / "work" / "beads.jsonl").write_text("\n".join(json.dumps(b) for b in BEADS) + "\n")
     (tmp_path / "src").mkdir()

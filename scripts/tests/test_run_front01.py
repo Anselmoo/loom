@@ -64,6 +64,8 @@ def make_one_way(repo: Path) -> None:
     reqs.write_text(reqs.read_text().replace("- source: SC-1, Q-01\n", "- source: SC-1, Q-01, D-001\n"))
     decision = repo / "loom" / "decisions" / "D-001.md"
     decision.write_text(decision.read_text().replace("- door: two-way", "- door: one-way"))
+    # The test owner confirms the amended decision before a dependent bead can be claimed.
+    assert loom.main(["decision-confirm", "D-001", "--by", "t"]) == 0
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "chore: one-way door")
 

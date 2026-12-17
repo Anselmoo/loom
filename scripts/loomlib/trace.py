@@ -30,6 +30,8 @@ from .beads import all_beads, duplicate_ids
 from .config import settings
 from .evidence import after_passes
 from .pm import parse_pm
+from .review import blocks as decision_blocks
+from .review import review_open
 
 ID = re.compile(r"\b(SC-\d+|Q-\d+|REQ-[A-Z0-9]+-\d+|D-\d+|PM-\d+|F-\d+)\b")
 FIELD = re.compile(r"^- ([a-z][a-z -]*):\s*(.*)$")
@@ -94,7 +96,14 @@ def build(repo: Path, root: Path) -> Graph:
     for path in sorted((root / "requirements").glob("*.md")):
         g.reqs.update({k: v for k, v in parse_blocks(path).items() if k.startswith("REQ-")})
     for path in sorted((root / "decisions").glob("*.md")):
-        g.decisions.update({k: v for k, v in parse_blocks(path).items() if k.startswith("D-")})
+        entries = {k: v for k, v in parse_blocks(path).items() if k.startswith("D-")}
+        from .chain import confirmed
+
+        raw = decision_blocks(path.read_text(encoding="utf-8"))
+        for key, entry in entries.items():
+            if confirmed(entry, settings(repo).owner) and key in raw and review_open(repo, path, key, raw[key]):
+                entry["review status"] = "open"
+        g.decisions.update(entries)
     for bead in all_beads(repo, root):
         if bead.get("id") and bead.get("issue_type") != "epic":
             g.beads[bead["id"]] = bead
@@ -146,6 +155,14 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
         for ref in ids_in(req.get("source", "")) + ids_in(req.get("depends-on", "")):
             if ref not in known:
                 add("dangling", req_id, f"points to {ref}, which does not exist")
+
+    for d_id, dec in g.decisions.items():
+        if dec.get("review status") == "open":
+            add(
+                "decision-review-open",
+                d_id,
+                f"decision changed after confirmation; owner runs decision-confirm {d_id} --by <name>",
+            )
 
     cited: set[str] = set()
     for req in g.reqs.values():
