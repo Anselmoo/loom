@@ -990,7 +990,10 @@ def test_beads_read_the_branch_and_keep_only_a_stored_lead(tmp_path: Path) -> No
     ("stored", "measured", "linked", "wait"),
     [
         (7, 5, "2026-12-08T08:20:00Z", 7),
-        ("not started", 5, "2026-12-08T08:20:00Z", 60),
+        (0, None, "2026-12-08T08:20:00Z", 0),
+        ("not started", 5, "2026-12-08T08:20:00Z", 20),
+        ("in progress", None, "2026-12-08T08:20:00Z", 20),
+        ("not started", 5, None, 60),
         (None, 5, "2026-12-08T08:20:00Z", 20),
         (None, "not started", "2026-12-08T08:20:00Z", 20),
         (None, 5, None, 5),

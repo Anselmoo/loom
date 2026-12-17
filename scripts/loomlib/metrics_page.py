@@ -325,13 +325,16 @@ def with_leads(data: dict) -> list[dict]:
 
     | record `lead` | linked product commit | lead used |
     |---|---|---|
-    | set (minutes or words) | any | the record's |
+    | minutes | any | the record's |
+    | words ("not started") | yes | minutes from claim to the first one |
+    | words | no | the record's words |
     | none | yes | minutes from claim to the first one |
     | none | no | `measured_lead` (may be words or None) |
 
     A linked commit is one `attribute` gave to the work package (branch, window, subject) with
-    code, tests or prose in it. A lead measured from this checkout never beats it, because this
-    checkout may hold another work package's commits and not this one's.
+    code, tests or prose in it. A stored lead in words knows no number, so a linked commit gives
+    one. A lead measured from this checkout never beats a linked commit, because this checkout may
+    hold another work package's commits and not this one's.
     """
     first: dict[str, dt.datetime] = {}
     for c in data["commits"]:
@@ -341,10 +344,12 @@ def with_leads(data: dict) -> list[dict]:
             first[bid] = min(first.get(bid, at), at)
     rows = []
     for b in data["beads"]:
-        if b.get("lead") is None:
-            linked = first.get(b["id"])
-            lead = max(0, int((linked - _time(b["claim"])).total_seconds() // 60)) if linked else b.get("measured_lead")
-            b = {**b, "lead": lead}
+        stored, linked = b.get("lead"), first.get(b["id"])
+        if not isinstance(stored, int):
+            if linked:
+                b = {**b, "lead": max(0, int((linked - _time(b["claim"])).total_seconds() // 60))}
+            elif stored is None:
+                b = {**b, "lead": b.get("measured_lead")}
         rows.append(b)
     return rows
 
