@@ -146,6 +146,7 @@ details.quiet li{margin:6px 0}
 #lin-svg.active .e.miss.on{stroke:var(--risk-h)}
 #lin-svg.active .node:not(.on){opacity:.35}
 #lin-svg .node{cursor:pointer}
+#lin-svg circle.n-ok{stroke:var(--mut)}#lin-svg circle.n-miss{stroke:var(--risk-h)}
 #lin-svg .node.hl circle{stroke:var(--keep);stroke-width:3}
 #lin-svg.active #lab-static{display:none}
 #lin-svg text.lab{font:12px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
@@ -157,6 +158,7 @@ details.quiet li{margin:6px 0}
 td.links{min-width:320px}
 .mini text{font:12px var(--mono)}
 .mini .pill{cursor:pointer}
+.mini rect.pl-line{stroke:var(--line)}.mini rect.pl-miss,.mini rect.pl-err{stroke:var(--risk-h)}.mini rect.pl-take{stroke:var(--take)}.mini rect.pl-keep{stroke:var(--keep)}.mini rect.pl-ink{stroke:var(--ink)}.mini rect.pl-mut{stroke:var(--mut)}
 .mini .hl rect{stroke:var(--keep);stroke-width:2.5}
 .chip.hl{box-shadow:0 0 0 2px var(--keep)}
 tr.flash>*{animation:flash 1.8s}
@@ -558,7 +560,7 @@ function drawChain(id) {
   for (const [x, [cx, cy]] of Object.entries(pos)) {
     const miss = !REC.has(x), t = titleOf(x);
     g += `<g class="node" data-id="${esc(x)}" data-tip="${esc(`${x} · ${t} · ${stateWordOf(x)}`)}">` + (x === id ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" style="stroke:var(--ink)" stroke-width="2.5"/>` : '') +
-      `<circle cx="${cx}" cy="${cy}" r="6.5" style="fill:${colorOf(x)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
+      `<circle cx="${cx}" cy="${cy}" r="6.5" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(x)}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
       `<rect x="${cx + 12}" y="${cy - 15}" width="194" height="33" rx="3" style="fill:var(--card)" opacity=".92"/>` +
       `<text x="${cx + 16}" y="${cy - 2}" font-weight="700" style="font-family:var(--mono)">${esc(x)}${miss ? ' · missing' : ''}</text>` +
       `<text class="sub" x="${cx + 16}" y="${cy + 13}">${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</text></g>`;
@@ -617,7 +619,7 @@ function drawLineage() {
   for (const id of ALL_IDS) for (const d of downs(id)) if (L.pos[d] && kindOf(d) > kindOf(id)) edges += `<path class="e${REC.has(id) ? '' : ' miss'}" data-a="${id}" data-b="${d}" d="${L.curve(L.pos[id], L.pos[d])}"/>`;
   for (const id of ALL_IDS) {
     const [x, y] = L.pos[id], miss = !REC.has(id);
-    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" style="fill:${colorOf(id)};stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
+    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(id)}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
     if (L.lab[id]) labels += `<text class="lab" x="${(x + 7).toFixed(1)}" y="${(y + 3.5).toFixed(1)}">${esc(id)}${miss ? ' · missing' : ''}</text>`;
   }
   svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
@@ -710,18 +712,18 @@ const uniq = a => [...new Set(a)];
 function miniGraph(r) {
   const L = uniq(r.up), R = r.beads, show = a => a.slice(0, 3), rows = Math.max(show(L).length, show(R).length, 1) + (L.length > 3 || R.length > 3 ? 1 : 0);
   const H = 6 + rows * 20, cy = H / 2, pw = 80;
-  const pill = (id, x, y, fill, stroke, ink, dash) => `<g class="pill" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><rect x="${x}" y="${y - 8}" width="${pw}" height="16" rx="8" style="fill:${fill};stroke:${stroke}"${dash ? ' stroke-dasharray="3 2"' : ''}/><text x="${x + pw / 2}" y="${y + 3.5}" text-anchor="middle" style="fill:${ink}">${esc(id.length > 11 ? id.slice(0, 10) + '…' : id)}</text></g>`;
+  const pill = (id, x, y, fill, stroke, ink, dash) => `<g class="pill" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><rect x="${x}" y="${y - 8}" width="${pw}" height="16" rx="8" class="pl-${stroke}" style="fill:${fill}"${dash ? ' stroke-dasharray="3 2"' : ''}/><text x="${x + pw / 2}" y="${y + 3.5}" text-anchor="middle" style="fill:${ink}">${esc(id.length > 11 ? id.slice(0, 10) + '…' : id)}</text></g>`;
   const ys = n => Array.from({length: n}, (_, i) => 6 + 10 + i * 20);
   let g = '';
   show(L).forEach((u, i) => { const y = ys(show(L).length)[i], miss = !REC.has(u);
     g += `<path d="M${pw + 2},${y}C${pw + 20},${y} ${112 - 20},${cy} 112,${cy}" fill="none" style="stroke:${miss ? 'var(--risk-h)' : 'var(--mut)'}" stroke-width="${miss ? 1.6 : 1.2}"${miss ? ' stroke-dasharray="4 3"' : ''}/>` +
-      pill(u, 2, y, 'var(--card)', miss ? 'var(--risk-h)' : 'var(--line)', miss ? 'var(--risk-h)' : 'var(--ink)', miss); });
-  if (R.length) show(R).forEach((b, i) => { const y = ys(show(R).length)[i], ev = REC.get(b).ev, f = {pass: 'var(--take)', open: 'var(--keep)', fail: 'var(--risk-h)'}[ev];
-    g += `<path d="M${112 + pw},${cy}C${112 + pw + 20},${cy} ${222 - 20},${y} 222,${y}" fill="none" style="stroke:var(--mut)" stroke-width="1.2"/>` + pill(b, 222, y, f, f, 'var(--on-fill)', false); });
-  else g += `<path d="M${112 + pw},${cy}H222" fill="none" style="stroke:var(--mut)" stroke-dasharray="3 3"/><g><rect x="222" y="${cy - 8}" width="${pw}" height="16" rx="8" style="fill:var(--card);stroke:var(--mut)" stroke-dasharray="3 2"/><text x="${222 + pw / 2}" y="${cy + 3.5}" text-anchor="middle" class="sub">${r.deferred ? 'deferred' : 'none yet'}</text></g>`;
+      pill(u, 2, y, 'var(--card)', miss ? 'miss' : 'line', miss ? 'var(--risk-h)' : 'var(--ink)', miss); });
+  if (R.length) show(R).forEach((b, i) => { const y = ys(show(R).length)[i], ev = REC.get(b).ev, f = {pass: 'var(--take)', open: 'var(--keep)', fail: 'var(--risk-h)'}[ev], k = {pass: 'take', open: 'keep', fail: 'err'}[ev];
+    g += `<path d="M${112 + pw},${cy}C${112 + pw + 20},${cy} ${222 - 20},${y} 222,${y}" fill="none" style="stroke:var(--mut)" stroke-width="1.2"/>` + pill(b, 222, y, f, k, 'var(--on-fill)', false); });
+  else g += `<path d="M${112 + pw},${cy}H222" fill="none" style="stroke:var(--mut)" stroke-dasharray="3 3"/><g><rect x="222" y="${cy - 8}" width="${pw}" height="16" rx="8" class="pl-mut" style="fill:var(--card)" stroke-dasharray="3 2"/><text x="${222 + pw / 2}" y="${cy + 3.5}" text-anchor="middle" class="sub">${r.deferred ? 'deferred' : 'none yet'}</text></g>`;
   if (L.length > 3) g += `<text class="sub" x="4" y="${H - 4}">+${L.length - 3} more</text>`;
   if (R.length > 3) g += `<text class="sub" x="224" y="${H - 4}">+${R.length - 3} more</text>`;
-  g += pill(r.id, 112, cy, 'var(--ink)', 'var(--ink)', 'var(--bg)', false);
+  g += pill(r.id, 112, cy, 'var(--ink)', 'ink', 'var(--bg)', false);
   const said = `${r.id} comes from ${L.map(u => REC.has(u) ? u : u + ' (missing)').join(', ')}; ` + (R.length ? `work packages ${R.map(b => `${b} (${stateWordOf(b)})`).join(', ')}.` : `no work package yet.`);
   return `<svg class="mini" viewBox="0 0 304 ${H}" role="img" aria-label="${esc(said)}">${g}</svg>`;
 }
