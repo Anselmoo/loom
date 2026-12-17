@@ -3,6 +3,17 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.3.0 (2026-12-17)
+
+- Add an initial Codex plugin manifest, hook adapter and skill using the shared Loom workflow and guard.
+- Add session checkpoints and a read-only recovery command that reconstructs the active bead phase from Git and evidence without replaying acceptance commands.
+- Allow explicitly configured generated outputs outside close fingerprints without exempting watched paths or recognized acceptance inputs.
+- Improve recovery guidance for edits to locked acceptance tests.
+- Detect merge conflict markers in JSONL stores and block affected commits with actionable line numbers.
+- Detect tree changes during verification and interrupt the review instead of recording a misleading blocking verdict.
+- Require explicit owner re-confirmation when a confirmed decision changes.
+- Synchronize Codex plugin versioning with the existing release automation.
+
 ## 0.2.0 (2026-12-14)
 
 - `loom.py check` resolves its base instead of assuming `origin/main`: `[tool.loom] base`, a remote HEAD, a remote-tracking main or master, then the local default branch (#4).
