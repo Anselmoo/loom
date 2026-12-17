@@ -30,6 +30,9 @@ All additive; `loom.py check` reads only `schema`, `expect_pass`, `before.exit`,
 `after.exit`, `after.neighbour_exit`, `after.sha`, `after.at`, and `verdict.value`, `at` and `after_at`.
 
 ```toml
+[before]
+branch = "bead/tally-1"     # the branch open ran on; METRICS links the bead's commits through it
+
 [after]
 source = "local"            # or "ci"
 ci = "<pipeline or job URL>"  # only with source = "ci"

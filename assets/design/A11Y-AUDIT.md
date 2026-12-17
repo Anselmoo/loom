@@ -67,7 +67,7 @@
 | Metrics "Data:" tables | summary, then one stop per scroll region | open/close | — | scroll the table |
 | Copy buttons | yes | copy; the live region announces "Copied /loom:…" (the button label stays "Copy") | — | — |
 
-Measured with headless Chrome on generated METRICS.html pages for synthetic tally runs of 40 and 120 beads: 19 and 18 tab stops by default, never more than 21 at any size. Opening every fold adds the table regions and the older cards. Order: skip link, Trace, Auto, Light, Dark, the four category chips, the Data summaries of commits and of beads, each shown card's "more" and Copy, "Show all N", then the Data summary of events.
+Measured with headless Chrome on generated METRICS.html pages for synthetic tally runs of 40 and 120 beads: 19 and 18 tab stops by default, never more than 21 at any size, and one more (22) while a highlight shows "Clear highlight". Opening every fold adds the table regions and up to 2 stops per older card behind "Show all N". Order: skip link, Trace, Auto, Light, Dark, the four category chips, the Data summaries of commits and of beads, each shown card's "more" and Copy, "Show all N", then the Data summary of events.
 
 Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still show a lineage node's chain. Strip links keep the browser's Enter (Shift+Enter opens a new window); the strip adds only Space, which follows the link.
 
