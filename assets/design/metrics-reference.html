@@ -124,6 +124,9 @@ details.data .tablewrap{max-height:420px;margin-top:8px}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin:6px 0 0}
 figure .legend svg{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:5px}
+details.cards-more{margin:6px 0 0 56px}
+details.cards-more summary{cursor:pointer;font-size:var(--fs-small);color:var(--mut);width:max-content}
+@media(max-width:700px){details.cards-more{margin-left:0}}
 </style>
 </head>
 <body>
@@ -244,6 +247,11 @@ const x = t => LEFT + (W - LEFT - RIGHT) * (t - T0) / (END - T0);
 const ticks = y => { let s = `<line x1="${LEFT}" x2="${W - RIGHT}" y1="${y}" y2="${y}" class="ax"/>`;
   for (let i = 0; i <= 4; i++) { const t = T0 + (END - T0) * i / 4, xx = x(t); s += `<line x1="${xx}" x2="${xx}" y1="${y}" y2="${y + 4}" class="ax"/><text x="${xx}" y="${y + 17}" text-anchor="${i ? i === 4 ? 'end' : 'middle' : 'start'}" class="sub">${short(t)}</text>`; }
   return s; };
+/* lines axis: 0 and every step of 1, 2 or 5 x 10^n that gives at most 4 steps up to the top */
+const niceStep = peak => { for (let scale = 1; ; scale *= 10) for (const base of [1, 2, 5]) if (Math.max(peak, 1) / (base * scale) <= 4) return base * scale; };
+const yAxis = (peak, y, top, H) => { let g = `<g id="area-y" aria-hidden="true"><line x1="${LEFT}" x2="${LEFT}" y1="${top}" y2="${top + H}" class="ax"/><text x="${LEFT - 8}" y="${top - 2}" text-anchor="end" class="sub">lines</text>`;
+  for (let v = 0, step = niceStep(peak); v <= peak; v += step) g += `<line x1="${LEFT - 4}" x2="${LEFT}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="ax"/><text x="${LEFT - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="sub">${v.toLocaleString('en')}</text>`;
+  return g + '</g>'; };
 const swatch = c => `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect width="16" height="16" fill="url(#p-${c})"/></svg>`;
 
 /* ---------- headline ---------- */
@@ -274,7 +282,7 @@ function renderArea() {
     g += `<circle class="pt" r="3" cx="${x(c.at).toFixed(1)}" cy="${y(shown.reduce((s, k) => s + cum[i][k], 0)).toFixed(1)}" data-bead="${c.bead}" data-tip="${esc(tip)}"/>`;
   });
   $('area').setAttribute('viewBox', `0 0 ${W} ${top + H + 26}`);
-  $('area').innerHTML = g + ticks(top + H);
+  $('area').innerHTML = g + yAxis(peak, y, top, H) + ticks(top + H);
   const share = CATS.map(k => `${k} ${Math.round(100 * run[k] / all)} %`).join(', '), hidden = CATS.filter(k => !filter.cats.has(k));
   $('cap-area').textContent = `${all.toLocaleString('en')} lines were added in ${COMMITS.length} commits: ${share}.` + (hidden.length ? ` The chart shows ${shown.join(', ') || 'nothing'}; ${hidden.join(', ')} ${hidden.length === 1 ? 'is' : 'are'} hidden.` : '') + ' The table "Data: commits" lists every commit.';
   $('leg-area').innerHTML = CATS.map(k => `<span data-cat="${k}">${swatch(k)}${k} ${run[k].toLocaleString('en')}</span>`).join('');
@@ -349,7 +357,8 @@ function renderEvents() {
   $('cap-ev').textContent = `${EVENTS.length} events: ${by}. ${busiest[1]} of them fall between ${short(busiest[0][0] + PAD)} and ${short(busiest[0][1] - PAD)}. The table "Data: events" lists all of them in time order.`;
   renderEventCards();
 }
-/** Parks and overrides as needs-you cards, newest first; closes get no card. */
+const CARD_LIMIT = 4;
+/** Parks and overrides as needs-you cards, newest first, closes get none; the newest CARD_LIMIT show, the rest fold behind "Show all N". */
 function renderEventCards() {
   const list = EVENTS.filter(e => e.kind === 'park' || e.kind === 'override').sort((a, b) => b.at - a.at);
   if (!list.length) { $('ev-cards').innerHTML = ''; return; }
@@ -361,7 +370,7 @@ function renderEventCards() {
       (e.kind === 'park' ? copyBtn(`/loom:loom-claim ${e.bead}`) : '<span></span>') + `</li>`;
   };
   const np = list.filter(e => e.kind === 'park').length, no = list.length - np;
-  $('ev-cards').innerHTML = `<section class="need att" aria-labelledby="g-ev"><div class="need-head"><span class="n" aria-hidden="true">${list.length}</span><div><h3 id="g-ev">${[np ? plural(np, 'park') : '', no ? plural(no, 'override') : ''].filter(Boolean).join(' and ')}</h3><p>Newest first. Closes have no card; every event is in the table below.</p></div></div><ul class="rows">${list.map(row).join('')}</ul></section>`;
+  $('ev-cards').innerHTML = `<section class="need att" aria-labelledby="g-ev"><div class="need-head"><span class="n" aria-hidden="true">${list.length}</span><div><h3 id="g-ev">${[np ? plural(np, 'park') : '', no ? plural(no, 'override') : ''].filter(Boolean).join(' and ')}</h3><p>Newest first. Closes have no card; every event is in the table below.</p></div></div><ul class="rows">${list.slice(0, CARD_LIMIT).map(row).join('')}</ul>${list.length > CARD_LIMIT ? `<details class="cards-more"><summary>Show all ${list.length}</summary><ul class="rows">${list.slice(CARD_LIMIT).map(row).join('')}</ul></details>` : ''}</section>`;
 }
 const copyBtn = c => `<span class="act"><code class="cmd">${esc(c)}</code><button type="button" class="btn" data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>`;
 document.addEventListener('click', async e => {
