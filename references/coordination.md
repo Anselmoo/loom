@@ -54,7 +54,11 @@ python3 /path/to/loom/scripts/loom.py coordination status
 
 Commit the materialized Markdown and `loom/coordination.json` together with the
 product configuration, preferably separately from implementation work. Stage the
-complete snapshot explicitly before committing (including when using `git commit -a`). Every worker
+documents, the manifest and the configuration, then run a plain `git commit`.
+The commit hook checks that the index holds a complete snapshot. It refuses
+`git commit -a`, a commit with paths, or staging and committing in one command
+while the snapshot or its configuration has uncommitted changes, because the
+hook cannot see what such a commit would record. Every worker
 can now verify the same pinned state without a source checkout:
 
 ```sh

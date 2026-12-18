@@ -402,7 +402,7 @@ def decide_commit(ctx: Ctx, command: str) -> Verdict:
                     f"loom: {store} has Git conflict markers in the {location} at lines {nums}; resolve the merge"
                 )
     try:
-        verify_index(ctx.repo, ctx.root)
+        verify_index(ctx.repo, ctx.root, commits_worktree(command))
     except LoomError as exc:
         return Verdict(f"loom: {exc}")
     watched = [p for p in files if guarded(ctx, p)]

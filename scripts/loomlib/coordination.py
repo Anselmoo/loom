@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import tempfile
+import tomllib
 from pathlib import Path
 
 from .common import LoomError
@@ -19,7 +20,10 @@ SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 def configuration(repo: Path) -> dict[str, str] | None:
-    raw = repo_config(repo).get("coordination")
+    return _stanza(repo_config(repo).get("coordination"))
+
+
+def _stanza(raw: object) -> dict[str, str] | None:
     if raw is None:
         return None
     if (
@@ -137,8 +141,12 @@ def _read_manifest(repo: Path, root: Path, cfg: dict[str, str]) -> dict:
     path = root / MANIFEST
     if path.is_symlink() or not path.is_file():
         raise LoomError("coordination snapshot missing; run coordination sync")
+    return _check_manifest(path.read_bytes(), cfg, docs)
+
+
+def _check_manifest(raw: bytes, cfg: dict[str, str], docs: dict[str, bytes]) -> dict:
     try:
-        value = json.loads(path.read_bytes())
+        value = json.loads(raw)
         if (
             not isinstance(value, dict)
             or set(value) != {"schema", "repository", "project", "commit", "files"}
@@ -165,19 +173,89 @@ def binding(repo: Path, root: Path) -> dict[str, str] | None:
     return {**cfg, "commit": value["commit"], "snapshot_sha256": _hash(_encode(value))}
 
 
-def verify_index(repo: Path, root: Path) -> None:
-    """Require the complete verified snapshot in the Git index before committing."""
-    if binding(repo, root) is None:
-        return
+def _blob(repo: Path, spec: str) -> bytes | None:
+    result = subprocess.run(
+        ["git", "--no-replace-objects", "show", spec], cwd=repo, capture_output=True, check=False
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def _stanza_in_git(repo: Path, tree: str) -> object:
+    """The raw coordination stanza as repo_config would read it from HEAD ("HEAD") or the index ("")."""
+    try:
+        pyproject = _blob(repo, f"{tree}:pyproject.toml")
+        if pyproject is not None:
+            section = tomllib.loads(pyproject.decode()).get("tool", {}).get("loom")
+            if section:
+                return section.get("coordination")
+        dotfile = _blob(repo, f"{tree}:.loom.toml")
+        if dotfile is None:
+            return None
+        data = tomllib.loads(dotfile.decode())
+        return data.get("tool", {}).get("loom", data).get("coordination")
+    except (ValueError, UnicodeError) as exc:
+        raise LoomError(f"unreadable loom configuration in {tree or 'the index'}: {exc}") from exc
+
+
+def _indexed(repo: Path, prefix: str) -> dict[str, tuple[str, str, str]]:
+    """Index entries under the loom root that coordination would manage: rel -> (mode, oid, stage)."""
+    found = {}
+    for entry in _git(repo, "ls-files", "-s", "-z", "--", prefix).split(b"\0"):
+        if not entry:
+            continue
+        meta, path = entry.decode().split("\t", 1)
+        rel = path.removeprefix(prefix)
+        if read_only(rel):
+            mode, oid, stage = meta.split()
+            found[rel] = (mode, oid, stage)
+    return found
+
+
+def _snapshot_changes(repo: Path, prefix: str) -> bool:
+    """True when a managed path differs between HEAD, index and worktree, untracked files included."""
+    status = _git(repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", prefix)
+    paths = [t[3:] if len(t) > 3 and t[2] == " " else t for t in status.decode().split("\0") if t]
+    return any(read_only(p.removeprefix(prefix)) for p in paths if p.startswith(prefix))
+
+
+def verify_index(repo: Path, root: Path, worktree: bool = False) -> None:
+    """Refuse a commit that would record an incomplete or inconsistent coordination snapshot.
+
+    A plain commit records the index, so the index alone must hold a complete snapshot with its
+    configuration. A commit that also takes worktree content (-a, pathspecs, or staging in the same
+    command) cannot be predicted here, so it may not change the snapshot at all.
+    """
     prefix = root.relative_to(repo).as_posix() + "/"
-    expected = {prefix + rel for rel in _local_docs(repo, root)} | {prefix + MANIFEST}
-    indexed = {
-        path.decode()
-        for path in _git(repo, "ls-files", "--cached", "-z", "--", prefix).split(b"\0")
-        if path and managed_path(path.decode().removeprefix(prefix))
-    }
-    if indexed != expected or any(_git(repo, "show", ":" + path) != (repo / path).read_bytes() for path in indexed):
+    entries = _indexed(repo, prefix)
+    indexed_raw = _stanza_in_git(repo, "")
+    worktree_raw = repo_config(repo).get("coordination")
+    if indexed_raw is None and worktree_raw is None and MANIFEST not in entries and not (root / MANIFEST).exists():
+        return
+    if worktree and (
+        _snapshot_changes(repo, prefix) or not indexed_raw == worktree_raw == _stanza_in_git(repo, "HEAD")
+    ):
+        raise LoomError(
+            "coordination snapshot changes must be committed on their own: "
+            "stage the documents, manifest and configuration, then run a plain `git commit`"
+        )
+    cfg = _stanza(indexed_raw)
+    if cfg is None:
+        if MANIFEST in entries:
+            raise LoomError("coordination manifest is staged without its configuration; stage the coordination stanza")
+        return
+    docs = {}
+    for rel, (mode, oid, stage) in entries.items():
+        if stage != "0":
+            raise LoomError(f"coordination document has unresolved merge conflicts: {rel}")
+        if not managed_path(rel):
+            raise LoomError(f"unsupported coordination document in the index: {rel}")
+        if mode != "100644":
+            raise LoomError(f"coordination document must be a regular non-executable file: {rel}")
+        if rel != MANIFEST:
+            docs[rel] = _git(repo, "cat-file", "blob", oid)
+    if MANIFEST not in entries:
         raise LoomError("coordination snapshot is not fully staged; stage all managed documents and the manifest")
+    _check_manifest(_git(repo, "cat-file", "blob", entries[MANIFEST][1]), cfg, docs)
 
 
 def verify_record(repo: Path, root: Path, record: dict) -> None:

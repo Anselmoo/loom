@@ -247,3 +247,68 @@ def test_interrupted_update_recovers_by_running_the_same_sync(repo, central, mon
     (root / "BRIEF.md").write_text("edited by hand")
     with pytest.raises(LoomError, match="snapshot"):
         sync_snapshot(repo, root, central, revision(central))
+
+
+def committed_snapshot(repo: Path, central: Path) -> None:
+    sync_snapshot(repo, repo / "loom", central, revision(central))
+    git(repo, "add", ".loom.toml", "loom")
+    git(repo, "commit", "-qm", "Shared documents")
+
+
+def newer_source(central: Path) -> str:
+    (central / "projects/tally/BRIEF.md").write_text("# Brief B\n")
+    git(central, "add", "-A")
+    git(central, "commit", "-qm", "Brief B")
+    return revision(central)
+
+
+def test_commit_guard_refuses_partial_or_worktree_commit_of_a_changed_snapshot(repo, central):
+    from conftest import bash
+
+    committed_snapshot(repo, central)
+    sync_snapshot(repo, repo / "loom", central, newer_source(central))
+    assert bash(repo, "git add loom && git commit -m sync").code == 2
+    git(repo, "add", "loom")
+    result = bash(repo, "git commit -m sync -- loom/BRIEF.md")
+    assert result.code == 2
+    assert "plain" in result.stderr
+    assert bash(repo, "git commit -m sync").code == 0
+
+
+def test_commit_guard_allows_unrelated_commit_while_a_new_snapshot_is_unstaged(repo, central):
+    from conftest import bash
+
+    committed_snapshot(repo, central)
+    sync_snapshot(repo, repo / "loom", central, newer_source(central))
+    (repo / "docs/x.md").write_text("other work\n")
+    git(repo, "add", "docs/x.md")
+    assert bash(repo, "git commit -m unrelated").code == 0
+
+
+def test_commit_guard_allows_commit_all_when_the_snapshot_is_unchanged(repo, central):
+    from conftest import bash
+
+    committed_snapshot(repo, central)
+    (repo / "docs/x.md").write_text("other work\n")
+    assert bash(repo, "git commit -am unrelated").code == 0
+
+
+def test_commit_guard_requires_the_configuration_in_the_commit(repo, central):
+    from conftest import bash
+
+    sync_snapshot(repo, repo / "loom", central, revision(central))
+    git(repo, "add", "loom")
+    result = bash(repo, "git commit -m snapshot")
+    assert result.code == 2
+    assert "configuration" in result.stderr
+
+
+def test_commit_guard_refuses_a_staged_symlink_document(repo, central):
+    from conftest import bash
+
+    committed_snapshot(repo, central)
+    blob = git(repo, "hash-object", "-w", "loom/BRIEF.md").strip()
+    git(repo, "update-index", "--cacheinfo", f"120000,{blob},loom/BRIEF.md")
+    result = bash(repo, "git commit -m symlink")
+    assert result.code == 2
+    assert "regular" in result.stderr
