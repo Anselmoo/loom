@@ -159,3 +159,11 @@ def test_commit_guard_rejects_incomplete_staging(repo, central):
     git(repo, "add", "loom/BRIEF.md")
     (root / "BRIEF.md").write_bytes(original)
     assert bash(repo, "git commit -m 'wrong staging'").code == 2
+
+
+def test_failed_pin_check_does_not_leave_empty_evidence(repo, central):
+    root = repo / "loom"
+    sync_snapshot(repo, root, central, revision(central))
+    with pytest.raises(LoomError, match="snapshot"):
+        open_record(repo, root, "tl-b1n.1", "echo changed > loom/BRIEF.md; false")
+    assert not (root / "evidence/tl-b1n.1").exists()

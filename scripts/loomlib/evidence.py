@@ -112,7 +112,6 @@ def open_record(
         )
     if code != 0 and expect_pass:
         raise LoomError("--expect-pass was given but the command fails before any change")
-    folder.mkdir(parents=True)
     record = {
         "schema": SCHEMA,
         "bead": bead_id,
@@ -130,6 +129,7 @@ def open_record(
     locks: dict[str, str] = {}
     if lock_tests(repo, run, locks):
         record["locks"] = locks
+    folder.mkdir(parents=True)
     save_record(root, record)
     print(f"opened {folder.relative_to(repo)} (before: exit {code})")
     return 0
