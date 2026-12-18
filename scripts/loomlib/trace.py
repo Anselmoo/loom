@@ -289,6 +289,9 @@ def in_progress(repo: Path, root: Path, g: Graph) -> set[str]:
 
 
 def cmd_trace(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    from .coordination import binding
+
+    binding(repo, root)
     g = build(repo, root)
     if getattr(args, "ignore_in_progress", False):
         skip = in_progress(repo, root, g)

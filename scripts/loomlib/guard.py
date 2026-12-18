@@ -31,6 +31,7 @@ from . import overrides
 from .claims import current_claim, state_dir
 from .common import LoomError, conflict_marker_lines, current_branch, repo_root, sh
 from .config import Settings, loom_root, opted_in, remember_options, settings
+from .coordination import binding, configuration, read_only, verify_index, verify_record
 from .evidence import after_passes, existed_at, is_open, try_record
 
 FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -244,6 +245,15 @@ def in_loom_root(ctx: Ctx, rel: str) -> bool:
     return rel.startswith(root)
 
 
+def shared_document(ctx: Ctx, rel: str | None) -> bool:
+    """True for a path in the loom root that coordination manages, with case ignored."""
+    if rel is None:
+        return False
+    root = ctx.root.relative_to(ctx.repo).as_posix().rstrip("/").casefold() + "/"
+    folded = rel.casefold()
+    return folded.startswith(root) and read_only(folded[len(root) :])
+
+
 def guarded(ctx: Ctx, rel: str | None) -> bool:
     return rel is not None and not in_loom_root(ctx, rel) and ctx.cfg.watched(rel)
 
@@ -301,8 +311,18 @@ def decide_edit(ctx: Ctx, rel: str | None, target: str | None = None) -> Verdict
             f"only loom.py and git write there. "
             f"Claim with {fix(None)}, close with /loom:loom-close <id>"
         )
+    if shared_document(ctx, rel):
+        try:
+            if configuration(ctx.repo) is not None:
+                return Verdict("loom: shared coordination documents are read-only; update the source and sync")
+        except LoomError as exc:
+            return Verdict(f"loom: {exc}")
     if not guarded(ctx, rel):
         return Verdict()
+    try:
+        binding(ctx.repo, ctx.root)
+    except LoomError as exc:
+        return Verdict(f"loom: {exc}")
     override = overrides.matching(ctx.root, rel, ctx.branch)
     if override:
         return Verdict(notice=f"loom override: {rel} allowed by {override.describe()}")
@@ -311,6 +331,10 @@ def decide_edit(ctx: Ctx, rel: str | None, target: str | None = None) -> Verdict
         return Verdict(
             f"loom: {rel} is under watch and no bead is claimed on {ctx.branch}. Claim one first: {fix(None)}"
         )
+    try:
+        verify_record(ctx.repo, ctx.root, claim)
+    except LoomError as exc:
+        return Verdict(f"loom: {exc}")
     bead = str(claim.get("bead", ""))
     if claim.get("mode") == "spike":
         return Verdict()
@@ -319,6 +343,10 @@ def decide_edit(ctx: Ctx, rel: str | None, target: str | None = None) -> Verdict
     record = try_record(ctx.root, bead)
     if record is None:
         return Verdict(f"loom: {bead} is claimed but has no evidence record. Run {fix(bead)}")
+    try:
+        verify_record(ctx.repo, ctx.root, record)
+    except LoomError as exc:
+        return Verdict(f"loom: {exc}")
     if "park" in record:
         return Verdict(f"loom: {bead} is parked. Resume it with {fix(bead)}")
     return Verdict()
@@ -373,6 +401,10 @@ def decide_commit(ctx: Ctx, command: str) -> Verdict:
                 return Verdict(
                     f"loom: {store} has Git conflict markers in the {location} at lines {nums}; resolve the merge"
                 )
+    try:
+        verify_index(ctx.repo, ctx.root, commits_worktree(command))
+    except LoomError as exc:
+        return Verdict(f"loom: {exc}")
     watched = [p for p in files if guarded(ctx, p)]
     if not watched:
         return Verdict()
@@ -382,6 +414,10 @@ def decide_commit(ctx: Ctx, command: str) -> Verdict:
     claim = current_claim(ctx.repo, ctx.root)
     if not claim:
         return Verdict(f"loom: this commit changes {unlocked[0]} (watched) and no bead is claimed. {fix(None)}")
+    try:
+        verify_record(ctx.repo, ctx.root, claim)
+    except LoomError as exc:
+        return Verdict(f"loom: {exc}")
     if claim.get("mode") == "spike":
         return Verdict(
             f"loom: {claim['bead']} is a spike; its watched changes are not committed. "
@@ -398,6 +434,11 @@ def decide_commit(ctx: Ctx, command: str) -> Verdict:
         record = try_record(ctx.root, bead)
         if not record or "after" not in record:
             problems.append(f"{bead} is not closed: /loom:loom-close {bead}")
+            continue
+        try:
+            verify_record(ctx.repo, ctx.root, record)
+        except LoomError as exc:
+            problems.append(f"{bead}: {exc}")
             continue
         if not after_passes(record):
             problems.append(f"{bead} closed with a failing after state")

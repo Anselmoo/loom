@@ -72,6 +72,11 @@ the answer down:
 
 Three tasks follow from D-001, and each one closes on its own test.
 
+## Shared coordination (experimental)
+
+Use a separate Git repository for shared decisions, requirements and lessons while
+keeping product evidence local. See [the coordination guide](references/coordination.md).
+
 ## More
 
 [references/manual.md](references/manual.md) covers proof, CI gate, parallel tasks, safety
