@@ -31,7 +31,7 @@ from . import overrides
 from .claims import current_claim, state_dir
 from .common import LoomError, conflict_marker_lines, current_branch, repo_root, sh
 from .config import Settings, loom_root, opted_in, remember_options, settings
-from .coordination import binding, configuration, managed_path, verify_index, verify_record
+from .coordination import binding, configuration, read_only, verify_index, verify_record
 from .evidence import after_passes, existed_at, is_open, try_record
 
 FILE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -245,6 +245,15 @@ def in_loom_root(ctx: Ctx, rel: str) -> bool:
     return rel.startswith(root)
 
 
+def shared_document(ctx: Ctx, rel: str | None) -> bool:
+    """True for a path in the loom root that coordination manages, with case ignored."""
+    if rel is None:
+        return False
+    root = ctx.root.relative_to(ctx.repo).as_posix().rstrip("/").casefold() + "/"
+    folded = rel.casefold()
+    return folded.startswith(root) and read_only(folded[len(root) :])
+
+
 def guarded(ctx: Ctx, rel: str | None) -> bool:
     return rel is not None and not in_loom_root(ctx, rel) and ctx.cfg.watched(rel)
 
@@ -302,13 +311,12 @@ def decide_edit(ctx: Ctx, rel: str | None, target: str | None = None) -> Verdict
             f"only loom.py and git write there. "
             f"Claim with {fix(None)}, close with /loom:loom-close <id>"
         )
-    try:
-        if rel is not None and configuration(ctx.repo) is not None:
-            local = (ctx.repo / rel).relative_to(ctx.root) if (ctx.repo / rel).is_relative_to(ctx.root) else None
-            if local is not None and managed_path(local.as_posix()):
+    if shared_document(ctx, rel):
+        try:
+            if configuration(ctx.repo) is not None:
                 return Verdict("loom: shared coordination documents are read-only; update the source and sync")
-    except LoomError as exc:
-        return Verdict(f"loom: {exc}")
+        except LoomError as exc:
+            return Verdict(f"loom: {exc}")
     if not guarded(ctx, rel):
         return Verdict()
     try:

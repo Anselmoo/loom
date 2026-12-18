@@ -194,3 +194,28 @@ def test_executable_snapshot_document_fails_verification(repo, central):
     (root / "BRIEF.md").chmod(0o755)
     with pytest.raises(LoomError, match="regular"):
         binding(repo, root)
+
+
+def test_read_only_match_ignores_case():
+    from loomlib.coordination import read_only
+
+    assert read_only("BRIEF.md") and read_only("brief.md") and read_only("Decisions/D-001.MD")
+    assert read_only("COORDINATION.json")
+    assert not read_only("notes/x.md") and not read_only("decisions/sub/x.md")
+
+
+def test_edit_guard_refuses_case_alias_of_shared_document(repo, central):
+    from conftest import edit
+
+    sync_snapshot(repo, repo / "loom", central, revision(central))
+    assert "read-only" in edit(repo, "loom/brief.md").stderr
+    assert "read-only" in edit(repo, "LOOM/Decisions/D-001.md").stderr
+
+
+def test_malformed_coordination_blocks_only_shared_and_watched_edits(repo):
+    from conftest import edit
+
+    (repo / ".loom.toml").write_text("[tool.loom]\ncoordination = true\n")
+    assert edit(repo, "docs/x.md").code == 0
+    assert "coordination requires" in edit(repo, "loom/BRIEF.md").stderr
+    assert "coordination requires" in edit(repo, "src/base.txt").stderr

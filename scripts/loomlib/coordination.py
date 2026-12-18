@@ -41,6 +41,14 @@ def managed_path(rel: str) -> bool:
     )
 
 
+def read_only(rel: str) -> bool:
+    """managed_path with case ignored: on a case-insensitive disk `brief.md` is `BRIEF.md`."""
+    parts = rel.casefold().split("/")
+    return parts in (["brief.md"], [MANIFEST]) or (
+        len(parts) == 2 and parts[0] in FOLDERS and bool(re.fullmatch(r"[\w.-]+\.md", parts[1]))
+    )
+
+
 def _git(checkout: Path, *args: str) -> bytes:
     # Replacement refs would let a local checkout show other bytes behind the pinned commit ID.
     result = subprocess.run(["git", "--no-replace-objects", *args], cwd=checkout, capture_output=True, check=False)
