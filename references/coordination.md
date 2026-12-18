@@ -35,6 +35,9 @@ The URL must match the coordination checkout's Git origin exactly. The project
 identifier selects a namespace, so different products can use the same repository.
 Each machine or VM checks out the coordination repository independently. Fetch
 and review the source with Git; loom does not fetch, push or manage credentials.
+Without the stanza, loom ignores `loom/coordination.json`, and
+`coordination status` reports it as `ignored_manifest`. A plain commit of a
+manifest without its stanza is still refused.
 
 ## Migrate and sync
 

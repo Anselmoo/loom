@@ -163,12 +163,14 @@ def _check_manifest(raw: bytes, cfg: dict[str, str], docs: dict[str, bytes]) -> 
     return value
 
 
+def _stray(root: Path) -> bool:
+    return (root / MANIFEST).exists() or (root / MANIFEST).is_symlink()
+
+
 def binding(repo: Path, root: Path) -> dict[str, str] | None:
     cfg = configuration(repo)
     if cfg is None:
-        if (root / MANIFEST).exists() or (root / MANIFEST).is_symlink():
-            raise LoomError("coordination snapshot exists without configuration")
-        return None
+        return None  # not opted in: a stray manifest changes nothing; status and verify report it
     value = _read_manifest(repo, root, cfg)
     return {**cfg, "commit": value["commit"], "snapshot_sha256": _hash(_encode(value))}
 
@@ -229,7 +231,7 @@ def verify_index(repo: Path, root: Path, worktree: bool = False) -> None:
     entries = _indexed(repo, prefix)
     indexed_raw = _stanza_in_git(repo, "")
     worktree_raw = repo_config(repo).get("coordination")
-    if indexed_raw is None and worktree_raw is None and MANIFEST not in entries and not (root / MANIFEST).exists():
+    if indexed_raw is None and worktree_raw is None and MANIFEST not in entries:
         return
     if worktree and (
         _snapshot_changes(repo, prefix) or not indexed_raw == worktree_raw == _stanza_in_git(repo, "HEAD")
@@ -266,7 +268,8 @@ def verify_record(repo: Path, root: Path, record: dict) -> None:
 def verify_snapshot(repo: Path, root: Path, checkout: Path | None = None) -> dict[str, str]:
     result = binding(repo, root)
     if result is None:
-        raise LoomError("coordination is not configured")
+        stray = f"; {root / MANIFEST} is ignored until it is" if _stray(root) else ""
+        raise LoomError(f"coordination is not configured{stray}")
     if checkout is not None:
         cfg = {"repository": result["repository"], "project": result["project"]}
         expected = _manifest(cfg, result["commit"], _source(repo, checkout, cfg, result["commit"]))
@@ -342,5 +345,5 @@ def cmd_coordination(args: argparse.Namespace, repo: Path, root: Path) -> int:
         result = verify_snapshot(repo, root, Path(args.checkout) if args.checkout else None)
     else:
         result = binding(repo, root)
-    print(json.dumps(result or {"enabled": False}, sort_keys=True, indent=2))
+    print(json.dumps(result or {"enabled": False, "ignored_manifest": _stray(root)}, sort_keys=True, indent=2))
     return 0

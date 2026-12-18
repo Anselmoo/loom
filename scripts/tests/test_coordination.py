@@ -312,3 +312,26 @@ def test_commit_guard_refuses_a_staged_symlink_document(repo, central):
     result = bash(repo, "git commit -m symlink")
     assert result.code == 2
     assert "regular" in result.stderr
+
+
+def test_stray_manifest_is_ignored_without_configuration(repo):
+    import subprocess
+    import sys
+
+    from conftest import SCRIPT, bash
+
+    root = repo / "loom"
+    (root / "coordination.json").write_text("")
+    assert binding(repo, root) is None
+    assert open_record(repo, root, "tl-b1n.1", "false") == 0
+    (repo / "docs/x.md").write_text("other work\n")
+    assert bash(repo, "git commit -am unrelated").code == 0
+    with pytest.raises(LoomError, match="ignored"):
+        verify_snapshot(repo, root)
+    status = subprocess.run(
+        [sys.executable, str(SCRIPT), "coordination", "status"], cwd=repo, capture_output=True, text=True, check=False
+    )
+    assert status.returncode == 0
+    assert '"ignored_manifest": true' in status.stdout
+    git(repo, "add", "-f", "loom/coordination.json")
+    assert "without its configuration" in bash(repo, "git commit -m manifest").stderr
