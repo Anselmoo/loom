@@ -209,6 +209,24 @@ def _write(path: Path, data: bytes) -> None:
         temp.unlink(missing_ok=True)
 
 
+def _interrupted(manifest: Path, cfg: dict[str, str], local: dict[str, bytes], docs: dict[str, bytes]) -> bool:
+    """True when every local document is either in the old manifest or the new source.
+
+    That is what an interrupted sync towards these documents leaves behind, so running the
+    same sync again may finish it. Any other change is drift and stays refused.
+    """
+    if manifest.is_symlink():
+        return False
+    try:
+        old = json.loads(manifest.read_bytes())
+        files = old["files"]
+        if any(old[k] != v for k, v in cfg.items()) or not isinstance(files, dict):
+            return False
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return False
+    return all(_hash(b) == files.get(p) or b == docs.get(p) for p, b in local.items())
+
+
 def sync_snapshot(repo: Path, root: Path, checkout: Path, revision: str) -> dict[str, str]:
     cfg = configuration(repo)
     if cfg is None:
@@ -218,9 +236,14 @@ def sync_snapshot(repo: Path, root: Path, checkout: Path, revision: str) -> dict
     value = _manifest(cfg, revision, docs)
     manifest = root / MANIFEST
     if manifest.exists() or manifest.is_symlink():
-        previous = _read_manifest(repo, root, cfg)
-        if previous == value:
-            return verify_snapshot(repo, root)
+        try:
+            previous = _read_manifest(repo, root, cfg)
+        except LoomError:
+            if not _interrupted(manifest, cfg, local, docs):
+                raise
+        else:
+            if previous == value:
+                return verify_snapshot(repo, root)
     elif any(docs.get(p) != b for p, b in local.items()):
         raise LoomError("coordination migration refused: reconcile existing documents in the source repository first")
     if any((root / ".state/claims").glob("*.toml")):

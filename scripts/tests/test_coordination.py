@@ -219,3 +219,31 @@ def test_malformed_coordination_blocks_only_shared_and_watched_edits(repo):
     assert edit(repo, "docs/x.md").code == 0
     assert "coordination requires" in edit(repo, "loom/BRIEF.md").stderr
     assert "coordination requires" in edit(repo, "src/base.txt").stderr
+
+
+def test_interrupted_update_recovers_by_running_the_same_sync(repo, central, monkeypatch):
+    from loomlib import coordination
+
+    root = repo / "loom"
+    sync_snapshot(repo, root, central, revision(central))
+    (central / "projects/tally/lessons").mkdir()
+    (central / "projects/tally/lessons/L-001.md").write_text("# New lesson\n")
+    git(central, "add", "-A")
+    git(central, "commit", "-qm", "Add lesson")
+    real = coordination._write
+
+    def stop_before_manifest(path, data):
+        if path.name == "coordination.json":
+            raise KeyboardInterrupt
+        real(path, data)
+
+    monkeypatch.setattr(coordination, "_write", stop_before_manifest)
+    with pytest.raises(KeyboardInterrupt):
+        sync_snapshot(repo, root, central, revision(central))
+    monkeypatch.setattr(coordination, "_write", real)
+    with pytest.raises(LoomError, match="snapshot"):
+        verify_snapshot(repo, root)
+    assert sync_snapshot(repo, root, central, revision(central))["commit"] == revision(central)
+    (root / "BRIEF.md").write_text("edited by hand")
+    with pytest.raises(LoomError, match="snapshot"):
+        sync_snapshot(repo, root, central, revision(central))

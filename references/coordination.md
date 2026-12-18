@@ -77,8 +77,10 @@ the command itself makes is refused only afterwards and stays on disk; restore
 the snapshot from Git before opening again. An edit the command makes and then
 reverts is not detected. The local check
 detects accidental drift; `verify --checkout` additionally checks the source commit.
-If sync is interrupted, restore the prior tracked snapshot (including its manifest)
-before retrying; do not manually repair hashes.
+If sync is interrupted, run the same sync again: it finishes when each document
+still matches the old manifest or the new source. Otherwise restore the prior
+snapshot from Git, delete managed documents that Git does not track, and retry.
+Do not repair hashes by hand.
 
 ## Task coordination and limits
 
