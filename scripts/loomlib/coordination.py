@@ -42,7 +42,8 @@ def managed_path(rel: str) -> bool:
 
 
 def _git(checkout: Path, *args: str) -> bytes:
-    result = subprocess.run(["git", *args], cwd=checkout, capture_output=True, check=False)
+    # Replacement refs would let a local checkout show other bytes behind the pinned commit ID.
+    result = subprocess.run(["git", "--no-replace-objects", *args], cwd=checkout, capture_output=True, check=False)
     if result.returncode:
         raise LoomError(f"coordination git {args[0]} failed: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout
@@ -117,6 +118,8 @@ def _local_docs(repo: Path, root: Path) -> dict[str, bytes]:
             rel = path.relative_to(root).as_posix()
             if not managed_path(rel):
                 raise LoomError(f"unsupported snapshot document: {rel}")
+            if path.stat().st_mode & 0o111:
+                raise LoomError(f"snapshot document must be a regular non-executable file: {rel}")
             docs[rel] = path.read_bytes()
     return docs
 

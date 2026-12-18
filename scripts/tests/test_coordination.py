@@ -175,3 +175,22 @@ def test_open_succeeds_over_empty_evidence_left_by_failed_pin_check(repo, centra
     (root / "evidence/tl-b1n.1").mkdir(parents=True)
     assert open_record(repo, root, "tl-b1n.1", "false") == 0
     assert load_record(root, "tl-b1n.1")["before"]["exit"] == 1
+
+
+def test_source_ignores_git_replacement_refs(repo, central):
+    pinned = revision(central)
+    original = git(central, "show", f"{pinned}:projects/tally/BRIEF.md")
+    (central / "projects/tally/BRIEF.md").write_text("# Replacement\n")
+    git(central, "add", "-A")
+    git(central, "commit", "-qm", "Replacement")
+    git(central, "replace", pinned, revision(central))
+    sync_snapshot(repo, repo / "loom", central, pinned)
+    assert (repo / "loom/BRIEF.md").read_text() == original
+
+
+def test_executable_snapshot_document_fails_verification(repo, central):
+    root = repo / "loom"
+    sync_snapshot(repo, root, central, revision(central))
+    (root / "BRIEF.md").chmod(0o755)
+    with pytest.raises(LoomError, match="regular"):
+        binding(repo, root)
