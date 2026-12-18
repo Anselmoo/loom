@@ -6,7 +6,9 @@
 --risk-h:light-dark(#c2410c,#ff8a5c);--risk-m:light-dark(#b7791f,#f2c14e);--risk-l:light-dark(#5b6475,#9aa3b5);
 --cat1:light-dark(#2f6f9f,#7fb6e0);--cat2:light-dark(#7a5195,#c39bd8);--cat3:light-dark(#a35d2a,#e0a27f);--cat4:light-dark(#4d7a3a,#9fcf86);
 --on-fill:light-dark(#ffffff,#111111);--on-amber:#111111;
---radius:8px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+--radius-s:4px;--radius:8px;--radius-pill:99px;
+--fs-h1:clamp(30px,4.4vw,44px);--fs-h2:22px;--fs-h3:17px;--fs-body:16px;--fs-small:14px;--fs-label:12.5px;--fs-mono:13px;
+--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* colour mode toggle: Auto (follows the system) / Light / Dark, stored in localStorage "loom-theme" */
 .theme{position:fixed;top:12px;right:12px;z-index:20;display:flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px;font:13px var(--font,system-ui)}.theme button{border:0;background:none;color:var(--mut);padding:3px 10px;border-radius:99px;cursor:pointer;font:inherit}.theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
