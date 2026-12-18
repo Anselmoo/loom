@@ -176,9 +176,7 @@ def binding(repo: Path, root: Path) -> dict[str, str] | None:
 
 
 def _blob(repo: Path, spec: str) -> bytes | None:
-    result = subprocess.run(
-        ["git", "--no-replace-objects", "show", spec], cwd=repo, capture_output=True, check=False
-    )
+    result = subprocess.run(["git", "--no-replace-objects", "show", spec], cwd=repo, capture_output=True, check=False)
     return result.stdout if result.returncode == 0 else None
 
 
