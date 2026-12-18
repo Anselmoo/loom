@@ -3,6 +3,11 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.4.0 (2026-12-18)
+
+- Experimental, opt-in shared coordination repository: `loom.py coordination sync | verify | status` copy a project's brief, decisions, requirements and lessons from a pinned commit of a separate Git repository and record the pin in `loom/coordination.json`. Repositories without `[tool.loom.coordination]` behave as before. See `references/coordination.md`.
+- Claim and evidence records store the coordination pin. Hooks keep shared documents read-only, and the commit hook requires a complete snapshot with its configuration.
+
 ## 0.3.0 (2026-12-17)
 
 - Add an initial Codex plugin manifest, hook adapter and skill using the shared Loom workflow and guard.
