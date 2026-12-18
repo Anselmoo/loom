@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 from conftest import SCRIPT, loom
 
+from loomlib import metrics_page
+
 ASSETS = SCRIPT.parent.parent / "assets"
 NETWORK = re.compile(r"""(src|href)\s*=\s*["']https?:|\bfetch\s*\(|\bimport\s*\(|@import""")
 
@@ -45,6 +47,19 @@ def test_trace_html_flow_one_chain_per_success_criterion(repo: Path) -> None:
     assert steps["Questions"]["ids"] == ["Q-01"] and steps["Decisions"]["ids"] == ["D-001"]
     assert steps["Requirements"]["ids"] == ["REQ-IO-01", "REQ-IO-02"]
     assert chains["SC-1"]["first_missing"] == 4  # no passing evidence yet: the evidence step is next
+
+
+def test_trace_matrix_lists_each_id_once_per_cell(repo: Path) -> None:
+    """A source line that names D-001 twice still shows one D-001 chip, in first-seen order."""
+    reqs = repo / "loom" / "requirements" / "io.md"
+    reqs.write_text(
+        reqs.read_text().replace(
+            "- source: SC-1, Q-01\n", "- source: SC-1, D-001, Q-01, D-001 (tally header), SC-1\n", 1
+        )
+    )
+    rows = {r["req"]: r for r in page_data(trace_page(repo))["matrix"]}
+    assert rows["REQ-IO-01"]["source"] == ["SC-1", "D-001", "Q-01"]
+    assert rows["REQ-IO-01"]["decisions"] == ["D-001"]
 
 
 def test_trace_html_flow_view_sankey_timeline_and_lineage(repo: Path) -> None:
@@ -126,3 +141,126 @@ def test_page_design_critique_priorities(repo: Path) -> None:
     # 5 button weights: accept-all filled, reset quiet with a confirm, copy disabled until a choice
     assert "#all{background:var(--take)" in review.replace("\n", "").replace(" ", "")
     assert 'confirm("Clear every choice?")' in review and '<button id="copy" disabled>' in review
+
+
+ROVE = re.compile(r"(?:function rove\s*\(|const rove\s*=)")
+BUTTON_FLOOR = re.compile(r"(?<![\w-])button\{min-height:24px;min-width:24px\}")
+ROVE_KEYS = ("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End")
+COARSE = re.compile(r"@media \(pointer:coarse\)\{[^}]*min-height:44px")
+
+
+def tally_metrics_page() -> str:
+    """METRICS.html for a small tally run: two commits, one bead, two pins; no git needed."""
+    split = dict.fromkeys(("code", "tests", "prose", "records"), 0)
+    data = {
+        "run": {"code": 4, "tests": 2},
+        "commits": [
+            {
+                "sha": "a1",
+                "at": "2026-12-13T10:10:00Z",
+                "subject": "feat: count tallies",
+                "split": {**split, "code": 4},
+            },
+            {"sha": "a2", "at": "2026-12-13T10:20:00Z", "subject": "test: tallies", "split": {**split, "tests": 2}},
+        ],
+        "beads": [
+            {
+                "id": "tl-1",
+                "claim": "2026-12-13T10:00:00Z",
+                "close": "2026-12-13T10:30:00Z",
+                "park": None,
+                "lead": 10,
+                "closes": 1,
+                "off_scope": [],
+                "verdict": "PASS",
+                "lines": {"code": 4, "tests": 2},
+            }
+        ],
+        "pins": [
+            {"kind": "close", "at": "2026-12-13T10:30:00Z", "bead": "tl-1", "text": "tl-1 closed"},
+            {"kind": "friction", "at": "2026-12-13T10:35:00Z", "bead": "", "text": "a slow tally"},
+        ],
+    }
+    return metrics_page.render(Path("tally"), Path("loom"), data)
+
+
+@pytest.mark.parametrize(("n", "said"), [(0, "0 commits"), (1, "1 commit"), (2, "2 commits")])
+def test_metrics_count_word_at_zero_one_and_two(n: int, said: str) -> None:
+    """The count word is plural at 0 and from 2 up, singular only at 1."""
+    assert metrics_page._count(n, "commit") == said  # noqa: SLF001 - the helper behind every count label
+
+
+def test_metrics_page_buttons_at_least_24px() -> None:
+    """WCAG 2.5.8: theme and filter buttons are at least 24x24 px; 44 px on coarse pointers."""
+    css = re.search(r"<style>(.*?)</style>", tally_metrics_page(), re.S)
+    assert css
+    assert BUTTON_FLOOR.search(css.group(1))
+    assert COARSE.search(css.group(1))
+
+
+def test_trace_template_one_tab_stop_per_widget() -> None:
+    """Lineage nodes and strip squares rove behind one tab stop each; arrow keys move between them."""
+    text = (ASSETS / "report-template.html").read_text()
+    script = text.split("<script>")[-1]
+    assert ROVE.search(script)
+    assert re.search(r"tabindex:\s*-1", script), "lineage nodes start out of the tab order"
+    assert not re.search(r"tabindex:\s*0", script)
+    assert '<a tabindex="-1" href="#r-' in script, "strip squares start out of the tab order"
+    assert re.search(r"rove\(\s*svg\b", script) and re.search(r"rove\(\s*strip\b", script)
+    for key in ROVE_KEYS:
+        assert key in script, key
+    dag = re.search(r'<svg id="dag"[^>]*>', text)
+    assert dag and "tabindex" not in dag.group(0), "the lineage svg is no extra tab stop"
+    assert "arrow keys" in dag.group(0) and "Tab to a record" not in text
+    strip = re.search(r'<nav class="strip" id="strip"[^>]*>', text)
+    assert strip and "arrow keys" in strip.group(0)
+
+
+def test_trace_template_rove_adds_no_listener_that_makes_the_box_focusable() -> None:
+    """Chrome makes a bare <svg> with a focusin listener a tab stop; rove listens for focus on the items."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
+    assert rove
+    assert "focusin" not in rove.group(0) and "focusout" not in rove.group(0)
+    assert re.search(r'items\.forEach\(el => el\.addEventListener\("focus"', rove.group(0))
+
+
+def test_trace_template_strip_leaves_enter_to_the_link() -> None:
+    """Strip links keep the browser's Enter (Shift+Enter opens a new window); rove adds only Space."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    assert re.search(r"function rove\(box, items, onEnter, keys = \[\"Enter\", \" \"\]\)", script)
+    assert re.search(r"onEnter && keys\.includes\(e\.key\)", script)
+    assert 'rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);' in script
+    assert "rove(svg, nodes, g => show(L.nodes[nodes.indexOf(g)]));" in script, "lineage keeps Enter and Space"
+
+
+def test_trace_template_rove_leaves_modified_keys_to_the_browser() -> None:
+    """Alt, Ctrl and Meta with any key stay with the browser; Shift does only for arrows, Home and End.
+
+    Shift+Enter and Shift+Space still activate the item, as they click a native button.
+    """
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    rove = re.search(r"function rove\(.*?\n}\n", script, re.S)
+    assert rove
+    body = rove.group(0)
+    enter = body.index("onEnter(e.target)")
+    for mod in ("altKey", "ctrlKey", "metaKey"):
+        assert -1 < body.find(f"e.{mod}") < enter, mod
+    assert body.find("e.shiftKey") > enter, "Shift is checked only after Enter/Space were handled"
+
+
+def test_trace_template_copy_button_outside_summary() -> None:
+    """No interactive element inside <summary>: the Copy button sits next to the details, not in it."""
+    script = (ASSETS / "report-template.html").read_text().split("<script>")[-1]
+    summaries = re.findall(r"<summary>(.*?)</summary>", script, re.S)
+    assert summaries
+    for inner in summaries:
+        assert "cmd(" not in inner and "<button" not in inner, inner
+    assert re.search(r"</details>\$\{cmd\(c\)\}</div>", script), "the copy button follows the details"
+
+
+def test_trace_template_buttons_at_least_24px() -> None:
+    """WCAG 2.5.8: theme and Copy buttons are at least 24x24 px; 44 px on coarse pointers."""
+    css = own_css((ASSETS / "report-template.html").read_text())
+    assert BUTTON_FLOOR.search(css)
+    assert COARSE.search(css)

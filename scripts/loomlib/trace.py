@@ -232,7 +232,7 @@ def matrix(g: Graph) -> list[dict]:
                 "req": req_id,
                 "area": area_of(req_id),
                 "title": req.get("title", ""),
-                "source": ids_in(req.get("source", "")),
+                "source": list(dict.fromkeys(ids_in(req.get("source", "")))),  # one chip per id, first-seen order
                 "decisions": decisions_for(g, req_id),
                 "beads": beads,
                 "evidence": {

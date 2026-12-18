@@ -228,10 +228,13 @@ def test_metrics_page_headline_pins_and_open_line(
     assert capsys.readouterr().out.strip().splitlines()[-1] == "open: loom/reports/METRICS.html"
     page = (root / "reports" / "METRICS.html").read_text()
     headline = {m["key"]: m["value"] for m in metrics_page.headline(metrics_page.collect(repo, root))}
-    assert headline == {"records": "0.0 %", "test_code": "1.00", "closes": "1.0", "lead": "10 min"}
+    # close runs count closed work packages only: a-1 closed after 2 runs, the parked a-2 is not counted
+    assert headline == {"records": "0.0 %", "test_code": "1.00", "closes": "2.0", "lead": "10 min"}
     for value in headline.values():
         assert f">{value}<" in page
     for kind in ("close", "park", "override", "off-scope", "friction"):
-        assert f'data-kind="{kind}"' in page, kind
-    assert page.count('data-kind="friction"') == 2  # one pin on the axis, one row in the list; undated line skipped
+        assert f'text-anchor="end">{kind} <tspan class="sub">1</tspan>' in page, kind  # one lane per kind
+    # one tick on the axis, one row in the Data: events table; the undated line is skipped
+    assert page.count("close spent a run on a wrong command") == 2 and "an undated line" not in page
+    assert 'data-copy="/loom:loom-claim a-2"' in page  # the parked work package's card names the next command
     assert "<script src=" not in page  # nothing loaded from outside

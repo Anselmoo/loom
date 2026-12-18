@@ -21,12 +21,15 @@ code{font:13px var(--mono)}
 .stage b{display:block;font-size:15px}.stage span{font-size:13px;color:var(--mut)}
 .bar{height:6px;background:var(--open);border-radius:3px;margin-top:6px;box-shadow:inset 0 0 0 1px var(--mut)}
 .bar i{display:block;height:100%;background:var(--take);border-radius:3px}
-details.need{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--risk-m);border-radius:var(--radius);margin:8px 0;padding:8px 12px}
-details.need.err{border-left-color:var(--risk-h)}
-details.need summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:32px}
-details.need summary b{font-size:15px}
+button{min-height:24px;min-width:24px}
+.need{position:relative;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--risk-m);border-radius:var(--radius);margin:8px 0;padding:8px 12px}
+.need.err{border-left-color:var(--risk-h)}
+.need summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:32px;padding-right:15rem}
+.need summary b{font-size:15px}
 .n{font:700 18px var(--mono)}
-.cmd{margin-left:auto;display:flex;gap:6px;align-items:center}
+.cmd{display:flex;gap:6px;align-items:center}
+.need>.cmd{position:absolute;top:8px;right:12px;min-height:32px}
+@media (max-width:640px){.need{display:flex;flex-direction:column}.need summary{padding-right:0}.need>.cmd{position:static;order:-1;align-self:flex-end}}
 .cmd button{font:13px var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}
 .status{font-size:15px;color:var(--mut);margin:6px 0}
 .strip{display:flex;gap:3px;flex-wrap:wrap;margin:10px 0}
@@ -49,7 +52,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 #dag circle{cursor:pointer}
 #dag .dim{opacity:.18}
 footer{margin-top:30px;color:var(--mut);font-size:13px}
-@media (pointer:coarse){.cmd button,.theme button,details.need summary{min-height:44px;min-width:44px}.strip a{width:44px;height:44px}}
+@media (pointer:coarse){.cmd button,.theme button,.need summary{min-height:44px;min-width:44px}.strip a{width:44px;height:44px}}
 </style>
 </head>
 <body>
@@ -72,7 +75,7 @@ footer{margin-top:30px;color:var(--mut);font-size:13px}
   <p class="status" id="status"></p>
 
   <h2>Requirements at a glance</h2>
-  <nav class="strip" id="strip" aria-label="Requirements"></nav>
+  <nav class="strip" id="strip" aria-label="Requirements: the arrow keys, Home and End move between them"></nav>
   <div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
 
   <h2>One chain per goal</h2>
@@ -84,8 +87,8 @@ footer{margin-top:30px;color:var(--mut);font-size:13px}
   <figcaption>How many records moved from one stage to the next (filled: done of expected).</figcaption>
   <figure id="timeline"></figure>
   <figcaption>Lead time per requirement, from its first decision to passing evidence.</figcaption>
-  <figure><svg id="dag" viewBox="0 0 760 520" role="group" aria-label="Lineage: goals and questions, decisions, requirements, work packages. Tab to a record and press Enter to show its chain, Escape to reset." tabindex="0"></svg></figure>
-  <figcaption>Lineage. Select a record (click, or Tab and Enter) to show its chain; Escape resets.</figcaption>
+  <figure><svg id="dag" viewBox="0 0 760 520" role="group" aria-label="Lineage: goals and questions, decisions, requirements, work packages. Move between records with the arrow keys, Home and End; press Enter to show a chain, Escape to reset."></svg></figure>
+  <figcaption>Lineage. Select a record (click, or Tab in, arrow keys and Enter) to show its chain; Escape resets.</figcaption>
 
   <h2>Requirements</h2>
   <div class="scroll"><table>
@@ -117,6 +120,26 @@ const NEED = {
   "friction-without-bead": ["", "Friction without a work package", "triage into beads or the next release", "/loom:loom-status"],
 };
 function cmd(c) { return c ? `<span class="cmd"><code>${esc(c)}</code><button data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>` : ""; }
+const STEP = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1};
+function rove(box, items, onEnter, keys = ["Enter", " "]) {
+  if (!items.length) return;
+  const shown = () => items.filter(x => x.getClientRects().length);
+  let cur = items[0];
+  const take = el => { if (cur !== el) cur.setAttribute("tabindex", "-1"); cur = el; el.setAttribute("tabindex", "0"); };
+  take(cur);
+  items.forEach(el => el.addEventListener("focus", () => take(el)));
+  box.addEventListener("keydown", e => {
+    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (onEnter && keys.includes(e.key)) { e.preventDefault(); onEnter(e.target); return; }
+    if (e.shiftKey) return;
+    const v = shown(), i = v.indexOf(e.target);
+    const to = e.key === "Home" ? 0 : e.key === "End" ? v.length - 1 : e.key in STEP ? i + STEP[e.key] : null;
+    if (to === null || !v.length) return;
+    e.preventDefault();
+    const el = v[Math.max(0, Math.min(v.length - 1, to))];
+    take(el); el.focus();
+  });
+}
 function render(d) {
   if (!d) { document.getElementById("meta").textContent = "No data: open the TRACE.html that loom.py trace --html writes."; return; }
   const f = d.flow;
@@ -129,8 +152,8 @@ function render(d) {
   const needKinds = Object.keys(kinds).filter(k => k !== "req-without-bead");
   document.getElementById("needs").innerHTML = needKinds.length ? needKinds.map(k => {
     const [cls, title, why, c] = NEED[k] || ["", k, "", ""];
-    return `<details class="need ${cls}"${cls ? " open" : ""}><summary><span class="n">${kinds[k].length}</span><b>${esc(title)}</b><span class="mut">${esc(why)}</span>${cmd(c)}</summary>` +
-      `<ul>${kinds[k].map(e => `<li><code>${esc(e.id)}</code> ${esc(e.detail)}</li>`).join("")}</ul></details>`;
+    return `<div class="need ${cls}"><details${cls ? " open" : ""}><summary><span class="n">${kinds[k].length}</span><b>${esc(title)}</b><span class="mut">${esc(why)}</span></summary>` +
+      `<ul>${kinds[k].map(e => `<li><code>${esc(e.id)}</code> ${esc(e.detail)}</li>`).join("")}</ul></details>${cmd(c)}</div>`;
   }).join("") : `<p>Nothing needs you right now.</p>`;
   const rows = d.matrix;
   const passing = rows.filter(r => r.beads.length && r.beads.every(b => r.evidence[b] === "pass")).length;
@@ -138,7 +161,9 @@ function render(d) {
   const waiting = (kinds["req-without-bead"] || []).length;
   document.getElementById("status").textContent = `${passing} requirements done · ${working} in progress · ${waiting} waiting for work packages`;
   const state = r => r.loose.some(k => k !== "req-without-bead") ? "loose" : r.beads.length && r.beads.every(b => r.evidence[b] === "pass") ? "pass" : r.beads.length ? "open" : "none";
-  document.getElementById("strip").innerHTML = rows.map(r => `<a href="#r-${esc(r.req)}" data-s="${state(r)}" aria-label="${esc(r.req)}: ${esc(r.title)}, ${state(r)}"></a>`).join("");
+  const strip = document.getElementById("strip");
+  strip.innerHTML = rows.map(r => `<a tabindex="-1" href="#r-${esc(r.req)}" data-s="${state(r)}" aria-label="${esc(r.req)}: ${esc(r.title)}, ${state(r)}"></a>`).join("");
+  rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);
   document.getElementById("chains").innerHTML = f.chains.map(c => {
     const W = 880, dx = (W - 120) / (c.steps.length - 1);
     let g = "";
@@ -181,7 +206,7 @@ function drawLineage(L) {
   const gl = el("g", {}, svg), gn = el("g", {}, svg);
   const links = edges.map(([a, b]) => { const l = el("line", {x1: pos[a][0], y1: pos[a][1], x2: pos[b][0], y2: pos[b][1], "stroke-width": 1.2}, gl);
     l.style.stroke = "var(--line)"; return l; });
-  const nodes = L.nodes.map(n => { const g = el("g", {transform: `translate(${pos[n.id][0]},${pos[n.id][1]})`, tabindex: 0, role: "button",
+  const nodes = L.nodes.map(n => { const g = el("g", {transform: `translate(${pos[n.id][0]},${pos[n.id][1]})`, tabindex: -1, role: "button",
       "aria-label": `${n.id}, ${n.title}. Press Enter to show its chain, Escape to reset`}, gn);
     el("circle", {r: 5}, g).style.fill = n.pass ? "var(--take)" : ["var(--cat1)", "var(--cat2)", "var(--cat3)", "var(--keep)"][n.kind];
     el("text", {x: 8, y: 4}, g).textContent = n.id;
@@ -196,9 +221,8 @@ function drawLineage(L) {
     links.forEach((l, i) => l.classList.toggle("dim", !(keep.has(edges[i][0]) && keep.has(edges[i][1]))));
     say(`${n.id}: ${keep.size - 1} linked records`); };
   const reset = () => { nodes.concat(links).forEach(x => x.classList.remove("dim")); say("lineage reset"); };
-  nodes.forEach((g, i) => { const n = L.nodes[i];
-    g.addEventListener("click", e => { e.stopPropagation(); show(n); });
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(n); } }); });
+  nodes.forEach((g, i) => g.addEventListener("click", e => { e.stopPropagation(); show(L.nodes[i]); }));
+  rove(svg, nodes, g => show(L.nodes[nodes.indexOf(g)]));
   svg.addEventListener("click", reset);
   svg.addEventListener("keydown", e => { if (e.key === "Escape") reset(); });
 }
