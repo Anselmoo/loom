@@ -70,7 +70,10 @@ run `loom.py --root projects/tally decision-confirm D-001 --by <owner>` from the
 source checkout with its owner configured; commit the result there. Update the product snapshot only
 when no local claim exists. Claim and evidence records store the same pin; changing
 it invalidates the continuation of an existing record. Keep its original product
-snapshot available in Git, and open new work against a new pin. The local check
+snapshot available in Git, and open new work against a new pin. `loom open`
+runs the acceptance command before it checks the pin, so a command that edits
+the snapshot is refused only afterwards and its edit stays on disk; restore the
+snapshot from Git before opening again. The local check
 detects accidental drift; `verify --checkout` additionally checks the source commit.
 If sync is interrupted, restore the prior tracked snapshot (including its manifest)
 before retrying; do not manually repair hashes.

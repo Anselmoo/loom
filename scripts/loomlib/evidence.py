@@ -129,7 +129,7 @@ def open_record(
     locks: dict[str, str] = {}
     if lock_tests(repo, run, locks):
         record["locks"] = locks
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     save_record(root, record)
     print(f"opened {folder.relative_to(repo)} (before: exit {code})")
     return 0

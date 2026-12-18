@@ -167,3 +167,11 @@ def test_failed_pin_check_does_not_leave_empty_evidence(repo, central):
     with pytest.raises(LoomError, match="snapshot"):
         open_record(repo, root, "tl-b1n.1", "echo changed > loom/BRIEF.md; false")
     assert not (root / "evidence/tl-b1n.1").exists()
+
+
+def test_open_succeeds_over_empty_evidence_left_by_failed_pin_check(repo, central):
+    root = repo / "loom"
+    sync_snapshot(repo, root, central, revision(central))
+    (root / "evidence/tl-b1n.1").mkdir(parents=True)
+    assert open_record(repo, root, "tl-b1n.1", "false") == 0
+    assert load_record(root, "tl-b1n.1")["before"]["exit"] == 1
