@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .common import LoomError, blob_of
 from .config import settings
+from .coordination import configuration
 
 HEADER = re.compile(r"^#{2,3} (D-\d+)\b")
 REVIEW_HASH = re.compile(r"^- review hash:.*$")
@@ -85,6 +86,8 @@ def review_open(repo: Path, path: Path, d_id: str, block: str) -> bool:
 
 def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Record an explicit owner confirmation against the exact current D-entry."""
+    if configuration(repo) is not None:
+        raise LoomError("confirm the decision in the coordination source repository, then sync")
     who = args.by.strip()
     owner = settings(repo).owner
     if not who or "\n" in who or "\r" in who or (owner and owner != who):

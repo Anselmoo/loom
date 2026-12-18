@@ -25,6 +25,7 @@ from .chain import acceptance_is_none
 from .chain import gaps as chain_gaps
 from .common import LoomError, current_branch, dump_toml, now, sh
 from .config import settings
+from .coordination import binding, verify_record
 from .evidence import load_record, open_record, record_path, save_record
 from .trace import build
 
@@ -146,6 +147,7 @@ def mark_resumed(record: dict) -> None:
 
 
 def cmd_claim(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    pin = binding(repo, root)
     bead = read_bead(repo, args.bead, root)
     extra = [b.strip() for b in (args.beads or "").split(",") if b.strip() and b.strip() != args.bead]
     for other in extra:
@@ -159,6 +161,7 @@ def cmd_claim(args: argparse.Namespace, repo: Path, root: Path) -> int:
         path = record_path(root, args.bead)
         if path.is_file():
             record = load_record(root, args.bead)
+            verify_record(repo, root, record)
             if record.pop("park", None) is not None:
                 reset_close_count(record)
                 mark_resumed(record)
@@ -184,6 +187,9 @@ def cmd_claim(args: argparse.Namespace, repo: Path, root: Path) -> int:
         "branch": current_branch(repo),
         "at": now(),
     }
+    if pin is not None:
+        claim["coordination"] = pin
+    verify_record(repo, root, claim)
     if gate_note:
         claim["override"] = gate_note
     write_claim(repo, root, claim)

@@ -22,6 +22,7 @@ from . import overrides
 from .beads import bead_from_branch, read_bead
 from .common import LoomError, blob_of, current_branch, dump_toml, head, now, run_shell, sh
 from .config import default_base
+from .coordination import binding, verify_record
 from .locks import broken_locks, lock_problems, lock_tests, unlocked_functions
 from .scope import classify, store_item
 
@@ -102,6 +103,7 @@ def open_record(
             f"{bead_id} has no acceptance command: pass --run or set it with "
             f"`bd update {bead_id} --acceptance '`<command>`'`"
         )
+    pin = binding(repo, root)
     code, output = run_shell(run, repo)
     if code == 0 and not expect_pass:
         raise LoomError(
@@ -122,6 +124,9 @@ def open_record(
         "expect_pass": bool(expect_pass),
         "before": {"sha": head(repo), "exit": code, "at": now(), "output": tail(output)},
     }
+    if pin is not None:
+        record["coordination"] = pin
+    verify_record(repo, root, record)
     locks: dict[str, str] = {}
     if lock_tests(repo, run, locks):
         record["locks"] = locks
@@ -317,6 +322,7 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     from .metrics import format_lines, format_pace, record_for_close, run_lines
 
     record = load_record(root, args.bead)
+    verify_record(repo, root, record)
     capped, allowed_by = blocking_cap(repo, root, record, args.bead)
     if capped or refuse_extra_close(record, args.bead) or refuse_unlocked_tests(repo, root, record, args.bead):
         return 2
@@ -378,6 +384,7 @@ def cmd_close(args: argparse.Namespace, repo: Path, root: Path) -> int:
     record["lines"], record["pace"] = measured["lines"], measured["pace"]
     record.pop("park", None)
     record.pop("resumed", None)
+    verify_record(repo, root, record)
     save_record(root, record)
     for path in old_files:
         path.unlink()
@@ -411,6 +418,7 @@ def cmd_amend(args: argparse.Namespace, repo: Path, root: Path) -> int:
     Nothing is written when the new criterion is refused.
     """
     record = load_record(root, args.bead)
+    verify_record(repo, root, record)
     if "after" in record and "resumed" not in record:
         raise LoomError("the record is closed; amend before close so the new criterion is rerun")
     code, output = run_shell(args.run, repo)
@@ -430,6 +438,7 @@ def cmd_amend(args: argparse.Namespace, repo: Path, root: Path) -> int:
     criteria.append(
         {"run": args.run, "why": args.why or "", "before_exit": code, "at": now(), "before_output": tail(output)}
     )
+    verify_record(repo, root, record)
     save_record(root, record)
     print(f"amended {args.bead}: criterion {len(criteria)} (before: exit {code})")
     return 0
@@ -475,6 +484,7 @@ def cmd_seal(args: argparse.Namespace, repo: Path, root: Path) -> int:
     Refused while the verdict forbids it (see `seal_refusal`).
     """
     record = load_record(root, args.bead)
+    verify_record(repo, root, record)
     after = record.get("after")
     if not after:
         raise LoomError(f"{args.bead} is not closed: run `loom.py close {args.bead}` first")
@@ -517,6 +527,7 @@ def cmd_verdict(args: argparse.Namespace, repo: Path, root: Path) -> int:
     its history). The new `[verdict]` stores `after_at`, the `[after] at` of the close it judges.
     """
     record = load_record(root, args.bead)
+    verify_record(repo, root, record)
     if "after" not in record:
         raise LoomError("close the evidence before a verdict: the verifier judges the after state")
     if blocking_cap(repo, root, record, args.bead)[0]:
@@ -573,6 +584,7 @@ def problems_of(record: dict, repo: Path, root: Path, require_verdict: bool) -> 
 
 
 def cmd_check(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    binding(repo, root)
     bead = args.bead
     if not bead:
         branch = os.environ.get("CI_COMMIT_REF_NAME") or os.environ.get("GITHUB_HEAD_REF")
@@ -600,6 +612,7 @@ def cmd_check(args: argparse.Namespace, repo: Path, root: Path) -> int:
         print(f"loom check FAILED: {bead} changes {paths} but has no {record_path(root, bead).relative_to(repo)}")
         return 1
     record = load_record(root, bead)
+    verify_record(repo, root, record)
     found = problems_of(record, repo, root, args.require_verdict)
     for problem in found:
         print(f"loom check FAILED: {bead}: {problem}")

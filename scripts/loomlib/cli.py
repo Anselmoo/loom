@@ -13,6 +13,7 @@ from .beads import cmd_bead
 from .claims import cmd_claim, cmd_release
 from .common import LoomError, repo_root
 from .config import loom_root
+from .coordination import cmd_coordination
 from .evidence import VERDICTS, cmd_amend, cmd_check, cmd_close, cmd_open, cmd_park, cmd_seal, cmd_verdict
 from .guard import cmd_guard
 from .metrics import cmd_metrics
@@ -58,6 +59,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--root", help="loom folder (default: config, then 'loom')")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    coordination = sub.add_parser("coordination", help="manage commit-pinned shared documents")
+    actions = coordination.add_subparsers(dest="action", required=True)
+    q = actions.add_parser("sync")
+    q.add_argument("--checkout", required=True)
+    q.add_argument("--revision", required=True)
+    q = actions.add_parser("verify")
+    q.add_argument("--checkout")
+    actions.add_parser("status")
+    coordination.set_defaults(func=cmd_coordination)
 
     p = sub.add_parser("claim", help="claim a bead on this branch and open its evidence")
     p.add_argument("bead")
