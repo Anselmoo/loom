@@ -219,11 +219,12 @@ def test_page_script_limits() -> None:
 
 def test_every_loose_end_kind_shows_on_the_page() -> None:
     """Each kind trace reports is a Needs-you card, in progress (open evidence, waiting work) or a quiet line."""
-    cards = {"dangling", "evidence-not-passing", "decision-review-open"}
+    cards = {"dangling", "evidence-not-passing", "decision-review-open", "research-unmeasured"}
     shown = cards | {"req-without-bead"} | set(report.QUIET)
     kinds = set(re.findall(r'add\(\s*"([a-z-]+)"', (SCRIPT.parent / "loomlib" / "trace.py").read_text()))
     assert kinds and kinds <= shown, kinds - shown
     assert "decision-review-open" not in report.QUIET, "a claim refuses these decisions: it is a blocker"
+    assert "research-unmeasured" not in report.QUIET, "a claim refuses work on unmeasured research: it is a blocker"
 
 
 def review_data(ids: list[str]) -> dict:
@@ -255,3 +256,48 @@ def test_review_items_get_new_since_marks() -> None:
     previous = {"generated": "2026-12-10T08:00:00Z", "states": {}, "needs": ["review|D-004"]}
     _line, cards = report.needs_html(EMPTY, data, previous)
     assert cards.count('<span class="new">new since 2026-12-10</span>') == 1
+
+
+def research_data(ids: list[str]) -> dict:
+    ends = [{"kind": "research-unmeasured", "id": d, "detail": "measured: not measured"} for d in ids]
+    return {"states": dict.fromkeys(report.STATES, 0), "loose_ends": ends, "matrix": []}
+
+
+def test_a_decision_on_unmeasured_research_is_a_needs_you_card() -> None:
+    ix = report.Index({"records": [["D-007", 1, "Sum the bytes, not the lines", "cited", []]], "missing": {}})
+    line, cards = report.needs_html(ix, research_data(["D-007"]), None)
+    assert line == "<b>1 thing needs you:</b> 1 decision on unmeasured research."
+    card = re.search(r'<section class="need" aria-labelledby="g-research">(.*?)</section>', cards, re.S)
+    assert card and '<h3 id="g-research">1 decision on unmeasured research</h3>' in card.group(1)
+    assert 'data-id="D-007" tabindex="0"' in card.group(1)
+    assert 'data-copy="/loom:loom-decide" aria-label="Copy /loom:loom-decide"' in card.group(1)
+    assert "Also open" not in cards
+
+
+@pytest.mark.parametrize(("n", "fold"), [(3, False), (4, True)])
+def test_research_card_shows_three_rows_then_folds(n: int, fold: bool) -> None:
+    ids = [f"D-{i:03d}" for i in range(1, n + 1)]
+    _line, cards = report.needs_html(EMPTY, research_data(ids), None)
+    assert ("<summary>Show 1 more decisions on unmeasured research</summary>" in cards) is fold
+
+
+def test_research_items_get_new_since_marks() -> None:
+    data = research_data(["D-007", "D-008"])
+    assert report.need_keys(data) == ["research|D-007", "research|D-008"]
+    previous = {"generated": "2026-12-10T08:00:00Z", "states": {}, "needs": ["research|D-007"]}
+    _line, cards = report.needs_html(EMPTY, data, previous)
+    assert cards.count('<span class="new">new since 2026-12-10</span>') == 1
+
+
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        ("research-missing", "1 research file missing or without a Basis"),
+        ("data-unpinned", "1 data line without a sha256"),
+    ],
+)
+def test_research_and_data_gaps_that_block_nothing_are_quiet_lines(kind: str, said: str) -> None:
+    data = {"states": dict.fromkeys(report.STATES, 0), "loose_ends": [{"kind": kind, "id": "D-009", "detail": ""}]}
+    line, cards = report.needs_html(EMPTY, data | {"matrix": []}, None)
+    assert line == "Nothing needs you right now."
+    assert f"<summary>Also open, not urgent: {said}</summary>" in cards

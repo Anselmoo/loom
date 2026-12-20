@@ -235,6 +235,18 @@ QUIET = {
         "Name the gate, test or STANDARD line.",
         "/loom:loom-status",
     ),
+    "research-missing": (
+        "research file missing or without a Basis",
+        "research files missing or without a Basis",
+        "Write the file with one `## Basis`, or fix the `research:` path.",
+        "/loom:loom-decide",
+    ),
+    "data-unpinned": (
+        "data line without a sha256",
+        "data lines without a sha256",
+        "Pin each `data:` line with `sha256:<64 hex>`.",
+        "/loom:loom-decide",
+    ),
     "friction-without-bead": (
         "friction entry without a work package",
         "friction entries without a work package",
@@ -271,7 +283,8 @@ def stamp(at: str) -> str:
 
 def need_keys(data: dict) -> list[str]:
     """One key per Needs-you item: `<missing id>|<referrer>` per broken link, `fail|<bead>` per failing record,
-    `review|<decision>` per decision changed after confirmation."""
+    `review|<decision>` per decision changed after confirmation, `research|<decision>` per decision on unmeasured
+    research."""
     keys = {f"{e['target']}|{e['id']}" for e in data["loose_ends"] if e["kind"] == "dangling" and "target" in e}
     keys |= {
         f"fail|{e['id']}"
@@ -279,6 +292,7 @@ def need_keys(data: dict) -> list[str]:
         if e["kind"] == "evidence-not-passing" and e.get("state") == "failed"
     }
     keys |= {f"review|{d}" for d in review_decisions(data)}
+    keys |= {f"research|{d}" for d in unmeasured_decisions(data)}
     return sorted(keys)
 
 
@@ -375,10 +389,17 @@ def review_decisions(data: dict) -> list[str]:
     return sorted({e["id"] for e in data["loose_ends"] if e["kind"] == "decision-review-open"}, key=_natural)
 
 
-def review_row(ix: Index, decision: str, new: bool, since: str) -> str:
-    """One decision changed after confirmation: its chip, its plain text and the command to settle it."""
+def unmeasured_decisions(data: dict) -> list[str]:
+    """Decisions whose research has no measured result; a claim refuses work that rests on them."""
+    return sorted({e["id"] for e in data["loose_ends"] if e["kind"] == "research-unmeasured"}, key=_natural)
+
+
+def review_row(
+    ix: Index, decision: str, new: bool, since: str, said: str = "changed after the owner confirmed it"
+) -> str:
+    """One decision to settle: its chip, its plain text and the command to settle it."""
     title = ix.rec[decision][1] if decision in ix.rec else ""
-    text = f"<b>{_esc(decision)}</b> changed after the owner confirmed it" + (f": {_esc(title)}" if title else "")
+    text = f"<b>{_esc(decision)}</b> {said}" + (f": {_esc(title)}" if title else "")
     return (
         f'<li class="row"><div class="what"><div>{text}{_new_mark(int(new), since)}</div>'
         f'<div class="refs" data-rove>{ix.chip(decision, first=True)}</div></div>{copy_cmd("/loom:loom-decide")}</li>'
@@ -458,6 +479,7 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
     targets = list(ix.missing.items())
     failing = failing_beads(data)
     reviews = review_decisions(data)
+    research = unmeasured_decisions(data)
     before = set(previous["needs"]) if previous else None
     since = previous["generated"][:10] if previous else ""
 
@@ -474,7 +496,9 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
         parts.append(
             _count(len(reviews), "decision changed after confirmation", "decisions changed after confirmation")
         )
-    n = len(targets) + len(failing) + len(reviews)
+    if research:
+        parts.append(_count(len(research), "decision on unmeasured research", "decisions on unmeasured research"))
+    n = len(targets) + len(failing) + len(reviews) + len(research)
     line = (
         f"<b>{_count(n, 'thing needs', 'things need')} you:</b> {', '.join(parts)}."
         if n
@@ -509,6 +533,19 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
             "<p>A claim refuses work that rests on these decisions until the owner confirms the new text.</p>"
             "</div></div>"
             f"{fold_rows(rows, 'rows-review', 'decisions changed after confirmation')}</section>"
+        )
+    if research:
+        rows = [
+            review_row(ix, d, fresh(f"research|{d}"), since, "rests on research with no measured result")
+            for d in research
+        ]
+        said = _count(len(research), "decision on unmeasured research", "decisions on unmeasured research")
+        cards += (
+            '<section class="need" aria-labelledby="g-research"><div class="need-head">'
+            f'<span class="n" aria-hidden="true">{len(research)}</span><div><h3 id="g-research">{said}</h3>'
+            "<p>A claim refuses work that rests on these decisions until their research has a measured result. "
+            "Run the research skill, then decide again.</p></div></div>"
+            f"{fold_rows(rows, 'rows-research', 'decisions on unmeasured research')}</section>"
         )
     cards += quiet_html(data)
     return line, cards

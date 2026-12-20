@@ -81,6 +81,8 @@ It asks what needs a person now, where the requirements are, and how records mov
   - Broken links group by the missing id, most referenced first: "Q-31 is a question that does not exist, referenced by 54 records".
     Five referrers show as chips; the rest fold under "Show the other n".
   - Failing evidence: the bead, its requirement and `/loom:loom-close <id>`.
+  - Decisions a claim refuses: one card for decisions changed after the owner confirmed them, one for decisions on research with no measured result.
+    Each row shows the decision and `/loom:loom-decide`. A missing research file and an unpinned `data:` line block nothing, so they stay quiet lines.
   - Each row has its own Copy beside it. A card shows three rows, and the rest fold under one "Show n more" line.
   - Waiting requirements and every other loose end fold into one "Also open, not urgent" line with their commands.
 - "Where the requirements are": above 60 requirements, a segmented bar shows done, in progress, waiting, deferred and broken.
