@@ -15,6 +15,11 @@ Loose ends (each one names the record and the one thing missing):
   friction-without-bead F-entry in <root>/reports/dogfood.md whose `bead:` names no bead
   dangling              a link to an id that does not exist
   duplicate-bead-id     bead id with more than one line in the file store (a merge kept both)
+
+A dangling entry also carries `target`, the id that does not exist, and an evidence-not-passing
+entry carries `state` (failed, open or parked), so a page can group and weigh them without
+reading the English detail. Every requirement gets one state from `req_state`, used by every
+view of TRACE.html: broken, deferred, done, in progress ("progress") or waiting.
 """
 
 from __future__ import annotations
@@ -36,11 +41,13 @@ from .review import blocks as decision_blocks
 ID = re.compile(r"\b(SC-\d+|Q-\d+|REQ-[A-Z0-9]+-\d+|D-\d+|PM-\d+|F-\d+)\b")
 FIELD = re.compile(r"^- ([a-z][a-z -]*):\s*(.*)$")
 HEADER = re.compile(r"^#{2,3} (REQ-[A-Z0-9]+-\d+|D-\d+|F-\d+)\b\s*(?:—|-)?\s*(.*)$")
+STATES = ("done", "progress", "waiting", "deferred", "broken")
 
 
 @dataclass
 class Graph:
     sc: list[str] = field(default_factory=list)
+    goals: dict[str, str] = field(default_factory=dict)
     questions: dict[str, str] = field(default_factory=dict)
     reqs: dict[str, dict] = field(default_factory=dict)
     decisions: dict[str, dict] = field(default_factory=dict)
@@ -75,18 +82,28 @@ def parse_blocks(path: Path) -> dict[str, dict]:
     return blocks
 
 
-def parse_brief(path: Path) -> tuple[list[str], dict[str, str]]:
-    sc, questions = [], {}
+def parse_brief(path: Path) -> tuple[list[str], dict[str, str], dict[str, str]]:
+    """The Brief's success criteria in order, its questions and the plain text of each criterion.
+
+    Args:
+        path (Path): the Brief, `<root>/BRIEF.md`; a missing file gives three empty results.
+
+    Returns:
+        tuple[list[str], dict[str, str], dict[str, str]]: SC ids, Q id -> text, and SC id -> its
+        text before the first " — " (the "tested by" clause is left out).
+    """
+    sc, questions, goals = [], {}, {}
     if not path.is_file():
-        return sc, questions
+        return sc, questions, goals
     for line in path.read_text(encoding="utf-8").splitlines():
         match = re.match(r"^- (SC-\d+|Q-\d+):\s*(.*)$", line)
         if match:
             if match.group(1).startswith("SC-"):
                 sc.append(match.group(1))
+                goals[match.group(1)] = match.group(2).split(" — ")[0].strip()
             else:
                 questions[match.group(1)] = match.group(2).strip()
-    return sc, questions
+    return sc, questions, goals
 
 
 def area_of(req_id: str) -> str:
@@ -95,7 +112,7 @@ def area_of(req_id: str) -> str:
 
 def build(repo: Path, root: Path) -> Graph:
     g = Graph()
-    g.sc, g.questions = parse_brief(root / "BRIEF.md")
+    g.sc, g.questions, g.goals = parse_brief(root / "BRIEF.md")
     for path in sorted((root / "requirements").glob("*.md")):
         g.reqs.update({k: v for k, v in parse_blocks(path).items() if k.startswith("REQ-")})
     for path in sorted((root / "decisions").glob("*.md")):
@@ -147,12 +164,128 @@ def decisions_for(g: Graph, req_id: str) -> list[str]:
     return sorted((cited | answering) & set(g.decisions))
 
 
+def known_ids(g: Graph) -> set[str]:
+    """Every id a link may point to: success criteria, questions, requirements, decisions, post-mortems."""
+    return set(g.sc) | set(g.questions) | set(g.reqs) | set(g.decisions) | set(g.pms)
+
+
+def links_of(g: Graph, record: str) -> list[str]:
+    """The ids a requirement (`source`, `depends-on`) or a decision (`answers`, `parents`) points to."""
+    if record in g.reqs:
+        block, names = g.reqs[record], ("source", "depends-on")
+    else:
+        block, names = g.decisions.get(record, {}), ("answers", "parents")
+    return [ref for name in names for ref in ids_in(block.get(name, ""))]
+
+
+def missing_refs(g: Graph, record: str, known: set[str] | None = None) -> list[str]:
+    """The ids a requirement or decision points to that no record defines.
+
+    Args:
+        g (Graph): the chain graph.
+        record (str): a REQ or D id.
+        known (set[str] | None): `known_ids(g)`, passed in when called once per record.
+
+    Returns:
+        list[str]: the missing ids once each, in first-seen order; empty when every link resolves.
+    """
+    known = known_ids(g) if known is None else known
+    return list(dict.fromkeys(ref for ref in links_of(g, record) if ref not in known))
+
+
+def evidence_state(record: dict | None) -> str:
+    """One word for an evidence record: pass, fail (the after state fails), parked, open (no after) or missing."""
+    if record is None:
+        return "missing"
+    if after_passes(record):
+        return "pass"
+    if "park" in record:
+        return "parked"
+    return "open" if "after" not in record else "fail"
+
+
+def req_state(g: Graph, req_id: str, known: set[str] | None = None) -> str:
+    """The one state of a requirement that every view of TRACE.html shows.
+
+    Precedence: broken (a link to a missing id, or a work package whose evidence fails), then
+    deferred (`release` or `status` says deferred), then done (work packages, all passing), then
+    progress (work packages, not all passing), then waiting (no work package).
+
+    Args:
+        g (Graph): the chain graph.
+        req_id (str): the requirement.
+        known (set[str] | None): `known_ids(g)`, passed in when called once per requirement.
+
+    Returns:
+        str: one of STATES.
+    """
+    beads = beads_for(g, req_id)
+    evidence = [evidence_state(g.evidence.get(b)) for b in beads]
+    if missing_refs(g, req_id, known) or "fail" in evidence:
+        return "broken"
+    if _deferred(g.reqs[req_id]):
+        return "deferred"
+    if beads:
+        return "done" if all(e == "pass" for e in evidence) else "progress"
+    return "waiting"
+
+
+def states(g: Graph) -> dict[str, str]:
+    """`req_state` for every requirement."""
+    known = known_ids(g)
+    return {req_id: req_state(g, req_id, known) for req_id in g.reqs}
+
+
+def kind_of(ident: str) -> int:
+    """The lineage column of an id: 0 goals and questions, 1 decisions, 2 requirements, 3 work packages.
+
+    A missing PM or F id is an origin a requirement names in `source:`, so it sits in column 0.
+    Any id that is not an SC, Q, D, REQ, PM or F id is a work package.
+    """
+    if ident.startswith("D-"):
+        return 1
+    if ident.startswith("REQ-"):
+        return 2
+    return 0 if re.match(r"(SC|Q|PM|F)-\d+$", ident) else 3
+
+
+def natural(ident: str) -> list:
+    """Sort key that orders the numbers inside an id by value: tally-2 before tally-10."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", ident)]
+
+
+def missing_targets(g: Graph) -> list[dict]:
+    """Dangling loose ends grouped by the id they miss, the most referenced first.
+
+    Returns:
+        list[dict]: per missing id `id`, `type` (question, decision, requirement, success
+        criterion or record) and `refs`, the referring records once each: requirements first,
+        then decisions, each in natural id order.
+    """
+    groups: dict[str, list[str]] = {}
+    for end in g.loose:
+        if end["kind"] == "dangling":
+            refs = groups.setdefault(end["target"], [])
+            if end["id"] not in refs:
+                refs.append(end["id"])
+    types = {"Q": "question", "D": "decision", "REQ": "requirement", "SC": "success criterion"}
+    out = [
+        {
+            "id": target,
+            "type": types.get(target.split("-")[0], "record"),
+            "refs": sorted(refs, key=lambda r: (-kind_of(r), natural(r))),
+        }
+        for target, refs in groups.items()
+    ]
+    return sorted(out, key=lambda t: (-len(t["refs"]), natural(t["id"])))
+
+
 def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
     loose: list[dict] = []
-    known = set(g.sc) | set(g.questions) | set(g.reqs) | set(g.decisions) | set(g.pms)
+    known = known_ids(g)
 
-    def add(kind: str, record: str, detail: str) -> None:
-        loose.append({"kind": kind, "id": record, "detail": detail})
+    def add(kind: str, record: str, detail: str, **extra: str) -> None:
+        loose.append({"kind": kind, "id": record, "detail": detail, **extra})
 
     cited_sc = {s for req in g.reqs.values() for s in ids_in(req.get("source", "")) if s.startswith("SC-")}
     for sc in g.sc:
@@ -164,7 +297,7 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
             add("req-without-bead", req_id, "no bead has this REQ as spec_id; create one or mark it deferred")
         for ref in ids_in(req.get("source", "")) + ids_in(req.get("depends-on", "")):
             if ref not in known:
-                add("dangling", req_id, f"points to {ref}, which does not exist")
+                add("dangling", req_id, f"points to {ref}, which does not exist", target=ref)
 
     for d_id, dec in g.decisions.items():
         if dec.get("review status") == "open":
@@ -196,7 +329,7 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
             add("decision-uncited", d_id, "no REQ, decision, bead or post-mortem cites it")
         for ref in ids_in(dec.get("answers", "")) + ids_in(dec.get("parents", "")):
             if ref not in known:
-                add("dangling", d_id, f"points to {ref}, which does not exist")
+                add("dangling", d_id, f"points to {ref}, which does not exist", target=ref)
 
     answered: set[str] = set()
     for dec in g.decisions.values():
@@ -224,9 +357,10 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
                     )
 
     for bead_id, record in sorted(g.evidence.items()):
-        if not after_passes(record):
-            state = "parked" if "park" in record else ("open" if "after" not in record else "after failed")
-            add("evidence-not-passing", bead_id, f"record is {state}")
+        ev = evidence_state(record)
+        if ev != "pass":
+            said = "after failed" if ev == "fail" else ev
+            add("evidence-not-passing", bead_id, f"record is {said}", state="failed" if ev == "fail" else ev)
 
     for f_id, entry in sorted(g.friction.items()):
         if not any(token in g.beads for token in re.findall(r"[a-z][a-z0-9]*-[a-z0-9.]+", entry.get("bead", ""))):
@@ -243,6 +377,7 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
 
 def matrix(g: Graph) -> list[dict]:
     rows = []
+    known = known_ids(g)
     for req_id, req in sorted(g.reqs.items()):
         beads = beads_for(g, req_id)
         rows.append(
@@ -253,32 +388,30 @@ def matrix(g: Graph) -> list[dict]:
                 "source": list(dict.fromkeys(ids_in(req.get("source", "")))),  # one chip per id, first-seen order
                 "decisions": decisions_for(g, req_id),
                 "beads": beads,
-                "evidence": {
-                    b: (
-                        "pass"
-                        if after_passes(g.evidence.get(b))
-                        else "missing"
-                        if b not in g.evidence
-                        else "parked"
-                        if "park" in g.evidence[b]
-                        else "open"
-                        if "after" not in g.evidence[b]
-                        else "fail"
-                    )
-                    for b in beads
-                },
+                "evidence": {b: evidence_state(g.evidence.get(b)) for b in beads},
                 "pms": sorted(
                     p for p, pm in g.pms.items() if set(beads) & set(re.split(r"[,\s]+", pm.get("beads", "")))
                 ),
                 "deferred": _deferred(req),
                 "loose": [end["kind"] for end in g.loose if end["id"] == req_id],
+                "state": req_state(g, req_id, known),
+                "missing": missing_refs(g, req_id, known),
             }
         )
     return rows
 
 
+def state_counts(g: Graph) -> dict[str, int]:
+    """How many requirements are in each state; every state is a key, zero included."""
+    counts: dict[str, int] = dict.fromkeys(STATES, 0)
+    for state in states(g).values():
+        counts[state] += 1
+    return counts
+
+
 def as_dict(g: Graph) -> dict:
     return {
+        "states": state_counts(g),
         "counts": {
             "success_criteria": len(g.sc),
             "questions": len(g.questions),
@@ -317,10 +450,10 @@ def cmd_trace(args: argparse.Namespace, repo: Path, root: Path) -> int:
     data = as_dict(g)
     html_path = None
     if args.html:
-        from .flow import flow_data
-        from .report import write_trace_html
+        from .common import now
+        from .report import trace_flow, write_trace_html
 
-        html_path = write_trace_html(repo, root, dict(data, flow=flow_data(g)))
+        html_path = write_trace_html(repo, root, dict(data, flow=trace_flow(g, now())))
     if args.json:
         print(json.dumps(data, indent=2, ensure_ascii=False))
     elif not args.html:

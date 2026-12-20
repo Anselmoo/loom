@@ -17,7 +17,8 @@ Contents: [Ids](#ids) · [Evidence record additions in 0.2](#evidence-record-add
 | Lesson candidates | `<root>/lessons/candidates-<date>.md` | harvest | people | format in `references/harvest.md` | living |
 | Claim | `<root>/.state/claims/<branch>.toml` (git-ignored) | `loom.py claim`, `park`, `release` | guard, status | — | state |
 | Override | `<root>/overrides.toml` (committed) | `loom.py override` | guard, status | — | controlled (written by `loom.py` only) |
-| Trace report | `<root>/reports/TRACE.html` | `loom.py trace --html` | people | `assets/report-template.html` | generated |
+| Trace report | `<root>/reports/TRACE.html` | `loom.py trace --html` | people | `assets/report-template.html` in `assets/page-frame.html` | generated |
+| Trace counts | `<root>/reports/.trace-counts.json` | `loom.py trace --html` | the next `trace --html` | none (JSON: `generated`, `states`, `needs`) | generated |
 
 ## Controlled and living text
 
@@ -131,6 +132,14 @@ Loose ends, each reported with the record and the one thing missing:
 | `research-missing` | a D `research:` file, relative to `<root>`, that is missing, outside `<root>`, or without exactly one `## Basis` |
 | `research-unmeasured` | a one-way or unknown-door D without a measured research file. Unmeasured: no `research:` line, or a `measured:` that is missing, empty, `not measured`, the placeholder or `none:` without a reason. Claim and `decision-question` refuse too |
 | `data-unpinned` | a D `data:` line without `sha256:<64 hex>` |
+
+Each loose end in `loom.py trace --json` has `kind`, `id` and `detail`. A `dangling` entry adds
+`target`, the missing id. An `evidence-not-passing` entry adds `state`: `failed`, `open` or `parked`.
+Each `matrix` row adds `state` and `missing`. `state` is one of `done`, `progress`, `waiting`,
+`deferred` or `broken`, and `missing` lists the ids the row points to that do not exist.
+The top level adds `states`, the count of requirements per state.
+A requirement is broken when it points to a missing id or a bead's evidence fails.
+Otherwise it is deferred, then done (every bead passes), then in progress, then waiting.
 
 An entry from before `mode:` existed has no mode line. With `owner` set in the repo's `[tool.loom]`,
 `decided by: <owner>` or a `status:` clause `confirmed by <owner>` confirms it; see `references/decide.md`.

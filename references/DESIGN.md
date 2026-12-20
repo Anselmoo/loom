@@ -29,8 +29,10 @@ Type scale: `--fs-h1` clamp(30-44 px), `--fs-h2` 22, `--fs-h3` 17, `--fs-body` 1
 - `assets/design/handbook.html`: the design handbook. Read it before building or changing any page.
   It holds the foundations (tokens, contrast per mode, type, spacing) and the patterns.
   For each component it gives the anatomy, states, accessibility line, do/don't pair and a copyable snippet.
-- `assets/design/trace-reference.html`, `flow-reference.html`, `review-page-reference.html`:
-  the approved look of TRACE, the flow views and the question/review pages, with sample data.
+- `assets/design/flow-reference.html`, `review-page-reference.html`:
+  the approved look of the flow views and the question/review pages, with sample data.
+- `assets/design/trace-reference.html`: the TRACE reference page,
+  with a synthetic tally project at scale.
 - `assets/design/metrics-reference.html`: the approved METRICS page and page frame (accepted 2026-12-14),
   with a synthetic tally run at scale.
 - `assets/design/A11Y-AUDIT.md`: WCAG 2.1 AA audit; its open points are acceptance for page work.
@@ -38,11 +40,10 @@ Type scale: `--fs-h1` clamp(30-44 px), `--fs-h2` 22, `--fs-h3` 17, `--fs-body` 1
 - `assets/design/plate-selvedge.png`: the Selvedge plate (visual philosophy in `references/PHILOSOPHY.md`).
 
 ## Generated page templates
-- `assets/page-frame.html`: the shared page frame; `report.frame()` fills it. METRICS uses it; TRACE moves into it next.
+- `assets/page-frame.html`: the shared page frame; `report.frame()` fills it. TRACE and METRICS use it.
 - `assets/metrics-page.html`: METRICS.html (CSS, main markup and script inside the frame), filled by `metrics_page.py`.
+- `assets/report-template.html`: TRACE.html (CSS, main markup and script inside the frame), filled by `report.py`.
 - `assets/review-page.html`: decisions and objections (QUESTIONS.html, morning review).
-- `assets/report-template.html`: TRACE.html (stage summary, grouped next steps, chain per SC, matrix)
-  and the flow views (Sankey, lineage DAG, lead-time timeline).
 
 ## Components
 1. Intro row: plain-language headline + one small diagram of what the page shows.
@@ -51,7 +52,7 @@ Type scale: `--fs-h1` clamp(30-44 px), `--fs-h2` 22, `--fs-h3` 17, `--fs-body` 1
 4. Item card: id, plain title, risk chip; "What does this mean?"; proposed change;
    recommendation; choice buttons; mini graph of related records (conflicts dashed red).
 5. Summaries before lists: same-kind items collapse to one line with a count and the
-   next command, e.g. "3 requirements wait for beads -> /loom:loom-work-packages",
+   next command, e.g. "3 requirements wait for beads -> /loom:work-packages",
    expandable. Red marks only real errors, not the expected next step.
 6. Colour mode toggle top right: Auto (follows the system, default), Light, Dark; sets `data-theme` on `<html>`, remembered in localStorage `loom-theme`. Every page has it.
 7. Sticky footer with the generated answer block when the page asks for decisions.
@@ -71,6 +72,42 @@ One frame makes every report page read as one product. It lives once in `assets/
 - Copy pattern wherever a next command is named; the button sits outside any `<summary>`, because a control inside a summary is invalid:
   `<span class="act"><code class="cmd">/loom:loom-claim tally-13</code><button type="button" class="btn" data-copy="…" aria-label="Copy …">Copy</button></span>`.
 - The cropped hero (`#loom-hero`, 96 px, `aria-hidden`) sits below the page's headline.
+
+## TRACE
+It asks what needs a person now, where the requirements are, and how records move from goal to evidence.
+- One state per requirement, from one function (`trace.req_state`), feeds the bar, the counts, the table, the chains and the lead times.
+  Broken comes first: a link to a missing id, or a bead whose evidence fails. Then deferred, done (every bead passes), in progress, waiting.
+- Under the H1, one line: "3 things need you: 2 missing records (103 references), 1 failing evidence." Then the Needs-you cards:
+  - Broken links group by the missing id, most referenced first: "Q-31 is a question that does not exist, referenced by 54 records".
+    Five referrers show as chips; the rest fold under "Show the other n".
+  - Failing evidence: the bead, its requirement and `/loom:loom-close <id>`.
+  - Decisions a claim refuses: one card for decisions changed after the owner confirmed them, one for decisions on research with no measured result.
+    Each row shows the decision and `/loom:loom-decide`. A missing research file and an unpinned `data:` line block nothing, so they stay quiet lines.
+  - Each row has its own Copy beside it. A card shows three rows, and the rest fold under one "Show n more" line.
+  - Waiting requirements and every other loose end fold into one "Also open, not urgent" line with their commands.
+- "Where the requirements are": above 60 requirements, a segmented bar shows done, in progress, waiting, deferred and broken.
+  Each segment is at least 4 px wide, has a pattern as well as a colour, and is labelled when wide enough. Up to 60, the strip shows one tile per requirement.
+- The five counts under it are the legend and the table filter; a click on a bar segment filters the same way. Each count shows its change since the last report, and one sentence says what changed.
+- Changes since the last report come from `<root>/reports/.trace-counts.json`. `trace --html` writes it beside TRACE.html after reading the previous one.
+  It holds the time, the count per state and one key per Needs-you item. A new item gets a "new since <date>" mark; a first report says so instead.
+- One chain per goal, the first missing link marked "next step here", or "broken here" when it holds a missing id or failing evidence.
+  Every dot has a tooltip; a click on a dot opens that step's first record under "One record".
+- "How records flow from stage to stage": questions, decisions, requirements and beads, each split by state, with bands for the links between them.
+  Hover gives the counts ("111 of 213 decisions (cited by a requirement) → 106 of 111 requirements (done)"). Selecting a block filters the table.
+  The keyboard route is the select "Show in the requirements table", so the figure has no tab stop.
+  Each option says how many requirements it lists.
+  The caption counts the requirements a missing id breaks apart from those broken by failing evidence.
+- Lineage: "One record" is the default. It opens at the first Needs-you referrer and draws at most 7 records per stage.
+  A picker and the chain as a list by stage go with it.
+  "All records" draws every id in four columns: hover previews a chain, selecting keeps it lit. Labels show for every sixth record and for missing ids.
+  Both drawings are `role=img` without tab stops, and neither is in the DOM until asked. The picker and the roving chain list are the keyboard route.
+- "How long requirements take": open requirements oldest first (15 shown, the rest on request), a lead-time histogram and the ten slowest done.
+- Requirements table: rows not done first, broken first; done rows hidden until a filter asks for them. It has a text filter, a state column and a mini graph per row.
+  The mini graph is solid when linked, dashed red for a missing id, dashed grey when a bead is expected but not there yet.
+  Missing ids take the three source places first, and "+2 more, 1 missing" counts any that still do not fit. Ids show once per cell.
+  Hovering or focusing a chip lights the same id in its row and in the lineage.
+- Tab stops stay bounded, about 30 by default at any size. There is one per id group (arrow keys move inside it).
+  Add five counts, one select, the lineage controls, and the table's filter, region and chips.
 
 ## METRICS
 It asks three questions. Where did the added lines go? Which beads took longest, and how much was waiting? What happened during the run?
@@ -99,9 +136,9 @@ It asks three questions. Where did the added lines go? Which beads took longest,
 
 ## Example
 TRACE.html for the tally JSON feature, after REQ-OUT-01 to 03 exist and no bead does yet:
-1. The intro row says "3 requirements, 0 beads" beside a small Brief -> REQ diagram.
-2. The state strip shows three `--open` tiles and no `--risk-h` tile, because nothing is broken.
-3. The summary line reads "3 requirements wait for beads -> /loom:loom-work-packages".
-4. After `tally-1` closes, its tile turns `--take` (done and passing).
+1. The line under the H1 reads "Nothing needs you right now."
+2. The state strip shows three waiting tiles (`--open`) and no broken tile, because nothing is broken.
+3. "Also open, not urgent" counts the 3 waiting requirements, with `/loom:work-packages` to copy.
+4. After `tally-1` closes with passing evidence, REQ-OUT-01's tile turns done (`--take`), and the done count shows "+1".
 
 When not to use: for the meaning behind the header art and glyphs, read `references/PHILOSOPHY.md`.

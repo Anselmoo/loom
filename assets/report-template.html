@@ -1,237 +1,420 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loom trace</title>
 <style>
-/*LOOM_CSS*/
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font)}
-main{max-width:1100px;margin:0 auto;padding:12px 20px 40px}
-h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:500;margin:6px 0 10px}
-h2{font-size:22px;font-weight:500;margin:34px 0 4px}
-p{margin:0 0 8px;max-width:72ch}
-.mut{color:var(--mut)}
-code{font:13px var(--mono)}
-.art{display:block;width:100%;height:auto;color:var(--ink)}
-.hint{font-size:14px;color:var(--mut)}
-.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+/* TRACE page (assets/design/trace-reference.html); the frame and shared components come from assets/page-frame.html */
+button{min-height:24px;min-width:24px}
+.lead{font-size:19px;margin:0 0 4px}
+.lead b{font-weight:700}
+details.quiet summary{cursor:pointer;font-size:15px}
+details.quiet ul{margin:8px 0 0;padding-left:20px;font-size:var(--fs-small)}
+details.quiet li{margin:6px 0}
+.overview{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:10px 0}
+.segbar{display:flex;gap:2px;height:22px;border-radius:var(--radius-s);overflow:hidden}
+.segbar span{flex:var(--n) 0 0;min-width:4px;display:flex;align-items:center;padding:0 4px;white-space:nowrap;overflow:hidden;box-shadow:inset 0 0 0 1px var(--mut)}
+.segbar em{font:normal 600 12px var(--font);background:var(--card);color:var(--ink);border-radius:var(--radius-s);padding:0 5px;line-height:16px}
+.s-done{background:var(--take);color:var(--on-fill)}
+.s-progress{background:repeating-linear-gradient(135deg,var(--keep) 0 6px,color-mix(in srgb,var(--keep) 62%,var(--card)) 6px 9px);color:var(--on-fill)}
+.s-waiting{background:var(--open);color:var(--ink)}
+.s-deferred{background:radial-gradient(circle at 3px 3px,color-mix(in srgb,var(--later) 40%,var(--card)) 1.3px,transparent 1.6px) 0 0/6px 6px,var(--later);color:var(--on-amber)}
+.s-broken{background:repeating-linear-gradient(45deg,transparent 0 4px,color-mix(in srgb,var(--risk-h) 55%,var(--card)) 4px 5.5px),repeating-linear-gradient(-45deg,transparent 0 4px,color-mix(in srgb,var(--risk-h) 55%,var(--card)) 4px 5.5px),var(--risk-h);color:var(--on-fill)}
+.counts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.cnt{display:flex;align-items:center;gap:7px;font:var(--fs-small) var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--radius-pill);padding:4px 12px 4px 6px;cursor:pointer;min-height:30px}
+.cnt:hover{border-color:var(--ink)}
+.cnt[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.cnt i{display:inline-block;width:18px;height:18px;border-radius:var(--radius-s);box-shadow:inset 0 0 0 1px var(--mut)}
+.cnt b{font-weight:700}
+.delta{font:var(--fs-label) var(--mono);color:var(--mut)}
+.since{font-size:var(--fs-small);color:var(--mut);margin:4px 0 0}
+.strip{display:flex;gap:3px;flex-wrap:wrap;margin:12px 0 4px}
+.strip a{width:30px;height:26px;border-radius:var(--radius-s);display:block;box-shadow:inset 0 0 0 1px var(--mut)}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
 .stage{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
 .stage b{display:block;font-size:15px}.stage span{font-size:13px;color:var(--mut)}
-.bar{height:6px;background:var(--open);border-radius:3px;margin-top:6px;box-shadow:inset 0 0 0 1px var(--mut)}
-.bar i{display:block;height:100%;background:var(--take);border-radius:3px}
-button{min-height:24px;min-width:24px}
-.need{position:relative;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--risk-m);border-radius:var(--radius);margin:8px 0;padding:8px 12px}
-.need.err{border-left-color:var(--risk-h)}
-.need summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap;cursor:pointer;min-height:32px;padding-right:15rem}
-.need summary b{font-size:15px}
-.n{font:700 18px var(--mono)}
-.cmd{display:flex;gap:6px;align-items:center}
-.need>.cmd{position:absolute;top:8px;right:12px;min-height:32px}
-@media (max-width:640px){.need{display:flex;flex-direction:column}.need summary{padding-right:0}.need>.cmd{position:static;order:-1;align-self:flex-end}}
-.cmd button{font:13px var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}
-.status{font-size:15px;color:var(--mut);margin:6px 0}
-.strip{display:flex;gap:3px;flex-wrap:wrap;margin:10px 0}
-.strip a{display:block;width:22px;height:22px;border-radius:3px;background:var(--open)}
-.strip a[data-s=pass]{background:var(--take)}.strip a[data-s=open]{background:var(--keep)}.strip a[data-s=loose]{background:var(--risk-h)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut)}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.chain{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0}
-.chain svg{width:100%;height:auto;overflow:visible}
-svg text{font-family:var(--font);fill:var(--ink);font-size:12px}
-svg .sub{fill:var(--mut)}
-figure{margin:12px 0}figcaption{font-size:13px;color:var(--mut)}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--mut);font-weight:600}
-.chip{display:inline-block;font:12px var(--mono);padding:1px 6px;border-radius:99px;border:1px solid var(--line);margin:1px}
-.chip.pass{background:var(--take);color:var(--on-fill);border-color:var(--take)}
-.chip.none{color:var(--mut)}
-#dag circle{cursor:pointer}
-#dag .dim{opacity:.18}
-footer{margin-top:30px;color:var(--mut);font-size:13px}
-@media (pointer:coarse){.cmd button,.theme button,.need summary{min-height:44px;min-width:44px}.strip a{width:44px;height:44px}}
+.stage .bar{height:6px;background:var(--open);border-radius:3px;margin-top:6px;box-shadow:inset 0 0 0 1px var(--mut);overflow:hidden}
+.stage .bar i{display:block;height:100%;background:var(--take)}
+.chain{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.chain{grid-template-columns:1fr}}
+.chain .sc b{display:block}.chain .sc span{font-size:var(--fs-small);color:var(--mut)}
+.chain svg{width:100%;height:auto;display:block;overflow:visible}
+.picker{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:10px 0}
+.picker input{width:min(360px,100%)}
+.views{display:inline-flex;gap:4px}
+#lin-svg .node text{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.linwrap{max-height:640px;overflow:auto}
+#lin-svg .e{fill:none;stroke:var(--mut);stroke-width:.7;opacity:.35}
+#lin-svg .e.miss{stroke:var(--risk-h);stroke-dasharray:3 2;opacity:.6}
+#lin-svg.active .e{opacity:.1}
+#lin-svg.active .e.on{opacity:.9;stroke:var(--ink);stroke-width:1.2}
+#lin-svg.active .e.miss.on{stroke:var(--risk-h)}
+#lin-svg.active .node:not(.on){opacity:.35}
+#lin-svg .node{cursor:pointer}
+#lin-svg circle.n-ok{stroke:var(--mut)}#lin-svg circle.n-miss{stroke:var(--risk-h)}
+#lin-svg .node.hl circle{stroke:var(--keep);stroke-width:3}
+#lin-svg.active #lab-static{display:none}
+#lin-svg text.lab{font:12px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+#lin-svg text.lab.sel{font-weight:700;font-size:13px}
+.segbar span,.chain circle[data-pick]:not([data-pick=""]){cursor:pointer}
+#sankey .seg{cursor:pointer}#sankey .seg.nolink{cursor:default}
+#sankey .band{opacity:.28}#sankey .band:hover{opacity:.6}
+#sankey text.lab{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
+.mini{display:block;width:304px;max-width:none;height:auto}
+td.links{min-width:320px}
+.mini text{font:12px var(--mono)}
+.mini .pill{cursor:pointer}
+.mini rect.pl-line{stroke:var(--line)}.mini rect.pl-miss,.mini rect.pl-err{stroke:var(--risk-h)}.mini rect.pl-take{stroke:var(--take)}.mini rect.pl-keep{stroke:var(--keep)}.mini rect.pl-ink{stroke:var(--ink)}.mini rect.pl-mut{stroke:var(--mut)}
+.mini .hl rect{stroke:var(--keep);stroke-width:2.5}
+.chip.hl{box-shadow:0 0 0 2px var(--keep)}
+tr.flash>*{animation:flash 1.8s}
+@keyframes flash{from{background:color-mix(in srgb,var(--keep) 22%,var(--card))}to{background:var(--card)}}
+.bystage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0}
+@media(max-width:860px){.bystage{grid-template-columns:1fr 1fr}}
+.bystage section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+.bystage h3{font-size:15px;margin:0 0 6px}
+.bystage ul{list-style:none;margin:0;padding:0;font-size:13.5px}
+.bystage li{margin:4px 0;line-height:1.35}
+.bystage li .t{display:block;color:var(--mut);font-size:13px}
+.lt{list-style:none;margin:8px 0;padding:0}
+.lt li{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.6fr) 150px;gap:12px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:var(--fs-small)}
+.lt li[hidden]{display:none}
+@media(max-width:700px){.lt li{grid-template-columns:1fr}}
+.lt .bar{height:10px;border-radius:3px;background:var(--open);box-shadow:inset 0 0 0 1px var(--mut)}
+.lt code{color:var(--mut)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.cols{grid-template-columns:1fr}}
+.mxbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+#mx-wrap{max-height:70vh}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.st i{display:inline-block;width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--mut)}
+td.wp .chip{margin-bottom:3px}
+@media (pointer:coarse){.cnt,.strip a,select{min-height:44px;min-width:44px}}
 </style>
-</head>
-<body>
-<!--LOOM_ART-->
-<div class="theme" role="group" aria-label="Colour mode">
-  <button data-t="auto" aria-pressed="true">Auto</button><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button>
-</div>
-<svg class="art" viewBox="0 0 1200 64" aria-hidden="true"><use href="#loom-header"/></svg>
-<main>
-  <h1>Where the chain stands</h1>
-  <p id="meta" class="mut"></p>
-  <p class="hint">Commands below are typed in Claude Code. Each one has a copy button.</p>
-  <svg class="art" viewBox="0 0 1200 352" role="img" aria-label="Woven field: requirements as warp, decisions as weft"><use href="#loom-hero"/></svg>
-  <div class="stages" id="stages"></div>
+  <h2 id="h-needs" class="sr-only">Needs you</h2>
+  <div id="needs"><!--NEEDS--></div>
+  <p class="hint">Commands are typed in Claude Code. In a list of ids, the arrow keys move between ids and Enter opens that record's chain under Lineage.</p>
+  <!--HERO-->
 
-  <h2>Needs you</h2>
-  <p class="mut">Only what a person has to act on. Red means a real break; amber needs attention.</p>
-  <div id="needs"></div>
-  <h2>Status</h2>
-  <p class="status" id="status"></p>
-
-  <h2>Requirements at a glance</h2>
-  <nav class="strip" id="strip" aria-label="Requirements: the arrow keys, Home and End move between them"></nav>
-  <div class="legend"><span><i style="background:var(--open)"></i>no bead yet</span><span><i style="background:var(--keep)"></i>in progress</span><span><i style="background:var(--take)"></i>evidence passing</span><span><i style="background:var(--risk-h)"></i>broken link</span></div>
+  <h2 id="h-state">Where the requirements are</h2>
+  <div class="overview" id="overview"><!--OVERVIEW--></div>
+  <div class="stages" id="stages"><!--STAGES--></div>
 
   <h2>One chain per goal</h2>
   <p class="mut">Each row follows one success criterion of the brief. The first missing link is marked; everything after it waits.</p>
-  <div id="chains"></div>
+  <div id="chains"><!--CHAINS--></div>
 
-  <h2>Flow</h2>
-  <figure id="sankey"></figure>
-  <figcaption>How many records moved from one stage to the next (filled: done of expected).</figcaption>
-  <figure id="timeline"></figure>
-  <figcaption>Lead time per requirement, from its first decision to passing evidence.</figcaption>
-  <figure><svg id="dag" viewBox="0 0 760 520" role="group" aria-label="Lineage: goals and questions, decisions, requirements, work packages. Move between records with the arrow keys, Home and End; press Enter to show a chain, Escape to reset."></svg></figure>
-  <figcaption>Lineage. Select a record (click, or Tab in, arrow keys and Enter) to show its chain; Escape resets.</figcaption>
+  <h2 id="h-flow">How records flow from stage to stage</h2>
+  <p class="mut">Each column is a stage, split by state. A band carries the records that link one stage to the next. Hover a block or a band for its counts; select a block to list its requirements in the table.</p>
+  <div class="mxbar"><label for="flow-pick">Show in the requirements table</label><select id="flow-pick"><!--FLOW_PICK--></select></div>
+  <!--FLOW-->
 
-  <h2>Requirements</h2>
-  <div class="scroll"><table>
-    <thead><tr><th>Requirement</th><th>Comes from</th><th>Decisions</th><th>Work packages</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table></div>
+  <h2 id="h-lineage" tabindex="-1">Lineage of one record</h2>
+  <p class="mut">One record and everything it comes from and leads to. It starts at the first thing that needs you; pick another record here, or select any id on the page. "All records" draws every record: hover one to preview its chain, select it to keep the chain lit.</p>
+  <form class="picker" id="pick" autocomplete="off">
+    <label for="rec">Find a record</label>
+    <input type="text" id="rec" list="recs" placeholder="REQ-OUT-03, D-004, tally-12 or a word">
+    <datalist id="recs"></datalist>
+    <button type="submit" class="btn">Show chain</button>
+    <span class="views" role="group" aria-label="Lineage view"><button type="button" class="btn" data-view="one" aria-pressed="true">One record</button><button type="button" class="btn" data-view="all" aria-pressed="false">All records</button></span>
+  </form>
+  <figure id="lin-fig"><div class="linwrap" id="lin-wrap" role="region" aria-label="Lineage drawing, scrolls" tabindex="0"><svg id="lin-svg" role="img" aria-labelledby="lin-cap"></svg></div><figcaption id="lin-cap">Select a record to draw its chain.</figcaption></figure>
+  <div class="bystage" id="bystage" aria-label="The chain as a list, by stage" role="region" data-rove></div>
+
+  <h2>How long requirements take</h2>
+  <p class="mut">From the first decision a requirement cites to passing evidence. Open requirements come first, oldest at the top.</p>
+  <div class="cols">
+    <div><h3 id="h-open">Open, oldest first</h3><ul class="lt" id="open-list" aria-labelledby="h-open"><!--OPEN--></ul><!--OPEN_MORE--></div>
+    <div>
+      <!--HIST-->
+      <h3 id="h-slow">Slowest 10 done</h3><ul class="lt" id="slow-list" aria-labelledby="h-slow"><!--SLOW--></ul>
+    </div>
+  </div>
+
+  <h2 id="h-mx">Requirements</h2>
+  <div class="mxbar"><label for="mx-q">Filter by id or words</label><input type="search" id="mx-q" placeholder="e.g. json or REQ-ENC"><span class="hint" id="mx-hint">Rows not done, broken first. Pick a state, a tile or a flow block to change.</span></div>
+  <div class="tablewrap" id="mx-wrap" role="region" aria-labelledby="mx-cap" tabindex="0">
+    <table><caption id="mx-cap"><!--MX_CAP--></caption>
+      <thead><tr><th scope="col">Requirement</th><th scope="col">State</th><th scope="col">Links</th><th scope="col">Comes from</th><th scope="col">Work packages and evidence</th></tr></thead>
+      <tbody id="mx" data-rove><!--MX_ROWS--></tbody></table>
+  </div>
 
   <h2>Friction log</h2>
-  <div class="scroll"><table>
-    <thead><tr><th>Entry</th><th>Step</th><th>Observed</th><th>Fix</th><th>Bead</th></tr></thead>
-    <tbody id="friction"></tbody>
-  </table></div>
-  <footer id="foot"></footer>
-</main>
-<svg class="art" viewBox="0 0 1200 48" aria-hidden="true"><use href="#loom-footer"/></svg>
-<div class="sr-only" role="status" aria-live="polite" id="live"></div>
+  <div class="tablewrap"><table id="friction"><caption>What slowed the work, and which work package takes it up.</caption>
+    <thead><tr><th scope="col">Date</th><th scope="col">Step</th><th scope="col">Observed</th><th scope="col">Fix</th><th scope="col">Work package</th></tr></thead><tbody><!--FRICTION--></tbody></table></div>
+  <script type="application/json" id="trace-data"><!--DATA--></script>
 <script>
-const DATA = /*LOOM_DATA*/null;
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
-const say = m => { document.getElementById("live").textContent = m; };
-const chips = (ids, cls) => ids && ids.length ? ids.map(i => `<span class="chip ${cls || ""}">${esc(i)}</span>`).join("") : `<span class="chip none">—</span>`;
-const NEED = {
-  "dangling": ["err", "Broken links", "a record points to an id that does not exist", "/loom:loom-trace"],
-  "evidence-not-passing": ["err", "Evidence not passing", "a work package is open, parked or failed", "/loom:loom-status"],
-  "question-unanswered": ["", "Questions without a decision", "decide them in one round", "/loom:loom-decide"],
-  "bead-without-req": ["", "Work packages without a requirement", "link each to a requirement", "/loom:loom-trace"],
-  "decision-uncited": ["", "Decisions nobody cites", "cite them in a requirement or drop them", "/loom:loom-decide"],
-  "pm-without-change": ["", "Post-mortems without a change", "name the gate or test", "/loom:loom-status"],
-  "friction-without-bead": ["", "Friction without a work package", "triage into beads or the next release", "/loom:loom-status"],
+/* TRACE page: Python wrote every view; this script filters the table, draws the lineage on request and shows tooltips */
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const D = JSON.parse($('trace-data').textContent);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const plural = (n, one, many) => `${n.toLocaleString('en')} ${n === 1 ? one : (many || one + 's')}`;
+const WORD = {done: 'done', progress: 'in progress', waiting: 'waiting', deferred: 'deferred', broken: 'broken'};
+const FILL = {done: 'var(--take)', progress: 'var(--keep)', waiting: 'var(--open)', deferred: 'var(--later)', broken: 'var(--risk-h)'};
+const EV = {pass: ['take', 'passing', 'var(--take)'], open: ['keep', 'open', 'var(--keep)'], fail: ['err', 'failing', 'var(--risk-h)']};
+const OTHER = {goal: 'goal', answered: 'answered', open: 'without a decision', cited: 'cited', uncited: 'no requirement cites it'};
+
+const REC = new Map(D.records.map(([id, kind, title, s, up]) => [id, {id, kind, title, s, up, down: []}]));
+for (const x of REC.values()) for (const u of x.up) if (REC.has(u)) REC.get(u).down.push(x.id);
+const MISSING = new Map(Object.entries(D.missing));
+const kindOf = id => REC.has(id) ? REC.get(id).kind : MISSING.has(id) ? MISSING.get(id)[0] : 0;
+const TYPE = id => id.startsWith('Q-') ? 'question' : id.startsWith('D-') ? 'decision' : id.startsWith('REQ-') ? 'requirement' : 'record';
+const titleOf = id => REC.has(id) ? REC.get(id).title : `missing: no ${TYPE(id)} has this id`;
+const stateWordOf = id => {
+  if (!REC.has(id)) return 'missing';
+  const x = REC.get(id);
+  return x.kind === 2 ? WORD[x.s] : x.kind === 3 ? EV[x.s][1] : OTHER[x.s];
 };
-function cmd(c) { return c ? `<span class="cmd"><code>${esc(c)}</code><button data-copy="${esc(c)}" aria-label="Copy ${esc(c)}">Copy</button></span>` : ""; }
-const STEP = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1};
-function rove(box, items, onEnter, keys = ["Enter", " "]) {
-  if (!items.length) return;
-  const shown = () => items.filter(x => x.getClientRects().length);
-  let cur = items[0];
-  const take = el => { if (cur !== el) cur.setAttribute("tabindex", "-1"); cur = el; el.setAttribute("tabindex", "0"); };
-  take(cur);
-  items.forEach(el => el.addEventListener("focus", () => take(el)));
-  box.addEventListener("keydown", e => {
-    if (!items.includes(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (onEnter && keys.includes(e.key)) { e.preventDefault(); onEnter(e.target); return; }
-    if (e.shiftKey) return;
-    const v = shown(), i = v.indexOf(e.target);
-    const to = e.key === "Home" ? 0 : e.key === "End" ? v.length - 1 : e.key in STEP ? i + STEP[e.key] : null;
-    if (to === null || !v.length) return;
-    e.preventDefault();
-    const el = v[Math.max(0, Math.min(v.length - 1, to))];
-    take(el); el.focus();
+const colorOf = id => {
+  if (!REC.has(id)) return 'var(--bg)';
+  const x = REC.get(id);
+  return x.kind === 2 ? FILL[x.s] : x.kind === 3 ? EV[x.s][2] : 'var(--card)';
+};
+const chip = (id, extra = '') => {
+  const miss = !REC.has(id), x = REC.get(id);
+  const cls = miss ? 'err' : x.kind === 3 ? EV[x.s][0] : '';
+  const label = miss ? `${id} · missing` : x.kind === 3 ? `${id} · ${EV[x.s][1]}` : id;
+  return `<button type="button" class="chip ${cls}" data-id="${esc(id)}" tabindex="-1" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}" aria-describedby="chip-hint"${extra}>${esc(label)}</button>`;
+};
+const ups = id => REC.has(id) ? REC.get(id).up : [];
+const downs = id => REC.has(id) ? REC.get(id).down : MISSING.has(id) ? MISSING.get(id)[1] : [];
+function chainOf(id) {
+  const keep = new Set([id]);
+  const walk = (next, cmp) => { const todo = [id]; while (todo.length) { const x = todo.pop(); for (const y of next(x)) if (!keep.has(y) && cmp(kindOf(y), kindOf(x))) { keep.add(y); todo.push(y); } } };
+  walk(ups, (a, b) => a < b);
+  walk(downs, (a, b) => a > b);
+  return keep;
+}
+
+const STAGE_NAMES = ['Goals and questions', 'Decisions', 'Requirements', 'Work packages'];
+const NOUNS = [['goal or question', 'goals and questions'], ['decision', 'decisions'], ['requirement', 'requirements'], ['work package', 'work packages']];
+const PER_COL = 7, LIST_FOLD = 12, PITCH = 5, LABEL_EVERY = 6;
+const byId = (a, b) => a.localeCompare(b, 'en', {numeric: true});
+const rank = focus => (a, b) => (b === focus) - (a === focus) || (!REC.has(b)) - (!REC.has(a)) || byId(a, b);
+let view = 'one', focusId = null, LIN = null;
+function drawChain(id) {
+  const keep = chainOf(id), cols = [[], [], [], []];
+  for (const x of keep) cols[kindOf(x)].push(x);
+  cols.forEach(c => c.sort(rank(id)));
+  const shown = cols.map(c => c.slice(0, PER_COL)), W = 960, colX = [24, 264, 504, 744], rowH = 44;
+  const H = 46 + Math.max(...shown.map(c => c.length), 1) * rowH + 18, pos = {};
+  shown.forEach((c, k) => c.forEach((x, i) => { pos[x] = [colX[k] + 8, 52 + i * rowH]; }));
+  let g = STAGE_NAMES.map((n, k) => `<text x="${colX[k]}" y="18" font-weight="700">${n} <tspan class="sub" font-weight="400">${cols[k].length}</tspan></text>`).join('');
+  for (const x of Object.keys(pos)) for (const y of downs(x)) if (pos[y] && kindOf(y) > kindOf(x)) {
+    const [x0, y1] = pos[x], [x3, y2] = pos[y], x1 = x0 + 208, x2 = x3 - 10, mx = (x1 + x2) / 2, bad = !REC.has(x);
+    g += `<path d="M${x1},${y1}C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke-width="${bad ? 1.6 : 1.2}" style="stroke:${bad ? 'var(--risk-h)' : 'var(--mut)'}"${bad ? ' stroke-dasharray="4 3"' : ''} opacity=".7"/>`;
+  }
+  for (const [x, [cx, cy]] of Object.entries(pos)) {
+    const miss = !REC.has(x), t = titleOf(x);
+    g += `<g class="node" data-id="${esc(x)}" data-tip="${esc(`${x} · ${t} · ${stateWordOf(x)}`)}">` + (x === id ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" style="stroke:var(--ink)" stroke-width="2.5"/>` : '') +
+      `<circle cx="${cx}" cy="${cy}" r="6.5" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(x)}" stroke-width="${miss ? 2 : 1}"${miss ? ' stroke-dasharray="3 2"' : ''}/>` +
+      `<rect x="${cx + 12}" y="${cy - 15}" width="194" height="33" rx="3" style="fill:var(--card)" opacity=".92"/>` +
+      `<text x="${cx + 16}" y="${cy - 2}" font-weight="700" style="font-family:var(--mono)">${esc(x)}${miss ? ' · missing' : ''}</text>` +
+      `<text class="sub" x="${cx + 16}" y="${cy + 13}">${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</text></g>`;
+  }
+  cols.forEach((c, k) => { if (c.length > PER_COL) g += `<text class="sub" x="${colX[k] + 24}" y="${52 + PER_COL * rowH - 10}">+${c.length - PER_COL} more in the list below</text>`; });
+  const svg = $('lin-svg');
+  svg.classList.remove('active');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+const ALL_IDS = [...REC.keys(), ...MISSING.keys()];
+const areaOf = id => (id.match(/^REQ-([A-Z0-9]+)-/) || ['', ''])[1];
+function layout() {
+  const cols = [[], [], [], []], pos = {}, lab = {};
+  for (const id of ALL_IDS) cols[kindOf(id)].push(id);
+  cols.forEach(c => c.sort((a, b) => (REC.has(a) - REC.has(b)) || (b.startsWith('SC-') - a.startsWith('SC-')) || areaOf(a).localeCompare(areaOf(b)) || byId(a, b)));
+  const Hc = Math.max(...cols.map(c => c.length), 1) * PITCH, colX = [70, 330, 590, 850];
+  cols.forEach((c, k) => c.forEach((id, i) => { pos[id] = [colX[k], 40 + (i + 0.5) * Hc / c.length]; lab[id] = i % LABEL_EVERY === 0 || !REC.has(id); }));
+  const axes = STAGE_NAMES.map((n, k) => `<text x="${colX[k] - 8}" y="18" font-weight="700">${n} <tspan class="sub" font-weight="400">${cols[k].length}</tspan></text>`).join('');
+  return {pos, lab, W: 960, H: 60 + Hc, axes, curve: (a, b) => { const mx = (a[0] + b[0]) / 2; return `M${a[0]},${a[1]}C${mx},${a[1]} ${mx},${b[1]} ${b[0]},${b[1]}`; }};
+}
+function drawLineage() {
+  const L = layout(), svg = $('lin-svg');
+  let edges = '', nodes = '', labels = '';
+  for (const id of ALL_IDS) for (const d of downs(id)) if (L.pos[d] && kindOf(d) > kindOf(id)) edges += `<path class="e${REC.has(id) ? '' : ' miss'}" data-a="${esc(id)}" data-b="${esc(d)}" d="${L.curve(L.pos[id], L.pos[d])}"/>`;
+  for (const id of ALL_IDS) {
+    const [x, y] = L.pos[id], miss = !REC.has(id);
+    nodes += `<g class="node" data-id="${esc(id)}" data-tip="${esc(`${id} · ${titleOf(id)} · ${stateWordOf(id)}`)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${miss ? 4.5 : 2.4}" class="${miss ? 'n-miss' : 'n-ok'}" style="fill:${colorOf(id)}" stroke-width="${miss ? 1.6 : 0.6}"${miss ? ' stroke-dasharray="2 1.5"' : ''}/></g>`;
+    if (L.lab[id]) labels += `<text class="lab" x="${(x + 7).toFixed(1)}" y="${(y + 3.5).toFixed(1)}">${esc(id)}${miss ? ' · missing' : ''}</text>`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  svg.innerHTML = L.axes + `<g>${edges}</g><g id="lab-static">${labels}</g><g>${nodes}</g><g id="lab-chain"></g>`;
+  LIN = {L, nodes: new Map([...svg.querySelectorAll('.node')].map(n => [n.dataset.id, n])), edges: [...svg.querySelectorAll('.e')].map(e => ({el: e, a: e.dataset.a, b: e.dataset.b}))};
+  highlight(focusId);
+}
+/** Light one chain (a preview on hover, kept on select) and label its records without overlap. */
+function highlight(id) {
+  const svg = $('lin-svg');
+  if (!LIN) return;
+  if (!id) { svg.classList.remove('active'); $('lab-chain').innerHTML = ''; return; }
+  const keep = chainOf(id);
+  svg.classList.add('active');
+  LIN.nodes.forEach((el, k) => el.classList.toggle('on', keep.has(k)));
+  LIN.edges.forEach(e => e.el.classList.toggle('on', keep.has(e.a) && keep.has(e.b)));
+  const placed = [], out = [];
+  [id, ...[...keep].filter(x => x !== id)].forEach(x => {
+    const [px, py] = LIN.L.pos[x];
+    if (placed.some(([qx, qy]) => Math.abs(qx - px) < 90 && Math.abs(qy - py) < 13)) return;
+    placed.push([px, py]);
+    out.push(`<text class="lab${x === id ? ' sel' : ''}" x="${(px + 7).toFixed(1)}" y="${(py + 3.5).toFixed(1)}">${esc(x)}${REC.has(x) ? '' : ' · missing'}</text>`);
   });
+  const ring = LIN.L.pos[id];
+  $('lab-chain').innerHTML = `<circle cx="${ring[0]}" cy="${ring[1]}" r="8" fill="none" style="stroke:var(--ink)" stroke-width="2"/>` + out.join('');
 }
-function render(d) {
-  if (!d) { document.getElementById("meta").textContent = "No data: open the TRACE.html that loom.py trace --html writes."; return; }
-  const f = d.flow;
-  document.getElementById("meta").textContent = `${d.repo} · ${d.root}/ · generated ${d.generated}`;
-  document.getElementById("stages").innerHTML = f.stages.map(s => `<div class="stage"><b>${esc(s.name)}</b>` +
-    (s.total ? `<span>${s.done} of ${s.total}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(100 * s.done / s.total)}%"></i></div>`
-             : `<span>— none expected</span>`) + `</div>`).join("");
-  const kinds = {};
-  d.loose_ends.forEach(e => (kinds[e.kind] = kinds[e.kind] || []).push(e));
-  const needKinds = Object.keys(kinds).filter(k => k !== "req-without-bead");
-  document.getElementById("needs").innerHTML = needKinds.length ? needKinds.map(k => {
-    const [cls, title, why, c] = NEED[k] || ["", k, "", ""];
-    return `<div class="need ${cls}"><details${cls ? " open" : ""}><summary><span class="n">${kinds[k].length}</span><b>${esc(title)}</b><span class="mut">${esc(why)}</span></summary>` +
-      `<ul>${kinds[k].map(e => `<li><code>${esc(e.id)}</code> ${esc(e.detail)}</li>`).join("")}</ul></details>${cmd(c)}</div>`;
-  }).join("") : `<p>Nothing needs you right now.</p>`;
-  const rows = d.matrix;
-  const passing = rows.filter(r => r.beads.length && r.beads.every(b => r.evidence[b] === "pass")).length;
-  const working = rows.filter(r => r.beads.some(b => r.evidence[b] !== "pass")).length;
-  const waiting = (kinds["req-without-bead"] || []).length;
-  document.getElementById("status").textContent = `${passing} requirements done · ${working} in progress · ${waiting} waiting for work packages`;
-  const state = r => r.loose.some(k => k !== "req-without-bead") ? "loose" : r.beads.length && r.beads.every(b => r.evidence[b] === "pass") ? "pass" : r.beads.length ? "open" : "none";
-  const strip = document.getElementById("strip");
-  strip.innerHTML = rows.map(r => `<a tabindex="-1" href="#r-${esc(r.req)}" data-s="${state(r)}" aria-label="${esc(r.req)}: ${esc(r.title)}, ${state(r)}"></a>`).join("");
-  rove(strip, [...strip.querySelectorAll("a")], a => a.click(), [" "]);
-  document.getElementById("chains").innerHTML = f.chains.map(c => {
-    const W = 880, dx = (W - 120) / (c.steps.length - 1);
-    let g = "";
-    c.steps.forEach((s, i) => {
-      const x = 60 + i * dx, done = s.done, first = i === c.first_missing;
-      if (i < c.steps.length - 1) g += `<line x1="${x + 14}" y1="34" x2="${x + dx - 14}" y2="34" stroke-width="3" style="stroke:${done ? "var(--take)" : "var(--line)"}"${done ? "" : ' stroke-dasharray="4 5"'}/>`;
-      g += `<circle cx="${x}" cy="34" r="${first ? 13 : 10}" style="fill:${done ? "var(--take)" : "var(--open)"}${first ? ";stroke:var(--ink);stroke-width:2.5" : ""}"/>`;
-      const ids = s.ids.slice(0, 2).join(", ") + (s.ids.length > 2 ? ` +${s.ids.length - 2}` : "");
-      g += `<text x="${x}" y="66" text-anchor="middle" font-weight="700">${esc(s.stage)}</text><text class="sub" x="${x}" y="84" text-anchor="middle">${esc(ids || "—")}</text>`;
-      if (first) g += `<text x="${x}" y="12" text-anchor="middle" class="sub">next step here</text>`;
-    });
-    return `<div class="chain"><b>${esc(c.sc)}</b><svg viewBox="0 0 ${W} 94" role="img" aria-label="${esc(c.sc)} chain, ${c.first_missing === null ? "complete" : "next step: " + esc(c.steps[c.first_missing].stage)}">${g}</svg></div>`;
-  }).join("") || `<p class="mut">No success criteria in the brief yet.</p>`;
-  document.getElementById("sankey").innerHTML = f.sankey;
-  document.getElementById("timeline").innerHTML = f.timeline;
-  document.getElementById("rows").innerHTML = rows.map(r => {
-    const beads = r.beads.length ? r.beads.map(b => `<span class="chip ${r.evidence[b] === "pass" ? "pass" : ""}">${esc(b)}: ${esc(r.evidence[b])}</span>`).join("") : chips([]);
-    return `<tr id="r-${esc(r.req)}"><td><b>${esc(r.title)}</b><br><code class="mut">${esc(r.req)}</code></td><td>${chips(r.source)}</td><td>${chips(r.decisions)}</td><td>${beads}</td></tr>`;
-  }).join("") || `<tr><td colspan="4" class="mut">No requirements yet.</td></tr>`;
-  document.getElementById("friction").innerHTML = (d.friction || []).map(x =>
-    `<tr><td><code>${esc(x.id)}</code><br><span class="mut">${esc(x.date)}</span></td><td>${esc(x.step)}</td><td>${esc(x.observed)}</td><td>${esc(x.fix)}</td><td>${esc(x.bead || "—")}</td></tr>`).join("")
-    || `<tr><td colspan="5" class="mut">No friction entries.</td></tr>`;
-  document.getElementById("foot").textContent = "Written by loom.py trace --html from field lines, beads and evidence records. No model, no network.";
-  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async e => {
-    e.preventDefault();
-    try { await navigator.clipboard.writeText(b.dataset.copy); say(`Copied ${b.dataset.copy}`); } catch { say("Copy failed: select the command and copy it by hand"); }
-  });
-  drawLineage(f.lineage);
+function renderChainList(id) {
+  const keep = chainOf(id), cols = [[], [], [], []];
+  for (const x of keep) cols[kindOf(x)].push(x);
+  cols.forEach(c => c.sort(rank(id)));
+  $('bystage').innerHTML = cols.map((c, k) => {
+    const li = x => `<li>${chip(x, x === id ? ' aria-current="true"' : '')}<span class="t">${esc(titleOf(x))}</span></li>`;
+    const head = c.slice(0, LIST_FOLD), rest = c.slice(LIST_FOLD);
+    return `<section aria-labelledby="bs-${k}"><h3 id="bs-${k}">${STAGE_NAMES[k]} <span class="mut">(${c.length})</span></h3>` +
+      (c.length ? `<ul>${head.map(li).join('')}</ul>` + (rest.length ? `<details class="more"><summary>Show ${rest.length} more</summary><ul>${rest.map(li).join('')}</ul></details>` : '') : '<p class="mut small">none</p>') + '</section>';
+  }).join('');
+  rove($('bystage'));
+  const counts = cols.map((c, k) => c.length ? plural(c.length, NOUNS[k][0], NOUNS[k][1]) : null).filter(Boolean);
+  const missing = [...keep].filter(x => !REC.has(x));
+  const miss = missing.length ? ` ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing.` : '';
+  $('lin-cap').textContent = view === 'one'
+    ? `Chain of ${id} (${titleOf(id)}): ${counts.join(', ')}.${miss}` + (cols.some(c => c.length > PER_COL) ? ` The drawing shows up to ${PER_COL} per stage; the list below has all of them.` : '') + ' Select a node to follow it.'
+    : `All records: ${ALL_IDS.length.toLocaleString('en')} records. Selected: ${id} (${titleOf(id)}), whose chain holds ${counts.join(', ')}.${miss} Hover a record to preview its chain. The list below has the selected chain.`;
+  return keep.size;
 }
-function drawLineage(L) {
-  if (!L.nodes.length) return;
-  /* plain SVG, no library: four columns (scenario, question, decision, requirement/bead), nodes spread evenly per column */
-  const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("dag"), W = 760, H = 520;
-  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
-  const pos = {};
-  [0, 1, 2, 3].forEach(k => { const list = L.nodes.filter(n => n.kind === k), step = (H - 40) / Math.max(list.length, 1);
-    list.forEach((n, i) => pos[n.id] = [60 + k * (W - 160) / 3, 20 + step * (i + 0.5)]); });
-  const kind = Object.fromEntries(L.nodes.map(n => [n.id, n.kind]));
-  const edges = L.edges.filter(([a, b]) => pos[a] && pos[b]);
-  const gl = el("g", {}, svg), gn = el("g", {}, svg);
-  const links = edges.map(([a, b]) => { const l = el("line", {x1: pos[a][0], y1: pos[a][1], x2: pos[b][0], y2: pos[b][1], "stroke-width": 1.2}, gl);
-    l.style.stroke = "var(--line)"; return l; });
-  const nodes = L.nodes.map(n => { const g = el("g", {transform: `translate(${pos[n.id][0]},${pos[n.id][1]})`, tabindex: -1, role: "button",
-      "aria-label": `${n.id}, ${n.title}. Press Enter to show its chain, Escape to reset`}, gn);
-    el("circle", {r: 5}, g).style.fill = n.pass ? "var(--take)" : ["var(--cat1)", "var(--cat2)", "var(--cat3)", "var(--keep)"][n.kind];
-    el("text", {x: 8, y: 4}, g).textContent = n.id;
-    return g; });
-  const chainOf = id => { const keep = new Set([id]); let grew = true;
-    while (grew) { grew = false; for (const [a, b] of edges) {
-      if (keep.has(b) && !keep.has(a) && kind[a] < kind[b] && kind[b] <= kind[id]) { keep.add(a); grew = true; }
-      if (keep.has(a) && !keep.has(b) && kind[b] > kind[a] && kind[a] >= kind[id]) { keep.add(b); grew = true; } } }
-    return keep; };
-  const show = n => { const keep = chainOf(n.id);
-    nodes.forEach((g, i) => g.classList.toggle("dim", !keep.has(L.nodes[i].id)));
-    links.forEach((l, i) => l.classList.toggle("dim", !(keep.has(edges[i][0]) && keep.has(edges[i][1]))));
-    say(`${n.id}: ${keep.size - 1} linked records`); };
-  const reset = () => { nodes.concat(links).forEach(x => x.classList.remove("dim")); say("lineage reset"); };
-  nodes.forEach((g, i) => g.addEventListener("click", e => { e.stopPropagation(); show(L.nodes[i]); }));
-  rove(svg, nodes, g => show(L.nodes[nodes.indexOf(g)]));
-  svg.addEventListener("click", reset);
-  svg.addEventListener("keydown", e => { if (e.key === "Escape") reset(); });
+function setChain(id, {announce = true, scroll = false} = {}) {
+  if (!id) return;
+  if (!REC.has(id) && !MISSING.has(id)) { say(`No record ${id}.`); return; }
+  focusId = id;
+  if (view === 'one') drawChain(id); else highlight(id);
+  const n = renderChainList(id);
+  $('rec').value = id;
+  if (view !== 'one' && LIN) { const wrap = $('lin-wrap'), y = LIN.L.pos[id][1] * wrap.clientWidth / LIN.L.W; if (y < wrap.scrollTop || y > wrap.scrollTop + wrap.clientHeight - 40) wrap.scrollTop = Math.max(0, y - 120); }
+  if (announce) say(`Lineage shows the chain of ${id}: ${plural(n, 'record')}.`);
+  if (scroll) { $('h-lineage').scrollIntoView({block: 'start'}); $('h-lineage').focus({preventScroll: true}); }
 }
-const theme = t => { if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
-  document.querySelectorAll(".theme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === t)); try { localStorage.setItem("loom-theme", t); } catch {} };
-document.querySelectorAll(".theme button").forEach(b => b.onclick = () => theme(b.dataset.t));
-const asked = new URLSearchParams(location.search).get("theme");
-try { theme(asked || localStorage.getItem("loom-theme") || "auto"); } catch { theme(asked || "auto"); }
-render(DATA);
+
+const ROWS = [...$('mx').querySelectorAll('tr[data-state]')];
+let mxFilter = null, query = '';
+function applyMatrix() {
+  const q = query.trim().toLowerCase();
+  let n = 0;
+  for (const tr of ROWS) {
+    const ok = (mxFilter ? tr.dataset.keys.split(' ').includes(mxFilter) : tr.dataset.state !== 'done') && (!q || tr.cells[0].textContent.toLowerCase().includes(q));
+    tr.hidden = !ok;
+    n += ok;
+  }
+  if ($('mx-none')) $('mx-none').hidden = n > 0 || !ROWS.length;
+  $('mx-cap').textContent = `${mxFilter ? D.labels[mxFilter] : 'Requirements not done yet'}${q ? ` matching “${query.trim()}”` : ''}: ${n} of ${ROWS.length}.`;
+  $('mx-hint').textContent = mxFilter ? 'Pick the same state again, or "Rows not done" in the flow, to go back.' : 'Rows not done, broken first. Pick a state, a tile or a flow block to change.';
+  rove($('mx'));
+}
+function setMxFilter(key, {toggle = false, scroll = false} = {}) {
+  mxFilter = !key || (toggle && mxFilter === key) ? null : key;
+  document.querySelectorAll('.cnt').forEach(b => b.setAttribute('aria-pressed', String(mxFilter === 'state:' + b.dataset.state)));
+  const pick = $('flow-pick');
+  pick.value = mxFilter && [...pick.options].some(o => o.value === mxFilter) ? mxFilter : '';
+  applyMatrix();
+  if (scroll) $('h-mx').scrollIntoView({block: 'start'});
+  say($('mx-cap').textContent);
+}
+/** Strip tile: jump to the row, switching the table to the tile's state when the row is not listed. */
+function jumpToRow(id) {
+  const row = $('r-' + id);
+  if (!row) return;
+  if (row.hidden) { query = ''; $('mx-q').value = ''; setMxFilter('state:' + row.dataset.state); }
+  row.scrollIntoView({block: 'center'});
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+  const c = row.querySelector('th [data-id]');
+  $('mx').querySelectorAll('[data-id]').forEach(x => { if (!x.closest('svg')) x.setAttribute('tabindex', x === c ? '0' : '-1'); });
+  c.focus({preventScroll: true});
+}
+
+const roveItems = box => [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg') && b.closest('[data-rove]') === box && !b.closest('[hidden]') && b.getClientRects().length);
+function rove(root) {
+  const init = box => { const items = [...box.querySelectorAll('[data-id]')].filter(b => !b.closest('svg') && !b.closest('[hidden]')); items.forEach((b, i) => b.setAttribute('tabindex', i ? '-1' : '0')); };
+  root.querySelectorAll('[data-rove]').forEach(init);
+  if (root.matches('[data-rove]')) init(root);
+}
+document.addEventListener('keydown', e => {
+  const box = e.target.closest && e.target.closest('[data-rove]');
+  if (!box || !e.target.matches('[data-id]') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const items = roveItems(box), i = items.indexOf(e.target);
+  const to = {ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: items.length - 1}[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  const next = items[Math.max(0, Math.min(items.length - 1, to))];
+  items.forEach(b => b.setAttribute('tabindex', b === next ? '0' : '-1'));
+  next.focus();
+});
+
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-copy]')) return;
+  const tile = e.target.closest('a[data-strip]');
+  if (tile) { e.preventDefault(); jumpToRow(tile.dataset.id); return; }
+  const chipEl = e.target.closest('button[data-id]');
+  if (chipEl) {
+    const inList = !!chipEl.closest('#bystage');
+    setChain(chipEl.dataset.id, {scroll: !inList});
+    if (inList) { const cur = $('bystage').querySelector('[aria-current=true]'); $('bystage').querySelectorAll('[data-id]').forEach(x => x.setAttribute('tabindex', x === cur ? '0' : '-1')); cur.focus(); }
+    return;
+  }
+  const pill = e.target.closest('.mini [data-id]');
+  if (pill) { setChain(pill.dataset.id, {scroll: true}); return; }
+  if (e.target.closest('#lin-svg')) { const n = e.target.closest('.node'); if (n) setChain(n.dataset.id); return; }
+  const bar = e.target.closest('.segbar [data-state]');
+  if (bar) { setMxFilter('state:' + bar.dataset.state, {toggle: true, scroll: true}); return; }
+  const dot = e.target.closest('.chain [data-pick]');
+  if (dot) { if (dot.dataset.pick) { setView('one'); setChain(dot.dataset.pick, {scroll: true}); } return; }
+  const seg = e.target.closest('#sankey .seg');
+  if (seg && seg.dataset.flow) { setMxFilter(seg.dataset.flow, {scroll: true}); return; }
+  const cnt = e.target.closest('.cnt');
+  if (cnt) setMxFilter('state:' + cnt.dataset.state, {toggle: true});
+});
+/* hover: a mouse-only tooltip on every data mark, a chain preview in "All records", the same id lit in a table row */
+const tip = $('tip');
+const showTip = (text, x, y) => { tip.textContent = text; tip.style.display = 'block'; tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + 'px'; tip.style.top = (y + 16) + 'px'; };
+const hideTip = () => { tip.style.display = 'none'; };
+document.addEventListener('mousemove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el.dataset.tip, e.clientX, e.clientY); else if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tip)) hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target; if (el.dataset && el.dataset.tip) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.left, r.bottom - 10); } else hideTip(); });
+document.addEventListener('focusout', hideTip);
+$('lin-svg').addEventListener('mouseover', e => { const n = e.target.closest('.node'); if (n && view !== 'one') highlight(n.dataset.id); });
+$('lin-svg').addEventListener('mouseout', e => { const n = e.target.closest('.node'); if (n && view !== 'one' && !(e.relatedTarget && n.contains(e.relatedTarget))) highlight(focusId); });
+const markSame = (el, on) => {
+  const row = el.closest('tr'), id = el.dataset.id;
+  if (row) row.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.toggle('hl', on));
+  const node = $('lin-svg').querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+  if (node) node.classList.toggle('hl', on);
+};
+['mouseover', 'focusin'].forEach(t => $('mx').addEventListener(t, e => { const el = e.target.closest('[data-id]'); if (el) markSame(el, true); }));
+['mouseout', 'focusout'].forEach(t => $('mx').addEventListener(t, e => { const el = e.target.closest('[data-id]'); if (el) markSame(el, false); }));
+$('pick').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('rec').value.trim(), low = v.toLowerCase();
+  const hit = REC.has(v) || MISSING.has(v) ? v : ([...REC.values()].find(x => x.id.toLowerCase() === low || x.title.toLowerCase().includes(low)) || {}).id;
+  if (!v || !hit) { say(`No record matches “${v}”.`); return; }
+  setChain(hit);
+});
+/** Switch the lineage to "one" or "all"; the drawing is made only now. */
+function setView(next) {
+  if (next === view) return false;
+  view = next;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === view)));
+  if (view === 'one') { LIN = null; if (focusId) drawChain(focusId); } else drawLineage();
+  return true;
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  if (!setView(b.dataset.view)) return;
+  setChain(focusId, {announce: false});
+  say(view === 'one' ? 'One record: the selected chain.' : `All ${ALL_IDS.length} records, layered by stage.`);
+}));
+$('flow-pick').addEventListener('change', e => setMxFilter(e.target.value));
+const more = $('open-more');
+if (more) more.addEventListener('click', () => {
+  const open = more.getAttribute('aria-expanded') !== 'true';
+  document.querySelectorAll('#open-list [data-fold]').forEach(li => { li.hidden = !open; });
+  more.setAttribute('aria-expanded', String(open));
+  more.textContent = open ? more.dataset.less : more.dataset.all;
+});
+$('mx-q').addEventListener('input', e => { query = e.target.value; applyMatrix(); });
+
+$('recs').innerHTML = [...REC.values()].map(x => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('') + [...MISSING.keys()].map(id => `<option value="${esc(id)}">missing</option>`).join('');
+setChain(D.focus, {announce: false});
+}
 </script>
-</body>
-</html>

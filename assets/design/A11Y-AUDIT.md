@@ -21,7 +21,7 @@
 #### Operable
 | # | Issue | WCAG | Severity | Recommendation / status |
 |---|---|---|---|---|
-| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED: nodes are `role=button` with aria-label behind one tab stop (roving tabindex: the current node has `tabindex=0`, the others `-1`; the SVG itself is no stop). Arrows, Home and End move between nodes; Alt, Ctrl and Meta with any key, and Shift with an arrow, Home or End, stay with the browser. Enter/Space (also with Shift, as on a native button) shows the chain, Escape resets. The trace state strip follows the same pattern. Measured in Chrome, Tab order on TRACE: theme buttons, each "Needs you" summary and its Copy button, one strip link, one lineage node. METRICS (accepted standard, 2026-12-14): chart points, duration bars and event ticks are not focusable. Each chart is `role=img`, named by its heading and described by its one-sentence caption (`aria-describedby`), which names its "Data:" table. Those tables (caption, `th scope` on header and row cells, focusable labelled scroll region, row count in the summary) are the keyboard and screen-reader route. |
+| 8 | Flow DAG: nodes react to mouse click only | 2.1.1 | Critical | FIXED. TRACE: the lineage drawings ("One record", "All records") are `role=img` without tab stops; the keyboard route is the record picker plus the chain as a list by stage. Every id list (Needs-you referrers, the chain list, the requirements table, the strip) is one roving group: one tab stop, arrows, Home and End move inside it, Enter opens that record's chain. Alt, Ctrl, Meta and Shift with any key stay with the browser. The flow figure has no tab stop; its blocks are reached through the select "Show in the requirements table". METRICS: chart points, duration bars and event ticks are not focusable. Each chart is `role=img`, named by its heading and described by its one-sentence caption (`aria-describedby`), which names its "Data:" table. Those tables (caption, `th scope` on header and row cells, focusable labelled scroll region, row count in the summary) are the keyboard and screen-reader route. |
 | 9 | No explicit focus style; default ring disappears on coloured fills | 2.4.7 | Major | FIXED: `:focus-visible` = 2 px `--keep` outline, offset 2 px, on every page and in loom.css. |
 | 10 | Small targets: theme toggle ~24 px high, handbook strip 30×26 | 2.5.5 (AAA) / 2.5.8 (2.2 AA, 24 px) | Minor | FIXED: buttons are at least 24×24 px; TRACE, QUESTIONS and METRICS give 44 px hit areas on touch via `@media (pointer:coarse)`. |
 | 11 | Smooth scroll ignores motion preference | 2.3.3 (AAA) | Minor | FIXED: `prefers-reduced-motion` disables smooth scroll and transitions. |
@@ -56,10 +56,14 @@
 | Element | Tab | Enter/Space | Escape | Arrows |
 |---|---|---|---|---|
 | Theme toggle (3 buttons) | yes | sets mode, aria-pressed | — | — (could be a radiogroup later) |
-| State strip (trace) | one stop: the current link (the first on load) | follows the link to its table row | — | previous/next link; Home/End first/last |
+| State strip (trace, 60 requirements or fewer) | one stop: the current tile (the first on load) | jumps to the row, switching the table filter when the row is hidden | — | previous/next tile; Home/End first/last |
+| State counts (trace, 5) | yes | filter the requirements table by that state, aria-pressed, live message; again to go back | — | — |
+| Id groups (trace: Needs-you referrers, chain list, table chips) | one stop per group | open the record's chain under Lineage | — | previous/next id; Home/End first/last |
+| Flow select (trace) | yes | the same table filter as a flow block | — | choose a block |
+| Lineage picker and views (trace) | input, Show chain, One record, All records; the drawing's scroll region | show the chain; switch the view, aria-pressed | — | scroll the drawing |
 | Choice buttons (accept/keep/later) | yes | toggles, aria-pressed | — | — |
 | "What needs doing" rows (details) | yes | open/close | — | — |
-| Flow DAG nodes | one stop: the current node (the first on load); the SVG is no stop | show chain | resets | previous/next node; Home/End first/last; Tab out and back returns to the same node |
+| Lineage, flow, chains, bar (trace) | no: `role=img`; hover shows a tooltip. A click on a bar segment filters the table like its state count, a click on a chain dot opens that step's first record under "One record", a click on a flow block filters the table, a click on a lineage node selects it. The counts, the picker, the chain list and the select are the keyboard route | — | — | — |
 | Metrics charts (points, bars, ticks) | no: hover only; a click on a bar highlights that bead in every chart, mouse only, tables unchanged | — | — | — |
 | Metrics category chips (4) | yes | show or hide the category in charts and tables, aria-pressed, live message | — | — |
 | Metrics "Clear highlight" | yes, only while a highlight is set | clears it, live message; focus moves to the bead chart (`tabindex=-1`, no tab stop) | — | — |
@@ -69,13 +73,14 @@
 
 Measured with headless Chrome on generated METRICS.html pages for synthetic tally runs of 40 and 120 beads: 19 and 18 tab stops by default, never more than 21 at any size, and one more (22) while a highlight shows "Clear highlight". Opening every fold adds the table regions and up to 2 stops per older card behind "Show all N". Order: skip link, Trace, Auto, Light, Dark, the four category chips, the Data summaries of commits and of beads, each shown card's "more" and Copy, "Show all N", then the Data summary of events.
 
-Measured with Chrome on a generated TRACE.html: Auto, Light, Dark, "Needs you" summary, its Copy button (beside the summary, not inside it), next summary, one strip link, one lineage node, then back to the page start. Alt, Ctrl, Meta and Shift with an arrow key are not taken by the strip or the graph; Shift+Enter and Shift+Space still show a lineage node's chain. Strip links keep the browser's Enter (Shift+Enter opens a new window); the strip adds only Space, which follows the link.
+Measured with headless Chrome on a generated TRACE.html (a synthetic tally project, 357 requirements, 2 missing ids, 1 failing record): 30 tab stops by default, 35 with every fold open and "All records" on; the reference page has 30 and 33. The count does not grow with requirements, decisions or beads: 29 before the page script runs at 63 and at 630 requirements (a test). Each Needs-you card shows three rows and folds the rest, so 12 missing ids and 6 failing records give 38. Order: skip link, Metrics, Auto, Light, Dark, per missing id its chips, fold and Copy, per failing record its chips and Copy, the "Also open" fold, five state counts, the flow select, the record picker, Show chain, two views, the drawing, the chain list, the lead-time toggle, the table filter, its region and its chips. No duplicate ids, nothing focusable inside `role=img`, no control inside a summary.
 
 ### Screen Reader (expected, not yet tested on a device)
 | Element | Announced as | Issue |
 |---|---|---|
-| Strip item (trace) | "REQ-CHAIN-01: …, pass, link" | none after fix |
-| Flow node | "D-004, chain. Press Enter to show its chain, Escape to reset, button" | none after fix |
+| Strip item (trace) | "REQ-OUT-01: a single file prints as one JSON object, done, link" | none after fix |
+| Id chip (trace) | "D-004 · missing, button, opens its chain under Lineage" | none |
+| State bar (trace) | "315 requirements: 111 done, 40 in progress, 66 waiting, 16 deferred, 82 broken., image" | none |
 | Copy feedback | "Copied /loom:…" via the live region | none after fix (#13) |
 | Hero weave | "Woven field: requirements as warp, decisions as weft, image" | fine; header/footer are aria-hidden |
 
