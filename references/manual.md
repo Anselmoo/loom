@@ -173,8 +173,13 @@ and verification.
 - When close refuses a changed locked test and every lock of that file matches the file at
   `[before] sha`, it names `git checkout <before.sha> -- <file>`; otherwise it asks to
   restore the locked functions, since a whole-file checkout would drop tests locked by amend.
-- An owner-confirmed decision can carry a review hash. Run
-  `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval of its final text.
+- An owner-confirmed decision can carry a review hash. Show `loom.py decision-question D-NNN`
+  to the owner unchanged; it quotes the decision, door, reversal condition and every `review:` line.
+  Run `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval; it refuses
+  when no question was generated or the entry changed since.
+- `loom.py waiting` lists everything that waits for the owner as direct questions, bundled
+  by shared D, Q, REQ or bead, with the beads an answer reaches (closed ones too). A bundle
+  that blocks the claimed bead is marked urgent. `L status` prints the list.
   Changed entries surface as `decision-review-open` and block claims that depend on them.
 - `loom.py checkpoint` writes a local checkpoint for the active claim. `loom.py resume`
   derives the next action from the current sealed claim, evidence and Git state, not a

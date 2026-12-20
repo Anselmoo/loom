@@ -84,6 +84,75 @@ def review_open(repo: Path, path: Path, d_id: str, block: str) -> bool:
     return _legacy_changed(repo, path, d_id, block)
 
 
+QUOTED = re.compile(r"^- (?:decision|door|reversal condition|review):")
+MISSING = {"door": "- door: (missing: counts as one-way)", "reversal condition": "- reversal condition: (missing)"}
+
+
+def quoted_lines(block: str) -> list[str]:
+    """The entry lines a confirmation question shows unchanged: decision, door, reversal, every review.
+
+    A missing door or reversal condition is shown as missing, so the owner sees the gap
+    instead of a summary that leaves it out.
+    """
+    lines = [line.rstrip() for line in block.splitlines() if QUOTED.match(line)]
+    for field, placeholder in MISSING.items():
+        if not any(line.startswith(f"- {field}:") for line in lines):
+            lines.append(placeholder)
+    return lines
+
+
+def question_text(d_id: str, block: str) -> str:
+    """The confirmation question for one D-entry, built from the entry and nothing else."""
+    return "\n".join([f"Confirm {d_id} as written below?", *quoted_lines(block)]) + "\n"
+
+
+def question_path(root: Path, d_id: str) -> Path:
+    return root / ".state" / "questions" / f"{d_id}.txt"
+
+
+def _entry(root: Path, d_id: str) -> tuple[Path, str, str]:
+    """The one decision file holding `d_id`, its content and the entry's block."""
+    matches = []
+    for path in sorted((root / "decisions").glob("*.md")):
+        content = path.read_text(encoding="utf-8")
+        block = blocks(content).get(d_id)
+        if block:
+            matches.append((path, content, block))
+    if len(matches) != 1:
+        raise LoomError(f"{d_id}: expected exactly one D-entry, found {len(matches)}")
+    return matches[0]
+
+
+def cmd_question(args: argparse.Namespace, repo: Path, root: Path) -> int:
+    """Print the confirmation question and keep it, so confirm can check it against the entry."""
+    from .claims import state_dir
+
+    _, _, block = _entry(root, args.decision)
+    text = question_text(args.decision, block)
+    state_dir(root)
+    path = question_path(root, args.decision)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    print(text, end="")
+    return 0
+
+
+def _question_refusal(root: Path, d_id: str, block: str) -> str | None:
+    """Why confirm must refuse: no question was generated, or the entry changed since."""
+    path = question_path(root, d_id)
+    ask = f"run `loom.py decision-question {d_id}`, show its text to the owner unchanged, then confirm"
+    if not path.is_file():
+        return f"{d_id}: no confirmation question was generated; {ask}"
+    shown = path.read_text(encoding="utf-8").splitlines()
+    current = question_text(d_id, block).splitlines()
+    if shown != current:
+        differs = next((line for line in current if line not in shown), None) or next(
+            line for line in shown if line not in current
+        )
+        return f"{d_id} changed since its question was shown ({differs}); {ask}"
+    return None
+
+
 def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Record an explicit owner confirmation against the exact current D-entry."""
     if configuration(repo) is not None:
@@ -92,19 +161,15 @@ def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     owner = settings(repo).owner
     if not who or "\n" in who or "\r" in who or (owner and owner != who):
         raise LoomError("decision confirmation requires the configured owner's name")
-    matches = []
-    for path in sorted((root / "decisions").glob("*.md")):
-        content = path.read_text(encoding="utf-8")
-        block = blocks(content).get(args.decision)
-        if block:
-            matches.append((path, content, block))
-    if len(matches) != 1:
-        raise LoomError(f"{args.decision}: expected exactly one D-entry, found {len(matches)}")
-    path, content, block = matches[0]
+    path, content, block = _entry(root, args.decision)
+    refusal = _question_refusal(root, args.decision, block)
+    if refusal:
+        raise LoomError(refusal)
     body = "\n".join(line for line in block.splitlines() if not (REVIEW_HASH.match(line) or MODE.match(line))).rstrip()
     body += f"\n- mode: confirmed ({who})"
     updated = f"{body}\n- review hash: {digest(body)}"
     path.write_text(content.replace(block, updated, 1), encoding="utf-8")
+    question_path(root, args.decision).unlink(missing_ok=True)
     print(f"confirmed {args.decision} by {who}; review hash written")
     return 0
 

@@ -23,6 +23,7 @@ Writes: nothing. `L trace --html` regenerates TRACE.html.
 | status shows | do |
 |---|---|
 | five or more open owner questions | stop new work; `Next: /loom:loom-decide` |
+| `waiting for the owner:` with a bundle marked `(urgent)` | `Next: /loom:loom-decide`: the claimed bead waits on it |
 | a `next:` other than `/loom:loom-trace` | `Next:` is that command |
 | `next: /loom:loom-trace`, first `LOOSE` line `req-without-bead` | the `work-packages` skill creates the bead with `--spec-id <REQ>` |
 | first `LOOSE` line `question-unanswered` | `/loom:loom-decide` |

@@ -84,6 +84,7 @@ def test_legacy_decision_review_opens_on_amendment_even_after_commit(repo: Path)
     assert graph.decisions["D-001"]["review status"] == "open"
     assert any(end["kind"] == "decision-review-open" for end in graph.loose)
     assert loom.main(["claim", "tl-b1n.1", "--no-bd"]) == 1
+    assert loom.main(["decision-question", "D-001"]) == 0  # #18: confirm checks the shown question
     assert loom.main(["decision-confirm", "D-001", "--by", "t"]) == 0
     assert "review status" not in build(repo, repo / "loom").decisions["D-001"]
     assert loom.main(["claim", "tl-b1n.1", "--no-bd"]) == 0
