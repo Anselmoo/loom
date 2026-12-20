@@ -174,7 +174,8 @@ and verification.
   `[before] sha`, it names `git checkout <before.sha> -- <file>`; otherwise it asks to
   restore the locked functions, since a whole-file checkout would drop tests locked by amend.
 - An owner-confirmed decision can carry a review hash. Show `loom.py decision-question D-NNN`
-  to the owner unchanged; it quotes the decision, door, reversal condition and every `review:` line.
+  to the owner unchanged; it quotes every field the review hash covers, `review:` lines included,
+  and the research `## Basis`, so the owner confirms only text they saw.
   Run `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval; it refuses
   when no question was generated or the entry changed since.
 - `loom.py waiting` lists everything that waits for the owner as direct questions, bundled

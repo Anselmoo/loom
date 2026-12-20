@@ -15,7 +15,7 @@ from .common import LoomError
 from .config import repo_config
 
 MANIFEST = "coordination.json"
-FOLDERS = ("decisions", "requirements", "lessons")
+FOLDERS = ("decisions", "requirements", "lessons", "research")
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 

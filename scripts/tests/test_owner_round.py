@@ -151,7 +151,7 @@ def test_decision_question_quotes_the_entry_lines_verbatim(repo: Path, capsys: p
     for line in D002.splitlines():
         if line.startswith(("- decision:", "- door:", "- reversal condition:", "- review:")):
             assert line in out.splitlines()
-    assert "- answers:" not in out and "- mode:" not in out
+    assert "- mode:" not in out  # every hashed field is quoted; the mode is not hashed
     assert (repo / "loom" / ".state" / "questions" / "D-002.txt").read_text() == out
 
 

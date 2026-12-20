@@ -128,7 +128,7 @@ Loose ends, each reported with the record and the one thing missing:
 | `evidence-not-passing` | a record without a passing after state (open, parked or failed) |
 | `pm-without-change` | a post-mortem whose `change:` is empty |
 | `dangling` | a REQ or D that points to an id that does not exist |
-| `research-missing` | a D `research:` file that does not exist or has no `## Basis` section |
+| `research-missing` | a D `research:` file, relative to `<root>`, that is missing, outside `<root>`, or without exactly one `## Basis` |
 | `data-unpinned` | a D `data:` line without `sha256:<64 hex>` |
 
 An entry from before `mode:` existed has no mode line. With `owner` set in the repo's `[tool.loom]`,
@@ -150,10 +150,14 @@ The owner answers Q-01 of the tally Brief, "Are the JSON key names a public inte
 
 A D-entry may carry `- review hash: v2:<SHA-256>` from `decision-confirm`. It covers the
 controlled fields (`decision`, `answers`, `rejected alternatives`, `reason`, `door`,
-`reversal condition`, `parents`, `research`, `data`) and the `## Basis` of the research file.
+`reversal condition`, `parents`, `research`, `data`, every `review` line) and the `## Basis` of the
+research file. A `- research:` path is relative to `<root>`, so the hash holds under coordination.
 A `- note:` line, the mode and the research `## Notes` are left out. Trace reports
 `decision-review-open` when hashed text changes; claim refuses affected decisions.
 A bare `<SHA-256>` from before v2 covers the whole entry until the owner confirms again.
+`decision-question` quotes every hashed field, so nothing hashed goes unseen. A field name with a
+space before its colon, and an indented continuation line, count as part of the field. The upgrade is
+one-way: a loom version before v2 reads a `v2:` hash as changed, so upgrade every checkout together.
 Local recovery checkpoints live at `<root>/.state/checkpoints/` and are not evidence.
 
 When not to use: to run a question round; read `references/decide.md` and run /loom:loom-decide.

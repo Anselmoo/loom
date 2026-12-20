@@ -25,7 +25,7 @@ D002 = (
     "## D-002 — 2026-12-13\n- decision: the JSON keys are the column names\n- answers: Q-01\n"
     "- reason: 0 renames in 40 sample files\n- door: one-way\n"
     "- reversal condition: a user script breaks on a renamed key\n- parents: D-001\n"
-    "- research: loom/research/Q-02.md\n- data: samples/ sha256:" + "a" * 64 + "\n- mode: provisional\n"
+    "- research: research/Q-02.md\n- data: samples/ sha256:" + "a" * 64 + "\n- mode: provisional\n"
 )
 
 
@@ -107,7 +107,7 @@ def test_question_quotes_the_pointers_and_the_basis(repo: Path, capsys: pytest.C
     capsys.readouterr()
     assert loom.main(["decision-question", "D-002"]) == 0
     out = capsys.readouterr().out
-    assert "- research: loom/research/Q-02.md" in out and "- data: samples/ sha256:" in out
+    assert "- research: research/Q-02.md" in out and "- data: samples/ sha256:" in out
     assert "- measured: 0 renames in 40 sample files (`python probe.py samples/`)" in out
     assert "snake_case" not in out  # notes are living text, not part of the question
 
@@ -130,3 +130,98 @@ def test_committed_unchanged_entry_stays_closed(repo: Path) -> None:
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "D-002")
     assert review_status(repo) is None
+
+
+# ---------------------------------------------------------------- parsing and path edge cases
+
+
+def test_a_spaced_field_name_and_a_continuation_line_reopen(repo: Path) -> None:
+    confirmed_d002(repo)
+    text = entry(repo).read_text()
+    entry(repo).write_text(text.replace("- parents: D-001\n", "- parents: D-001\n- answers : Q-02\n"))
+    assert review_status(repo) == "open"
+    entry(repo).write_text(
+        text.replace(
+            "- reason: 0 renames in 40 sample files\n",
+            "- reason: 0 renames in 40 sample files\n  but only for ASCII headers\n",
+        )
+    )
+    assert review_status(repo) == "open"
+
+
+def test_the_question_quotes_every_hashed_field(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    research(repo).write_text(RESEARCH)
+    entry(repo).write_text(D002)
+    capsys.readouterr()
+    assert loom.main(["decision-question", "D-002"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    for line in D002.splitlines():
+        if line.startswith(("- reason:", "- answers:", "- parents:")):
+            assert line in out
+
+
+@pytest.mark.parametrize(
+    "research_text",
+    [RESEARCH + "\n## Basis\n- more\n", RESEARCH.replace("## Notes", " ## Notes")],
+    ids=["two-basis", "indented-notes-heading"],
+)
+def test_basis_parsing_is_strict(repo: Path, research_text: str) -> None:
+    from loomlib.review import basis
+
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    research(repo).write_text(research_text)
+    found = basis(repo / "loom", "research/Q-02.md")
+    if "two-basis" in research_text or research_text.count("## Basis") == 2:
+        assert found is None  # ambiguous: trace reports research-missing
+    else:
+        assert found is not None and "snake_case" not in found
+
+
+@pytest.mark.parametrize("absolute", [False, True], ids=["dotdot", "absolute"])
+def test_research_outside_the_repo_is_missing(repo: Path, absolute: bool) -> None:
+    from loomlib.review import basis
+
+    outside = repo.parent / "outside.md"
+    outside.write_text(RESEARCH)
+    assert basis(repo / "loom", str(outside) if absolute else "../../outside.md") is None
+
+
+def test_coordination_syncs_research_files() -> None:
+    from loomlib.coordination import managed_path
+
+    assert managed_path("research/Q-02.md")
+
+
+def test_the_hash_is_the_same_under_another_loom_root(repo: Path) -> None:
+    """Coordination keeps an entry under projects/<p>/ in the source and under loom/ in a product."""
+    from loomlib.review import controlled_digest
+
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    research(repo).write_text(RESEARCH)
+    other = repo / "projects" / "tally" / "research" / "Q-02.md"
+    other.parent.mkdir(parents=True)
+    other.write_text(RESEARCH)
+    here = controlled_digest(repo / "loom", D002)
+    assert here == controlled_digest(repo / "projects" / "tally", D002)
+    other.write_text(RESEARCH.replace("0 renames", "1 rename"))
+    assert here != controlled_digest(repo / "projects" / "tally", D002)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [("-> rejected", "-> open"), ("- review: reversal", "- note: reversal")],
+    ids=["flipped", "dropped"],
+)
+def test_a_changed_or_dropped_objection_reopens(repo: Path, change: tuple[str, str]) -> None:
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    research(repo).write_text(RESEARCH)
+    reviewed = D002.replace("- mode:", "- review: reversal condition untestable -> rejected\n- mode:")
+    entry(repo).write_text(reviewed)
+    assert loom.main(["decision-question", "D-002"]) == 0
+    assert loom.main(["decision-confirm", "D-002", "--by", "t"]) == 0
+    assert review_status(repo) is None
+    text = entry(repo).read_text()
+    assert change[0] in text
+    entry(repo).write_text(text.replace(change[0], change[1], 1))
+    assert review_status(repo) == "open"
