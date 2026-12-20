@@ -28,7 +28,8 @@ from .review import blocks as decision_blocks
 from .review import question_text
 from .trace import Graph, build, ids_in
 
-KIND_ORDER = ("question-one-way", "review-open", "unconfirmed-one-way", "objection-open", "owner-bead")
+# objections first: settling one changes a quoted `review:` line, so the confirmation question comes after
+KIND_ORDER = ("question-one-way", "objection-open", "review-open", "unconfirmed-one-way", "agent-answer", "owner-bead")
 OPEN_REVIEW = re.compile(r"^- review:\s*(.*?)\s*->\s*open\s*$")
 DOOR = re.compile(r"\s*\bdoor:\s*(\S+)")
 
@@ -82,6 +83,8 @@ def items(repo: Path, root: Path, g: Graph) -> list[dict]:
             add("review-open", d_id, question_text(d_id, block), "confirm | change | defer", links, beads)
         elif one_way(dec) and not confirmed(dec, owner):
             add("unconfirmed-one-way", d_id, question_text(d_id, block), "confirm | change | defer", links, beads)
+        elif dec.get("mode", "").strip().lower().startswith("provisional (agent)"):
+            add("agent-answer", d_id, question_text(d_id, block), "keep | change", links, beads)
         for line in block.splitlines():
             match = OPEN_REVIEW.match(line)
             if match:
@@ -89,12 +92,20 @@ def items(repo: Path, root: Path, g: Graph) -> list[dict]:
                 add("objection-open", d_id, question, "accepted | rejected", links, beads)
 
     for bead_id, bead in sorted(g.beads.items()):
-        if "owner" in (bead.get("labels") or []) and bead.get("status") != "closed":
-            reqs = set(ids_in(bead.get("spec_id", "")))
-            beads = _beads_on(g, reqs) | {bead_id}
+        if "owner" not in (bead.get("labels") or []) or bead.get("status") == "closed":
+            continue
+        record = g.evidence.get(bead_id)
+        if record is not None and "park" not in record:
+            continue  # resumed: the owner answered, the label lingers until close
+        reqs = set(ids_in(bead.get("spec_id", "")))
+        beads = _beads_on(g, reqs) | {bead_id}
+        parked = (record or {}).get("park", {}).get("reason", "").strip()
+        if parked:  # `park --owner <question>`: ask what was parked, not the bead's title
+            question = parked if parked.endswith("?") else f"{parked}?"
+        else:
             title = bead.get("title", "").strip().rstrip("?.")
             question = f"Unblock {bead_id} as described: {title}?"
-            add("owner-bead", bead_id, question, "unblock | change | defer", {bead_id, *reqs, *beads}, beads)
+        add("owner-bead", bead_id, question, "unblock | change | defer", {bead_id, *reqs, *beads}, beads)
 
     answered = {q for dec in g.decisions.values() for q in ids_in(dec.get("answers", ""))}
     for q_id, text in g.questions.items():
@@ -123,7 +134,7 @@ def _depth(g: Graph, d_id: str) -> int:
 
 
 def _urgent_ids(repo: Path, root: Path, g: Graph) -> set[str]:
-    """Ids named by the claim-gate gaps of the bead claimed on this branch, and that bead."""
+    """Ids the bead claimed on this branch waits on: its claim-gate gaps and its blocked-by beads."""
     from .chain import gaps
     from .claims import current_claim
 
@@ -132,7 +143,8 @@ def _urgent_ids(repo: Path, root: Path, g: Graph) -> set[str]:
         return set()
     bead = claim["bead"]
     named = {i for gap in gaps(repo, root, bead, g.beads[bead], g).gaps for i in ids_in(gap)}
-    return named | {bead}
+    deps = g.beads[bead].get("dependencies") or []
+    return named | {d.get("depends_on_id") for d in deps if isinstance(d, dict) and d.get("depends_on_id")}
 
 
 def bundles(repo: Path, root: Path, g: Graph | None = None) -> list[dict]:

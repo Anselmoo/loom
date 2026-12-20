@@ -115,11 +115,11 @@ def _entry(root: Path, d_id: str) -> tuple[Path, str, str]:
     matches = []
     for path in sorted((root / "decisions").glob("*.md")):
         content = path.read_text(encoding="utf-8")
-        block = blocks(content).get(d_id)
-        if block:
-            matches.append((path, content, block))
+        headings = sum(1 for line in content.splitlines() if (h := HEADER.match(line)) and h[1] == d_id)
+        if headings:
+            matches += [(path, content, blocks(content)[d_id])] * headings
     if len(matches) != 1:
-        raise LoomError(f"{d_id}: expected exactly one D-entry, found {len(matches)}")
+        raise LoomError(f"{d_id}: expected exactly one D-entry, found {len(matches)}; keep one heading per id")
     return matches[0]
 
 
@@ -127,6 +127,8 @@ def cmd_question(args: argparse.Namespace, repo: Path, root: Path) -> int:
     """Print the confirmation question and keep it, so confirm can check it against the entry."""
     from .claims import state_dir
 
+    if configuration(repo) is not None:
+        raise LoomError("ask and confirm the decision in the coordination source repository, then sync")
     _, _, block = _entry(root, args.decision)
     text = question_text(args.decision, block)
     state_dir(root)
@@ -146,9 +148,8 @@ def _question_refusal(root: Path, d_id: str, block: str) -> str | None:
     shown = path.read_text(encoding="utf-8").splitlines()
     current = question_text(d_id, block).splitlines()
     if shown != current:
-        differs = next((line for line in current if line not in shown), None) or next(
-            line for line in shown if line not in current
-        )
+        new = [line for line in current if line not in shown]
+        differs = new[0] if new else "the quoted lines were reordered or removed"
         return f"{d_id} changed since its question was shown ({differs}); {ask}"
     return None
 
@@ -168,7 +169,11 @@ def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     body = "\n".join(line for line in block.splitlines() if not (REVIEW_HASH.match(line) or MODE.match(line))).rstrip()
     body += f"\n- mode: confirmed ({who})"
     updated = f"{body}\n- review hash: {digest(body)}"
-    path.write_text(content.replace(block, updated, 1), encoding="utf-8")
+    if content.count(block) != 1:
+        raise LoomError(f"{args.decision}: cannot locate the entry in {path.name} unchanged; nothing written")
+    raw = path.read_bytes().decode("utf-8")
+    eol = "\r\n" if "\r\n" in raw else "\n"  # keep the file's line endings, sibling entries included
+    path.write_bytes(content.replace(block, updated, 1).replace("\n", eol).encode("utf-8"))
     question_path(root, args.decision).unlink(missing_ok=True)
     print(f"confirmed {args.decision} by {who}; review hash written")
     return 0

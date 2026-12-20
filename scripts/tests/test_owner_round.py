@@ -206,3 +206,117 @@ def test_confirm_after_the_question_confirms_and_clears_it(repo: Path) -> None:
     assert loom.main(["decision-confirm", "D-002", "--by", "t"]) == 0
     assert "- mode: confirmed (t)" in path.read_text()
     assert not (repo / "loom" / ".state" / "questions" / "D-002.txt").exists()
+
+
+# ---------------------------------------------------------------- confirm and waiting edge cases
+
+
+def test_confirm_refuses_reordered_review_lines_with_a_message(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = decisions(repo) / "D-002.md"
+    two = D002.replace("- mode:", "- review: keys may collide -> open\n- mode:")
+    path.write_text(two)
+    assert loom.main(["decision-question", "D-002"]) == 0
+    lines = two.splitlines()
+    i, j = (n for n, line in enumerate(lines) if line.startswith("- review:"))
+    lines[i], lines[j] = lines[j], lines[i]
+    path.write_text("\n".join(lines) + "\n")
+    capsys.readouterr()
+    assert loom.main(["decision-confirm", "D-002", "--by", "t"]) != 0
+    assert "changed since" in capsys.readouterr().err
+
+
+def test_a_repeated_decision_id_is_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (decisions(repo) / "D-002.md").write_text(
+        D002 + "\n## D-003 — x\n- decision: c\n\n## D-002 — again\n- decision: b\n"
+    )
+    capsys.readouterr()
+    assert loom.main(["decision-question", "D-002"]) != 0
+    assert "D-002" in capsys.readouterr().err
+
+
+def test_confirm_keeps_crlf_line_endings_of_sibling_entries(repo: Path) -> None:
+    path = decisions(repo) / "D-002.md"
+    sibling = "## D-003 — x\r\n- decision: c\r\n"
+    path.write_bytes((D002.replace("\n", "\r\n") + "\r\n" + sibling).encode())
+    assert loom.main(["decision-question", "D-002"]) == 0
+    assert loom.main(["decision-confirm", "D-002", "--by", "t"]) == 0
+    data = path.read_bytes()
+    assert sibling.encode() in data and b"- mode: confirmed (t)\r\n" in data
+
+
+def test_decision_question_is_refused_in_a_coordination_product(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from loomlib import review
+
+    (decisions(repo) / "D-002.md").write_text(D002)
+    monkeypatch.setattr(review, "configuration", lambda _repo: {"project": "tally"})
+    capsys.readouterr()
+    assert loom.main(["decision-question", "D-002"]) != 0
+    assert "source repository" in capsys.readouterr().err
+
+
+def park_record(repo: Path, bead: str, reason: str | None) -> None:
+    folder = repo / "loom" / "evidence" / bead
+    folder.mkdir(parents=True, exist_ok=True)
+    park = f'\n[park]\nreason = "{reason}"\nat = "2026-12-20T00:00:00Z"\n' if reason else ""
+    folder.joinpath("record.toml").write_text(f'schema = "evidence/2"\nbead = "{bead}"\n{park}')
+
+
+def test_owner_bead_asks_its_parked_question(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_owner_bead(repo)
+    park_record(repo, "tl-own", "May CSV headers be optional?")
+    items = [i for b in waiting(capsys)["bundles"] for i in b["items"]]
+    assert [i["question"] for i in items] == ["May CSV headers be optional?"]
+
+
+def test_resumed_owner_bead_is_not_waiting(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add_owner_bead(repo)
+    park_record(repo, "tl-own", None)  # the record exists and is no longer parked
+    assert waiting(capsys)["count"] == 0
+
+
+def test_two_way_overnight_answer_waits_for_the_owner(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    text = D002.replace("- door: one-way", "- door: two-way").replace("- review: reversal", "- note: reversal")
+    (decisions(repo) / "D-002.md").write_text(text)
+    kinds = [(i["id"], i["kind"]) for b in waiting(capsys)["bundles"] for i in b["items"]]
+    assert kinds == [("D-002", "agent-answer")]
+
+
+def test_owner_bead_the_claim_is_blocked_by_is_urgent(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert loom.main(["claim", "tl-b1n.1", "--no-bd"]) == 0
+    add_owner_bead(repo)
+    export = repo / "loom" / "work" / "beads.jsonl"
+    lines = [json.loads(line) for line in export.read_text().splitlines()]
+    lines[0]["dependencies"] = [{"depends_on_id": "tl-own", "type": "blocks"}]
+    export.write_text("\n".join(json.dumps(b) for b in lines) + "\n")
+    data = waiting(capsys)
+    assert data["bundles"][0]["urgent"] is True and ids(data)[0] == ["tl-own"]
+
+
+def test_objections_come_before_the_confirmation_of_the_same_entry(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (decisions(repo) / "D-002.md").write_text(D002)
+    kinds = [i["kind"] for b in waiting(capsys)["bundles"] for i in b["items"]]
+    assert kinds == ["objection-open", "unconfirmed-one-way"]
+
+
+def test_morning_card_shows_the_confirmation_question(repo: Path) -> None:
+    from loomlib.pages import morning_items
+    from loomlib.trace import build
+
+    (decisions(repo) / "D-002.md").write_text(D002)
+    card = next(i for i in morning_items(build(repo, repo / "loom"), repo / "loom") if i["id"] == "D-002")
+    assert "- door: one-way" in card["exact"] and "- decision:" in card["exact"]
+
+
+def test_urgent_item_comes_before_an_unfinished_close(repo: Path) -> None:
+    from loomlib.status import next_command
+
+    assert loom.main(["claim", "tl-b1n.1", "--no-bd"]) == 0
+    d001 = decisions(repo) / "D-001.md"
+    d001.write_text(
+        d001.read_text().replace("- door: two-way", "- door: one-way").replace("- mode: confirmed (t)\n", "")
+    )
+    assert next_command(repo, repo / "loom") == "/loom:loom-decide"

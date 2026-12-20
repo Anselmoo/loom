@@ -128,6 +128,10 @@ def next_command(repo: Path, root: Path) -> str:
         return "/loom:loom"
     claim = current_claim(repo, root)
     if claim:
+        from .waiting import bundles as waiting_bundles
+
+        if any(b["urgent"] for b in waiting_bundles(repo, root)):
+            return "/loom:loom-decide"  # the claimed bead waits on the owner: ask before closing
         record_file = root / "evidence" / claim["bead"] / "record.toml"
         if claim.get("mode") == "spike":
             return f"/loom:loom-claim {claim['bead']}   (turn the spike into a bead with a failing acceptance command)"

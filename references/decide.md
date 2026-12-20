@@ -12,7 +12,7 @@ A door is one-way when it is hard to undo, two-way when it is cheap to undo.
 ## The answers setting
 Read `answers =` in the `settings:` line of `loom.py status`; the stricter of /config and repo wins.
 - `ask` (default): every one-way or unknown door goes to the owner.
-- `suggest`: write the question page with your recommendation per question. Write no D-entry until the owner accepts it.
+- `suggest`: draft each answer as a `mode: provisional` D-entry with your recommendation, and write the question page. Nothing is confirmed until the owner accepts the entry's `decision-question` text.
 - `overnight`: answer each question yourself as `mode: provisional (agent)` with a reversal condition.
   For a one-way or unknown door, pick the most reversible option and flag it.
   Work on your own branch. Do not merge, push, release or delete, because the owner has not seen the answers.
