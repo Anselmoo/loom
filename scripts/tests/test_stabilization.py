@@ -102,3 +102,114 @@ def test_verifier_detects_same_status_content_change(repo: Path, tmp_path: Path)
     assert loom.main(["review-compare", str(snap)]) == 0
     file.write_text("second edit\n")
     assert loom.main(["review-compare", str(snap)]) == 2
+
+
+def test_check_ignores_generated_output_rewritten_with_the_evidence_commit(repo: Path) -> None:
+    """#8: a hook rewrites a generated file when the evidence folder is committed after seal."""
+    (repo / ".loom.toml").write_text('generated = ["docs/tree.txt"]\n')
+    generated = repo / "docs" / "tree.txt"
+    generated.write_text("before\n")
+    git(repo, "add", ".loom.toml", "docs/tree.txt")
+    git(repo, "commit", "-qm", "configure generated output")
+    assert loom.main(["open", "tl-b1n.1", "--run", "test -f src/feature.txt"]) == 0
+    (repo / "src" / "feature.txt").write_text("done\n")
+    assert loom.main(["close", "tl-b1n.1"]) == 0
+    git(repo, "add", "src/feature.txt")
+    git(repo, "commit", "-qm", "feature")
+    assert loom.main(["seal", "tl-b1n.1"]) == 0
+    generated.write_text("rewritten by the hook\n")
+    git(repo, "add", "loom/evidence", "docs/tree.txt")
+    git(repo, "commit", "-qm", "evidence")
+    assert loom.main(["check", "--base", "main"]) == 0
+
+
+def test_check_refuses_a_conflicted_store_instead_of_skipping(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """#10: the branch lookup must not turn a conflicted store into 'nothing to check'."""
+    store = repo / "loom" / "work" / "store.jsonl"
+    store.write_text('{"id":"tl-x"}\n<<<<<<< HEAD\n=======\n>>>>>>> other\n')
+    (repo / "src" / "feature.txt").write_text("done\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "feature")
+    assert loom.main(["check", "--base", "main"]) != 0
+    captured = capsys.readouterr()
+    assert "conflict markers at lines 2, 3, 4" in captured.err
+    assert "nothing to check" not in captured.out
+
+
+def test_brief_status_names_conflict_lines(repo: Path) -> None:
+    """#10: status --brief never fails a session start, but says where the markers are."""
+    from loomlib.status import brief_lines
+
+    (repo / "loom" / "work" / "store.jsonl").write_text("<<<<<<< HEAD\n=======\n>>>>>>> other\n")
+    assert any("lines 1, 2, 3" in line for line in brief_lines(repo, repo / "loom"))
+
+
+def test_review_compare_lists_paths_a_committing_writer_changed(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#11: another writer who commits leaves a clean tree; the report still names the path."""
+    from loomlib.review import tree_snapshot
+
+    snap = tmp_path.parent / "snapshot-head.json"
+    snap.write_text(json.dumps(tree_snapshot(repo)))
+    (repo / "src" / "base.txt").write_text("other writer\n")
+    git(repo, "commit", "-qam", "other writer")
+    capsys.readouterr()
+    assert loom.main(["review-compare", str(snap)]) == 2
+    out = capsys.readouterr().out
+    assert "another writer" in out and "src/base.txt" in out
+
+
+def test_check_still_counts_a_generated_glob_under_the_loom_root(repo: Path) -> None:
+    """#8: check uses close's rule: a loom-root path stays in scope even when a glob matches it."""
+    (repo / ".loom.toml").write_text('generated = ["loom/*"]\n')
+    git(repo, "add", ".loom.toml")
+    git(repo, "commit", "-qm", "configure generated output")
+    assert loom.main(["open", "tl-b1n.1", "--run", "test -f src/feature.txt"]) == 0
+    (repo / "src" / "feature.txt").write_text("done\n")
+    assert loom.main(["close", "tl-b1n.1"]) == 0
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "feature")
+    assert loom.main(["seal", "tl-b1n.1"]) == 0
+    decision = repo / "loom" / "decisions" / "D-001.md"
+    decision.write_text(decision.read_text() + "\nedited after seal\n")
+    git(repo, "commit", "-qam", "edit a decision")
+    assert loom.main(["check", "--base", "main"]) == 1
+
+
+def test_check_with_named_bead_refuses_a_conflicted_store(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """#10: `check --bead` skips the branch lookup; the store is still read first."""
+    (repo / "loom" / "work" / "store.jsonl").write_text("<<<<<<< HEAD\n=======\n>>>>>>> other\n")
+    (repo / "src" / "feature.txt").write_text("done\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "feature")
+    assert loom.main(["check", "--bead", "tl-b1n.1", "--base", "main"]) != 0
+    assert "conflict markers at lines 1, 2, 3" in capsys.readouterr().err
+
+
+def test_checkout_advice_needs_a_before_sha(repo: Path) -> None:
+    """#9: without [before] sha, `git show :<path>` would read the index; never advise it."""
+    from loomlib.evidence import checkout_restores_locks
+    from loomlib.locks import source_hashes
+
+    source = "def test_x():\n    assert True\n"
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_x.py").write_text(source)
+    git(repo, "add", "tests/test_x.py")  # the locked source sits in the index
+    record = {"before": {}, "locks": {"tests/test_x.py::test_x": source_hashes(source)["test_x"]}}
+    assert checkout_restores_locks(repo, record, "tests/test_x.py") is False
+
+
+def test_review_compare_says_when_committed_paths_are_unavailable(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#11: a snapshot commit that no longer exists is reported, not silently reduced to HEAD."""
+    from loomlib.review import tree_snapshot
+
+    before = tree_snapshot(repo)
+    before["head"] = "0" * 40
+    snap = tmp_path.parent / "snapshot-gone.json"
+    snap.write_text(json.dumps(before))
+    capsys.readouterr()
+    assert loom.main(["review-compare", str(snap)]) == 2
+    assert "committed paths unavailable" in capsys.readouterr().out

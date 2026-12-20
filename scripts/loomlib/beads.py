@@ -107,6 +107,11 @@ def _store_lines(root: Path) -> list[dict]:
     return read_jsonl(store_path(root))
 
 
+def store_items(root: Path) -> list[dict]:
+    """Every store line; raises LoomError naming the lines when the store has conflict markers."""
+    return _store_lines(root)
+
+
 def one_per_id(items: list[dict]) -> list[dict]:
     """One entry per bead id, in the order the ids first appear.
 
@@ -512,7 +517,12 @@ def claim_in_bd(repo: Path, bead: str) -> str:
 
 
 def bead_from_branch(repo: Path, root: Path, branch: str) -> str | None:
-    """The first id-shaped part of the branch name that resolves to a real bead."""
+    """The first id-shaped part of the branch name that resolves to a real bead.
+
+    A store with conflict markers raises here: the lookup below treats any LoomError as
+    "not this candidate", and a conflicted store must not read as "no known bead".
+    """
+    store_items(root)
     for match in re.finditer(r"(?<![a-z0-9])(?=" + BEAD_IN_BRANCH.pattern + ")", branch):
         found = BEAD_IN_BRANCH.match(branch, match.start())
         if found is None:

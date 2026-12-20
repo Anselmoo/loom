@@ -81,11 +81,25 @@ def function_hashes(repo: Path, path: str) -> dict[str, str]:
     Returns:
         dict[str, str]: name -> hex digest; empty when the file is missing or does not parse.
     """
-    file = repo / path
     try:
-        text = file.read_text(encoding="utf-8")
+        text = (repo / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    return source_hashes(text)
+
+
+def source_hashes(text: str) -> dict[str, str]:
+    """`function_hashes` for source text: what a file held at some commit hashes the same way.
+
+    Args:
+        text: the file's source.
+
+    Returns:
+        dict[str, str]: name -> hex digest; empty when the text does not parse.
+    """
+    try:
         tree = ast.parse(text)
-    except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
+    except (SyntaxError, ValueError):
         return {}
     lines = text.splitlines()
     sources: dict[str, list[str]] = {}

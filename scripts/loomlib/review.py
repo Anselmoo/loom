@@ -148,6 +148,12 @@ def cmd_snapshot_compare(args: argparse.Namespace, repo: Path, root: Path) -> in
     old, new = before.get("files", {}), after["files"]
     paths = sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
     if before.get("head") != after["head"]:
-        paths.insert(0, "HEAD")
+        # a writer who committed leaves a clean tree: name what the new commits changed
+        moved = _run(repo, "diff", "--name-only", "--no-renames", "-z", str(before.get("head")), after["head"])
+        if moved.returncode == 0:
+            committed = [p for p in moved.stdout.split("\0") if p]
+            paths = ["HEAD", *sorted(set(committed) - set(paths)), *paths]
+        else:  # the snapshot's commit is gone, e.g. after a rewrite: say so instead of guessing
+            paths = ["HEAD (committed paths unavailable: snapshot commit not found)", *paths]
     print("review interrupted: tree changed; another writer may be active: " + ", ".join(paths))
     return 2

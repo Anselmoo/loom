@@ -19,12 +19,12 @@ import tomllib
 from pathlib import Path
 
 from . import overrides
-from .beads import bead_from_branch, read_bead
+from .beads import bead_from_branch, read_bead, store_items
 from .common import LoomError, blob_of, current_branch, dump_toml, head, now, run_shell, sh
 from .config import default_base
 from .coordination import binding, verify_record
-from .locks import broken_locks, lock_problems, lock_tests, unlocked_functions
-from .scope import classify, store_item
+from .locks import broken_locks, lock_problems, lock_tests, source_hashes, unlocked_functions
+from .scope import classify, generated_outside, store_item
 
 SCHEMA = "evidence/2"
 READABLE_SCHEMAS = ("evidence/1", SCHEMA)  # past runs stay checkable
@@ -268,6 +268,36 @@ def override_lines(repo: Path, root: Path, record: dict) -> list[str]:
     ]
 
 
+def checkout_restores_locks(repo: Path, record: dict, path: str) -> bool:
+    """Whether `git checkout <before.sha> -- <path>` puts back every lock of `path`, and only that.
+
+    Claim locks the test functions the file held at `[before] sha`; `amend --why test-first`
+    may lock functions added later, which a whole-file checkout would delete. Close names the
+    byte-for-byte checkout only when it is safe; otherwise it keeps the per-function advice.
+
+    Args:
+        repo: the repository root.
+        record: the loaded record.toml, with `[before] sha` and `[locks]`.
+        path: the repo-relative test file holding a broken lock.
+
+    Returns:
+        bool: True when the checkout restores the locked state of the file.
+    """
+    sha = record.get("before", {}).get("sha", "")
+    if not sha:  # `git show :<path>` would read the index, not the claimed state
+        return False
+    old = subprocess.run(["git", "show", f"{sha}:{path}"], cwd=repo, capture_output=True, text=True, check=False)
+    then = source_hashes(old.stdout) if old.returncode == 0 else {}
+    locks = {
+        key.rsplit("::", 1)[1]: digest
+        for key, digest in record.get("locks", {}).items()
+        if key.rsplit("::", 1)[0] == path
+    }
+    # strict: every lock must be exactly what the file held at before.sha. A lock missing
+    # there (added by amend, or a file created after claim) would be deleted or not restored.
+    return bool(locks) and all(then.get(name) == digest for name, digest in locks.items())
+
+
 def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bool:
     """Print why close is refused by the test lock.
 
@@ -302,10 +332,11 @@ def refuse_unlocked_tests(repo: Path, root: Path, record: dict, bead: str) -> bo
         lines += [f"  {problem}" for problem in problems]
         for path in sorted({key.rsplit("::", 1)[0] for key, _ in broken_locks(repo, record)}):
             sibling = str(Path(path).with_name(Path(path).stem + "_extra.py"))
-            lines.append(
-                f"  restore the locked function(s) in {path} to their original source; "
-                f"put additional cases in {sibling} and lock them with amend while they fail"
-            )
+            if checkout_restores_locks(repo, record, path):
+                restore = f"restore {path} byte for byte: git checkout {record['before']['sha']} -- {shlex.quote(path)}"
+            else:
+                restore = f"restore the locked function(s) in {path} to their original source"
+            lines.append(f"  {restore}; put additional cases in {sibling} and lock them with amend while they fail")
         lines.append(f"  restore the locked tests, or park: /loom:loom-close park {bead} <reason>")
     print("\n".join(lines), file=sys.stderr)
     return True
@@ -576,7 +607,8 @@ def problems_of(record: dict, repo: Path, root: Path, require_verdict: bool) -> 
         found.append(f"neighbour failed (exit {after.get('neighbour_exit')})")
     folder = record_path(root, record["bead"]).parent.relative_to(repo).as_posix() + "/"
     later = sh(["git", "diff", "--name-only", after["sha"]], repo, check=False).splitlines()
-    stale = [p for p in later if p and not p.startswith(folder)]
+    generated = generated_outside(repo, root, record)  # outside the fingerprint, so not stale either
+    stale = [p for p in later if p and not p.startswith(folder) and not generated(p)]
     if stale:
         found.append(f"stale: {len(stale)} file(s) changed after close, e.g. {stale[0]}; close again")
     if require_verdict:
@@ -591,6 +623,7 @@ def problems_of(record: dict, repo: Path, root: Path, require_verdict: bool) -> 
 
 def cmd_check(args: argparse.Namespace, repo: Path, root: Path) -> int:
     binding(repo, root)
+    store_items(root)  # a conflicted store fails here, before any lookup can swallow it
     bead = args.bead
     if not bead:
         branch = os.environ.get("CI_COMMIT_REF_NAME") or os.environ.get("GITHUB_HEAD_REF")
