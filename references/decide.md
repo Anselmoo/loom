@@ -44,7 +44,11 @@ Write each D-entry from `${CLAUDE_PLUGIN_ROOT}/assets/templates/decision.md` in 
 Take the next free number. `${CLAUDE_PLUGIN_ROOT}/references/formats.md` lists every field and the links trace follows.
 - `answers:` and `parents:` name ids (`SC-n`, `Q-nn`, `REQ-..`, `D-NNN`), not section titles, because trace follows ids only.
 - `reason:` is evidence, measured or cited. Write "judgement" only together with its reason.
-- A D-entry fits on one screen. Put longer reasoning in a report in `<root>/reports/` and link it.
+- A D-entry fits on one screen. Put the research behind a question in `<root>/research/Q-NN.md` and name it in `- research:`.
+  Its `## Basis` holds the short derivation, sources and measured result; the review hash covers it.
+  Its `## Notes` holds dead ends, ideas and outside answers. Only add to it, because a rewrite loses the paths that were dropped.
+  It holds no finished code: code belongs in the bead, with its acceptance test.
+- Name where raw data and probe scripts live in `- data: <location> sha256:<hash>`.
 
 ## Critic
 Dispatch `decision-critic` only for one-way doors.

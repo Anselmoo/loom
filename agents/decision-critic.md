@@ -24,8 +24,8 @@ Reasoning read first decides what you look for, and you then find what it told y
 1. Read each D-entry of the cluster whole -> verify: you can quote its `door:`, `reason:` and `reversal condition:` lines
 2. List the confirmed entries it could contradict -> verify: `grep -ln '^- mode: confirmed' <root>/decisions/*.md`
 3. Open what `answers:` names: the Q in `<root>/BRIEF.md` or the REQ in `<root>/requirements/` -> verify: `grep -rn '<the id>' <root>/BRIEF.md <root>/requirements/` finds it
-4. Open the code or record each `reason:` cites, at the line it names -> verify: you can quote that line
-5. Only now read the author's reasoning. Treat each claim in it as one more line to check, not as a result.
+4. Open the code or record each `reason:` cites, and the `## Basis` of a `research:` file -> verify: you can quote the line
+5. Only now read the author's reasoning and the research `## Notes`. Treat each claim in them as one more line to check, not as a result.
 
 ## Object when the entry shows
 | condition | action |

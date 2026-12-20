@@ -39,6 +39,61 @@ def digest(block: str) -> str:
     return hashlib.sha256(body.encode()).hexdigest()
 
 
+CONTROLLED = (
+    "decision",
+    "answers",
+    "rejected alternatives",
+    "reason",
+    "door",
+    "reversal condition",
+    "parents",
+    "research",
+    "data",
+)
+FIELD = re.compile(r"^- ([a-z ]+):")
+BASIS = re.compile(r"^## Basis\s*$")
+V2 = "v2:"
+
+
+def field_lines(block: str, field: str) -> list[str]:
+    return [line.rstrip() for line in block.splitlines() if (m := FIELD.match(line)) and m[1] == field]
+
+
+def research_path(block: str) -> str | None:
+    """The repo-relative research file a D-entry names in `- research:`, if any."""
+    lines = field_lines(block, "research")
+    return lines[0].split(":", 1)[1].strip() or None if lines else None
+
+
+def basis(repo: Path, rel: str) -> str | None:
+    """The `## Basis` section of a research file: controlled text. None when the file or section is missing.
+
+    Everything after the next `## ` heading, `## Notes` included, is living text and not returned.
+    """
+    try:
+        lines = (repo / rel).read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    start = next((n for n, line in enumerate(lines) if BASIS.match(line)), None)
+    if start is None:
+        return None
+    end = next((n for n in range(start + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+    return "\n".join(lines[start + 1 : end]).strip()
+
+
+def controlled_digest(repo: Path, block: str) -> str:
+    """Hash what the decision rests on: its controlled fields and the research Basis.
+
+    A `- note:` line, other prose, the mode and the research Notes are living text and are left out,
+    so a typo fix or a new note never reopens a confirmation.
+    """
+    lines = [line for field in CONTROLLED for line in field_lines(block, field)]
+    rel = research_path(block)
+    if rel is not None:
+        lines.append(f"basis: {basis(repo, rel)}")
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
 def legacy_content(block: str) -> tuple[list[str], list[str]]:
     """Legacy records had no content hash; field ordering alone was not a new decision."""
     fields = [line for line in block.splitlines() if line.startswith("- ") and not REVIEW_HASH.match(line)]
@@ -79,12 +134,14 @@ def _legacy_changed(repo: Path, path: Path, d_id: str, block: str) -> bool:
 
 def review_open(repo: Path, path: Path, d_id: str, block: str) -> bool:
     marker = DIGEST.search(block)
-    if marker:
+    if marker and marker[1].startswith(V2):
+        return marker[1] != V2 + controlled_digest(repo, block)
+    if marker:  # a bare-hex hash from before v2 keeps its whole-entry meaning
         return marker[1] != digest(block)
     return _legacy_changed(repo, path, d_id, block)
 
 
-QUOTED = re.compile(r"^- (?:decision|door|reversal condition|review):")
+QUOTED = re.compile(r"^- (?:decision|door|reversal condition|review|research|data):")
 MISSING = {"door": "- door: (missing: counts as one-way)", "reversal condition": "- reversal condition: (missing)"}
 
 
@@ -101,9 +158,14 @@ def quoted_lines(block: str) -> list[str]:
     return lines
 
 
-def question_text(d_id: str, block: str) -> str:
-    """The confirmation question for one D-entry, built from the entry and nothing else."""
-    return "\n".join([f"Confirm {d_id} as written below?", *quoted_lines(block)]) + "\n"
+def question_text(d_id: str, block: str, repo: Path | None = None) -> str:
+    """The confirmation question for one D-entry, built from the entry and its research Basis only."""
+    lines = [f"Confirm {d_id} as written below?", *quoted_lines(block)]
+    rel = research_path(block)
+    if rel is not None and repo is not None:
+        found = basis(repo, rel)
+        lines += [f"Basis from {rel}:", *(found.splitlines() if found else ["(missing: no `## Basis` section)"])]
+    return "\n".join(lines) + "\n"
 
 
 def question_path(root: Path, d_id: str) -> Path:
@@ -130,7 +192,7 @@ def cmd_question(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if configuration(repo) is not None:
         raise LoomError("ask and confirm the decision in the coordination source repository, then sync")
     _, _, block = _entry(root, args.decision)
-    text = question_text(args.decision, block)
+    text = question_text(args.decision, block, repo)
     state_dir(root)
     path = question_path(root, args.decision)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,14 +201,14 @@ def cmd_question(args: argparse.Namespace, repo: Path, root: Path) -> int:
     return 0
 
 
-def _question_refusal(root: Path, d_id: str, block: str) -> str | None:
+def _question_refusal(repo: Path, root: Path, d_id: str, block: str) -> str | None:
     """Why confirm must refuse: no question was generated, or the entry changed since."""
     path = question_path(root, d_id)
     ask = f"run `loom.py decision-question {d_id}`, show its text to the owner unchanged, then confirm"
     if not path.is_file():
         return f"{d_id}: no confirmation question was generated; {ask}"
     shown = path.read_text(encoding="utf-8").splitlines()
-    current = question_text(d_id, block).splitlines()
+    current = question_text(d_id, block, repo).splitlines()
     if shown != current:
         new = [line for line in current if line not in shown]
         differs = new[0] if new else "the quoted lines were reordered or removed"
@@ -163,12 +225,12 @@ def cmd_confirm(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if not who or "\n" in who or "\r" in who or (owner and owner != who):
         raise LoomError("decision confirmation requires the configured owner's name")
     path, content, block = _entry(root, args.decision)
-    refusal = _question_refusal(root, args.decision, block)
+    refusal = _question_refusal(repo, root, args.decision, block)
     if refusal:
         raise LoomError(refusal)
     body = "\n".join(line for line in block.splitlines() if not (REVIEW_HASH.match(line) or MODE.match(line))).rstrip()
     body += f"\n- mode: confirmed ({who})"
-    updated = f"{body}\n- review hash: {digest(body)}"
+    updated = f"{body}\n- review hash: {V2}{controlled_digest(repo, body)}"
     if content.count(block) != 1:
         raise LoomError(f"{args.decision}: cannot locate the entry in {path.name} unchanged; nothing written")
     raw = path.read_bytes().decode("utf-8")

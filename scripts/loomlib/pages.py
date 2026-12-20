@@ -80,7 +80,7 @@ def question_items(g: Graph) -> list[dict]:
     return items
 
 
-def morning_items(g: Graph, root: Path) -> list[dict]:
+def morning_items(g: Graph, root: Path, repo: Path | None = None) -> list[dict]:
     """Cards for the agent's overnight answers; `exact` is the confirmation question of #18."""
     from .review import blocks as decision_blocks
     from .review import question_text
@@ -103,7 +103,7 @@ def morning_items(g: Graph, root: Path) -> list[dict]:
                 "risk": "h" if group == "one-way" else "l",
                 "plain": dec.get("decision", ""),
                 "change": f"keep the agent's answer to {', '.join(questions) or 'its question'}",
-                "exact": question_text(d_id, raw.get(d_id, "")),
+                "exact": question_text(d_id, raw.get(d_id, ""), repo),
                 "blocks": reqs + beads_on(g, reqs),
                 "related": related(g, reqs),
                 "recommend": "keep" if group == "one-way" else "take",
@@ -156,7 +156,7 @@ def cmd_questions(args: argparse.Namespace, repo: Path, root: Path) -> int:
 
 
 def cmd_morning(args: argparse.Namespace, repo: Path, root: Path) -> int:
-    items = morning_items(build(repo, root), root)
+    items = morning_items(build(repo, root), root, repo)
     path = write_page(
         root,
         "MORNING.html",

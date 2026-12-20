@@ -80,11 +80,11 @@ def items(repo: Path, root: Path, g: Graph) -> list[dict]:
         links, beads = _decision_links(g, d_id)
         block = raw.get(d_id, "")
         if dec.get("review status") == "open":
-            add("review-open", d_id, question_text(d_id, block), "confirm | change | defer", links, beads)
+            add("review-open", d_id, question_text(d_id, block, repo), "confirm | change | defer", links, beads)
         elif one_way(dec) and not confirmed(dec, owner):
-            add("unconfirmed-one-way", d_id, question_text(d_id, block), "confirm | change | defer", links, beads)
+            add("unconfirmed-one-way", d_id, question_text(d_id, block, repo), "confirm | change | defer", links, beads)
         elif dec.get("mode", "").strip().lower().startswith("provisional (agent)"):
-            add("agent-answer", d_id, question_text(d_id, block), "keep | change", links, beads)
+            add("agent-answer", d_id, question_text(d_id, block, repo), "keep | change", links, beads)
         for line in block.splitlines():
             match = OPEN_REVIEW.match(line)
             if match:
