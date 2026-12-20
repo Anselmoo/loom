@@ -160,14 +160,19 @@ def worktree_hint(repo: Path, root: Path, bead: str) -> list[str]:
     if here and here.get("bead") != bead:
         lines.append(f"loom: note: {branch} holds the claim for {here['bead']}; this claim replaces it.")
     others = []
+    git_dir = seal_path(repo, branch).parent
     for path in sorted((root / ".state" / "claims").glob("*.toml")):
-        if path == claim_path(root, branch):
-            continue
+        if path.name.casefold() == claim_path(root, branch).name.casefold():
+            continue  # this branch, in any letter case
+        seal = git_dir / f"{path.stem}.sha256"
         try:
-            other = tomllib.loads(path.read_text(encoding="utf-8")).get("bead")
+            data = path.read_bytes()
+            if not seal.is_file() or seal.read_text(encoding="utf-8").strip() != _digest(data):
+                continue  # not written by `loom.py claim`, or edited since: not a claim
+            other = tomllib.loads(data.decode("utf-8")).get("bead")
         except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError):
             continue
-        if other and other != bead:
+        if isinstance(other, str) and other and other != bead:
             others.append(other)
     if others:
         lines.append(f"loom: note: this checkout also holds the claim for {', '.join(sorted(set(others)))}.")

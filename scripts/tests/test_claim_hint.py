@@ -46,3 +46,16 @@ def test_claiming_the_same_bead_again_prints_no_hint(repo: Path, capsys: pytest.
 
 def test_first_claim_prints_no_hint(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "git worktree add" not in claim(capsys, "tl-b1n.1")
+
+
+@pytest.mark.parametrize(
+    "content", ['bead = "tl-old"\n', "bead = 123\n", "not toml ["], ids=["unsealed", "not-a-string", "broken"]
+)
+def test_an_unsealed_or_broken_claim_file_neither_hints_nor_crashes(
+    repo: Path, capsys: pytest.CaptureFixture[str], content: str
+) -> None:
+    """A claim file loom did not write (no seal) is not a claim: no hint, and claim still works."""
+    stray = repo / "loom" / ".state" / "claims" / "slice__old.toml"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_text(content)
+    assert "git worktree add" not in claim(capsys, "tl-b1n.1")
