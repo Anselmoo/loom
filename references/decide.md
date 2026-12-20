@@ -22,6 +22,7 @@ Read `answers =` in the `settings:` line of `loom.py status`; the stricter of /c
 1. Collect questions in rounds, not one by one. List each with a proposed default, then decide the round together.
 2. A two-way door that a test or measurement in the work settles gets `mode: provisional`, with that check.
 3. A one-way door, an unknown door, or a conflict with a confirmed entry goes to the owner.
+   Run the research skill first, so the proposal rests on a measured Basis, not a hypothesis.
    Give each a proposal and its reversal condition. The answer gets `mode: confirmed (<who>)`.
 4. A reversal condition is an event or command anyone can observe, such as "`tox -e py312` fails".
 5. A question that a confirmed entry already answers is not a question: cite the entry.
@@ -45,9 +46,15 @@ Take the next free number. `${CLAUDE_PLUGIN_ROOT}/references/formats.md` lists e
 - `answers:` and `parents:` name ids (`SC-n`, `Q-nn`, `REQ-..`, `D-NNN`), not section titles, because trace follows ids only.
 - `reason:` is evidence, measured or cited. Write "judgement" only together with its reason.
 - A D-entry fits on one screen. Put the research behind a question in `<root>/research/Q-NN.md` and name it as `- research: research/Q-NN.md`.
+  The research skill writes it in a fixed order, from what other tools do to a measured result.
   Its `## Basis` holds the short derivation, sources and measured result; the review hash covers it.
-  Its `## Notes` holds dead ends, ideas and outside answers. Only add to it, because a rewrite loses the paths that were dropped.
-  It holds no finished code: code belongs in the bead, with its acceptance test.
+  Its `## Notes` holds the skill's steps, sketches, ideas, dead ends and outside answers. Only add to it, because a rewrite loses the paths that were dropped.
+  Sketches and probe code belong in the Notes; only finished production code belongs in the bead, with its acceptance test.
+- A one-way or unknown door needs a research file whose Basis measured something.
+  `measured: not measured` keeps the question open, and so do an empty or missing `measured:` line and the template placeholder.
+  Then trace reports `research-unmeasured`, `decision-question` writes no question and the claim gate refuses, also for a confirmed entry.
+  When nothing can be measured (a name, a format, a licence), write `measured: none: <reason>`; the owner sees the reason in the question.
+  A two-way door needs no research file.
 - Name where raw data and probe scripts live in `- data: <location> sha256:<hash>`.
 
 ## Critic

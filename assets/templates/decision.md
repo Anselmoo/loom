@@ -6,7 +6,7 @@
 - door: one-way | two-way   (set by the owner; missing or unknown counts as one-way)
 - reversal condition: <observable event or command>
 - parents: <D ids or —>
-- research: research/Q-NN.md   (optional, relative to <root>: the research behind the question; its `## Basis` is hashed with the entry)
+- research: research/Q-NN.md   (required for a one-way or unknown door, optional for two-way; relative to <root>: written by the research skill; its `## Basis` is hashed with the entry and needs a `measured:` result)
 - data: <location> sha256:<hash>   (optional: where raw data and probe scripts live)
 - note: <anything>   (optional, any number: living text, never hashed)
 - review: <objection> -> <accepted|rejected|open>   (one line per decision-critic objection, with its check; one-way doors only)

@@ -96,6 +96,14 @@ Contents: [Commands](#commands) · [Agents](#agents) · [Example](#example)
 - hands off: /loom:loom-close.
 - serves: Enough.
 
+### skill: research
+- job: answer one open question in a fixed order, from what other tools do and a measurement of their defaults to a measured Basis.
+- decides alone: the probe design and the depth, full for a one-way door or a number users publish.
+- asks the owner: nothing; the D-entry that rests on the research goes to the owner in /loom:loom-decide.
+- refuses: a `measured:` line without a result, and a copied default the probe did not check.
+- hands off: the research file to /loom:loom-decide.
+- serves: Anti-drift, Enough.
+
 ### skill: debug
 - job: find the mechanism of a defect before any fix, with a filled repro kept in the bead note.
 - decides alone: the hypotheses and the cheapest discriminating check.
