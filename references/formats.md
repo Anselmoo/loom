@@ -10,7 +10,7 @@ Contents: [Ids](#ids) · [Evidence record additions in 0.2](#evidence-record-add
 | Brief | `<root>/BRIEF.md` | `/loom:loom`, brainstorm | `/loom:loom-decide`, trace | `assets/templates/BRIEF.md` | controlled: SC and Q lines; living: other prose |
 | Requirement | `<root>/requirements/<area>.md` | work-packages | work-packages, trace | `assets/templates/requirement.md` | controlled: acceptance clauses; living: statement prose (not hashed yet) |
 | Decision | `<root>/decisions/D-NNN.md` | `/loom:loom-decide` | trace, decision-critic, post-mortem | `assets/templates/decision.md` | controlled: decision fields; living: `note:` lines and prose |
-| Research | `<root>/research/Q-NN.md` | `/loom:loom-decide`, outside reviewers | decision-critic, `decision-question`, trace | `assets/templates/research.md` | controlled: `## Basis`; living: `## Notes` |
+| Research | `<root>/research/Q-NN.md` | skill `research`, `/loom:loom-decide`, outside reviewers | decision-critic, `decision-question`, trace | `assets/templates/research.md` | controlled: `## Basis`; living: `## Notes` |
 | Bead | tracker, export `<root>/work/beads.jsonl` | work-packages | claim, trace | `L bead new --acceptance ... --spec-id REQ-.. --paths ..` | living |
 | Evidence | `<root>/evidence/<bead>/record.toml` | `loom.py claim/open/amend/close/seal/park/verdict` | guard, `check`, trace, verifier | `assets/templates/record.toml` | controlled (written by `loom.py` only) |
 | Post-mortem | `<root>/postmortems/PM-NNN.md` | post-mortem | `pm check`, trace, harvest | `assets/templates/postmortem.md` | living |
@@ -129,6 +129,7 @@ Loose ends, each reported with the record and the one thing missing:
 | `pm-without-change` | a post-mortem whose `change:` is empty |
 | `dangling` | a REQ or D that points to an id that does not exist |
 | `research-missing` | a D `research:` file, relative to `<root>`, that is missing, outside `<root>`, or without exactly one `## Basis` |
+| `research-unmeasured` | a one-way or unknown-door D without a measured research file. Unmeasured: no `research:` line, or a `measured:` that is missing, empty, `not measured`, the placeholder or `none:` without a reason. Claim and `decision-question` refuse too |
 | `data-unpinned` | a D `data:` line without `sha256:<64 hex>` |
 
 An entry from before `mode:` existed has no mode line. With `owner` set in the repo's `[tool.loom]`,
@@ -159,5 +160,10 @@ The hash is taken over the `decision-question` text itself, so what is hashed is
 space before its colon, and an indented continuation line, count as part of the field. The upgrade is
 one-way: a loom version before v2 reads a `v2:` hash as changed, so upgrade every checkout together.
 Local recovery checkpoints live at `<root>/.state/checkpoints/` and are not evidence.
+
+Upgrade to the research gate: a one-way D-entry without a measured research file now blocks claims
+that depend on it, also when it was confirmed. Add `research/Q-NN.md` with a `measured:` result, or
+`measured: none: <reason>`. Adding the line changes the hashed text, so run `decision-question`
+and let the owner confirm again.
 
 When not to use: to run a question round; read `references/decide.md` and run /loom:loom-decide.

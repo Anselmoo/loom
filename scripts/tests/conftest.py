@@ -61,7 +61,13 @@ REQS = (
 )
 DECISION = (
     "## D-001 — 2026-12-12\n- decision: the first row is a header\n- answers: Q-01\n"
-    "- door: two-way\n- reversal condition: a file without a header\n- parents: —\n- mode: confirmed (t)\n"
+    "- door: two-way\n- reversal condition: a file without a header\n- parents: —\n"
+    "- research: research/Q-01.md\n- mode: confirmed (t)\n"
+)
+RESEARCH = (
+    "# Q-01 research\n\n## Basis\n- derivation: a CSV header names the columns\n"
+    "- measured: 40 of 40 sample files start with a header row (`python probe.py samples/`)\n\n"
+    "## Notes\n- 2026-12-12: first pass\n"
 )
 
 
@@ -72,6 +78,8 @@ def write_chain(root: Path) -> None:
     (root / "BRIEF.md").write_text(BRIEF)
     (root / "requirements" / "io.md").write_text(REQS)
     (root / "decisions" / "D-001.md").write_text(DECISION)
+    (root / "research").mkdir(parents=True, exist_ok=True)
+    (root / "research" / "Q-01.md").write_text(RESEARCH)  # measured, so a one-way D-001 passes the research gate
 
 
 @pytest.fixture

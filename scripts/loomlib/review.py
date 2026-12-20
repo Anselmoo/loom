@@ -76,6 +76,54 @@ def field_lines(block: str, field: str) -> list[str]:
     return [text for key, text in fields(block) if key == field]
 
 
+def one_way_door(door: str) -> bool:
+    """only `two-way` or `two-way (why)` is two-way; any other door, `two-way, unless ..` too, is one-way."""
+    return re.fullmatch(r"two-way(\s*\(.*\))?", door.strip().lower()) is None
+
+
+UNMEASURED = re.compile(r"^(not measured\b.*|<.*>.*)?$", re.IGNORECASE)
+NONE_REASON = re.compile(r"^none:\s*\S", re.IGNORECASE)
+
+
+def unmeasured(text: str) -> str | None:
+    """Why a research Basis is still a hypothesis, or None when every `measured:` line holds a result.
+
+    A result is any other text; `none: <reason>` stands for a question with nothing to measure,
+    and the reason is quoted to the owner. "not measured", an empty line, the template's
+    `<result>` placeholder, a bare `none:` and a Basis without any `measured:` line are hypotheses.
+    """
+    values = [line.split(":", 1)[1].strip() for line in field_lines(text, "measured")]
+    if not values:
+        return "its Basis has no `measured:` line"
+    for value in values:
+        first = value.splitlines()[0].strip() if value else ""
+        if first.lower().startswith("none:") and not NONE_REASON.match(first):
+            return "`measured: none:` gives no reason"
+        if UNMEASURED.match(first):
+            return f"`measured: {first}` is a hypothesis, not a result" if first else "a `measured:` line is empty"
+    return None
+
+
+def research_gap(root: Path, block: str, door: str) -> str | None:
+    """Why a one-way D-entry's research does not hold yet; None for a two-way door or when it holds.
+
+    A one-way or unknown door needs at least one research file, each with a single Basis whose
+    `measured:` lines hold results. A missing file or Basis is reported as `research-missing`
+    elsewhere, so it is skipped here.
+    """
+    if not one_way_door(door):
+        return None
+    paths = research_paths(block)
+    if not paths:
+        return "a one-way decision names no research file (`- research: research/Q-NN.md`)"
+    for rel in paths:
+        found = basis(root, rel)
+        why = unmeasured(found) if found is not None else None
+        if why:
+            return f"{rel}: {why}"
+    return None
+
+
 def research_paths(block: str) -> list[str]:
     """Every research file a D-entry names in a `- research:` line; each is quoted, hashed and checked."""
     return [text.splitlines()[0].split(":", 1)[1].strip() for text in field_lines(block, "research")]
@@ -219,6 +267,13 @@ def cmd_question(args: argparse.Namespace, repo: Path, root: Path) -> int:
     if configuration(repo) is not None:
         raise LoomError("ask and confirm the decision in the coordination source repository, then sync")
     _, _, block = _entry(root, args.decision)
+    door = next((text.split(":", 1)[1].strip() for key, text in fields(block) if key == "door"), "")
+    gap = research_gap(root, block, door)
+    if gap:
+        raise LoomError(
+            f"{args.decision} rests on a hypothesis ({gap}); measure it with the research skill, "
+            "or write `measured: none: <reason>`, before the owner is asked"
+        )
     text = question_text(args.decision, block, root)
     state_dir(root)
     path = question_path(root, args.decision)

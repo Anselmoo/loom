@@ -30,7 +30,7 @@ from .beads import all_beads, duplicate_ids
 from .config import settings
 from .evidence import after_passes
 from .pm import parse_pm
-from .review import basis, research_paths, review_open
+from .review import basis, research_gap, research_paths, review_open
 from .review import blocks as decision_blocks
 
 ID = re.compile(r"\b(SC-\d+|Q-\d+|REQ-[A-Z0-9]+-\d+|D-\d+|PM-\d+|F-\d+)\b")
@@ -110,6 +110,9 @@ def build(repo: Path, root: Path) -> Graph:
             if missing:
                 entry["research status"] = "missing"
                 entry["research"] = ", ".join(missing)
+            elif key in raw and (gap := research_gap(root, raw[key], entry.get("door", ""))):
+                entry["research status"] = "unmeasured"
+                entry["research gap"] = gap
         g.decisions.update(entries)
     for bead in all_beads(repo, root):
         if bead.get("id") and bead.get("issue_type") != "epic":
@@ -174,6 +177,8 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
     for d_id, dec in g.decisions.items():
         if dec.get("research status") == "missing":
             add("research-missing", d_id, f"{dec['research']} is missing or has no `## Basis` section")
+        if dec.get("research status") == "unmeasured":
+            add("research-unmeasured", d_id, f"{dec['research gap']}; the question stays open")
         if dec.get("data") and not PINNED.search(dec["data"]):
             add("data-unpinned", d_id, "`data:` names no `sha256:<64 hex>`, so the data cannot be checked")
 

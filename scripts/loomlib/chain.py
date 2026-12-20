@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import settings
+from .review import one_way_door
 from .trace import Graph, build, ids_in
 
 NONE_ACCEPTANCE = {"", "none", "n/a"}
@@ -48,7 +49,7 @@ WORD_END = r"(?=$|[\s,;(])"
 
 def one_way(dec: dict) -> bool:
     """only `two-way` or `two-way (why)` is two-way; any other door, `two-way, unless ..` too, is one-way."""
-    return re.fullmatch(r"two-way(\s*\(.*\))?", dec.get("door", "").strip().lower()) is None
+    return one_way_door(dec.get("door", ""))
 
 
 def confirmed(dec: dict, owner: str = "") -> bool:
@@ -72,6 +73,11 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str =
     if dec is None:
         verdict.gaps.append(f"{d_id} ({why}) does not exist: write it with /loom:loom-decide")
         return
+    if dec.get("research status") == "unmeasured":
+        verdict.gaps.append(  # before the confirmed check: an owner's yes does not turn a hypothesis into a result
+            f"{d_id} ({why}) rests on unmeasured research: {dec['research gap']}; "
+            "run the research skill, then /loom:loom-decide"
+        )  # no return: a missing confirmation is a second, separate gap
     if dec.get("review status") == "open":
         verdict.gaps.append(
             f"{d_id} ({why}) changed after confirmation; the owner runs decision-confirm {d_id} --by <name>"

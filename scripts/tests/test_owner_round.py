@@ -20,7 +20,8 @@ from conftest import BEADS, git, loom
 D002 = (
     "## D-002 — 2026-12-13\n- decision: the JSON keys are `rows` and `cols`, fixed from 1.0\n"
     "- answers: Q-02\n- door: one-way\n- reversal condition: a user script breaks on a renamed key\n"
-    "- parents: D-001\n- review: reversal is not observable in CI; check: grep -n reversal -> open\n"
+    "- parents: D-001\n- research: research/Q-01.md\n"
+    "- review: reversal is not observable in CI; check: grep -n reversal -> open\n"
     "- mode: provisional (agent)\n"
 )
 

@@ -10,11 +10,12 @@ Terms: a Q is an open question; a D-entry is one decision file; a one-way door i
 | `answers =` in the `settings:` line of `L status` reads `suggest` or `overnight` | follow references/decide.md; `overnight` ends with `L morning` |
 | the code or a confirmed D-entry with no open review already answers the question | drop it; cite that entry |
 | a confirmed D-entry has `decision-review-open` | show `L decision-question <D-id>` to the owner; ask for approval |
+| the door is one-way, unknown or missing and no research file with a `measured:` result exists | run the research skill (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.md`) first |
 | `answers =` reads `ask` and the door is one-way, unknown or missing | draft the proposal as `mode: provisional`, then ask it in the one round of step 5 |
 | the door is two-way and a test in the work settles it | decide it as `mode: provisional` with that test; no critic |
 | three or more options or criteria | fill `decision-table.md` or `options-matrix.md` from `${CLAUDE_PLUGIN_ROOT}/assets/templates/` |
 1. Collect everything that waits for the owner with `L waiting --json`. Add each REQ clause within `$ARGUMENTS` that no command decides yet -> verify: `L waiting` lists them
-2. Draft each answer as `<root>/decisions/D-NNN.md` from `${CLAUDE_PLUGIN_ROOT}/assets/templates/decision.md`, `mode: provisional`, with `parents:` set to the D ids it builds on -> verify: `L trace --json`
+2. Draft each answer as `<root>/decisions/D-NNN.md` from `${CLAUDE_PLUGIN_ROOT}/assets/templates/decision.md`, `mode: provisional`, with `parents:` set to the D ids it builds on. A one-way door also gets `research:` -> verify: `L trace --json` lists no `research-unmeasured`
 3. For one-way doors only, group the drafts and dispatch `decision-critic` once per cluster -> verify: `L clusters <D ids>`.
    Give the critic the D-entry paths and the confirmed entries they could contradict, and nothing of your own reasoning.
    It reads the files first; your reasons would decide what it looks for.
@@ -34,6 +35,7 @@ Terms: a Q is an open question; a D-entry is one decision file; a one-way door i
 | the critic reads the two-way doors too | a two-way door is cheap to undo and a test settles it, so review costs more than it saves |
 | a critic report helps the owner | no gate reads it; objections live in the D-entry |
 | ask once more to be safe | a confirmed entry already answers; cite it |
+| the owner can confirm now and we measure later | the owner then confirms a hypothesis; `decision-question` refuses until the Basis holds a result |
 | the critic needs my reasoning for context | it reads the entry and the code first; your reasoning is what it checks, not its input |
 
 | when | read |

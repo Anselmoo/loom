@@ -19,7 +19,7 @@ Contents: [Requirements](#requirements) · [The path](#the-path) · [How it prov
 | Step | Command | What it writes | What enforces it |
 |---|---|---|---|
 | 1. Frame | `/loom:loom` (skill `brainstorm`) | `BRIEF.md`: problem, SC-n, Q-nn | trace: Q without D |
-| 2. Decide | `/loom:loom-decide` (method `references/decide.md`, agent `decision-critic`) | `decisions/D-NNN.md` | trace: D cited by nothing, links to missing ids |
+| 2. Decide | skill `research`, then `/loom:loom-decide` (method `references/decide.md`, agent `decision-critic`) | `research/Q-NN.md`, `decisions/D-NNN.md` | trace: D cited by nothing, links to missing ids, one-way D on unmeasured research |
 | 3. Plan | skill `work-packages` | beads with `--acceptance` and `--spec-id REQ-..` | trace: REQ without bead, bead without REQ |
 | 4. Claim | `/loom:loom-claim <id>` | `evidence/<id>/record.toml` (failing before) and the branch claim | guard: no edit under watch without it |
 | 5. Build | skill `work-on-bead`, `loom.py amend` for criteria found mid-bead | code, tests | guard: stop reminds while the record is open |
@@ -131,7 +131,7 @@ The rules for a merge are in `commands/loom-close.md`; the limits of the guard a
 |---|---|
 | `commands/` | `loom` (front door), `loom-status`, `loom-decide`, `loom-trace`, `loom-claim`, `loom-close`, `loom-override` |
 | `agents/` | `verifier`, `decision-critic` (adversarial, read-only tools) |
-| `skills/` | `brainstorm`, `work-packages`, `work-on-bead`, `debug`, `post-mortem`, `harvest`: the method; commands run it |
+| `skills/` | `brainstorm`, `research`, `work-packages`, `work-on-bead`, `debug`, `post-mortem`, `harvest`: the method; commands run it |
 | `hooks/hooks.json` | SessionStart, UserPromptSubmit, PreToolUse (file tools, Bash), Stop → `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/loom.py guard <event>`; silent in repos that never opted in |
 | `scripts/loom.py` | CLI entry; code in `scripts/loomlib/`, tests in `scripts/tests/`; `scripts/make_art.py` rebuilds `assets/loom-art.svg` |
 | `assets/` | `report-template.html` (TRACE and flow views), `review-page.html` (questions, morning review), `loom.css`, `loom-art.svg`, `templates/`, `design/` (design handbook, reference pages, a11y audit, critique) |
@@ -176,6 +176,7 @@ and verification.
 - An owner-confirmed decision can carry a review hash. Show `loom.py decision-question D-NNN`
   to the owner unchanged; it quotes every field the review hash covers, `review:` lines included,
   and the research `## Basis`, so the owner confirms only text they saw.
+  For a one-way door it refuses while the Basis holds no `measured:` result (`research-unmeasured`).
   Run `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval; it refuses
   when no question was generated or the entry changed since.
 - `loom.py waiting` lists everything that waits for the owner as direct questions, bundled
