@@ -3,6 +3,10 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.7.0 (2026-12-20)
+
+- feat(trace): TRACE in the new standard, inside the shared page frame (#23)
+
 ## 0.6.0 (2026-12-20)
 
 - feat(research): research station and a gate on unmeasured one-way decisions (#22)
