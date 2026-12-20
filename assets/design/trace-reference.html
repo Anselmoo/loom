@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>loom trace (reference page)</title>
-<meta name="claude:search" content="Reference page for loom's TRACE.html: the needs-you list first, broken links grouped by missing target, a segmented state bar whose counts filter the table, the flow between stages, the lineage of one record or of all records, open-first lead times and a requirements table with a mini graph per row. Synthetic tally data at about 350 requirements and 1,000 lineage records.">
+<meta name="claude:search" content="Reference page for loom's TRACE.html: the needs-you list first, broken links grouped by missing target, a segmented state bar whose counts filter the table, the flow between stages, the lineage of one record or of all records, open-first lead times and a requirements table with a mini graph per row. Synthetic tally data at about 300 requirements and 900 lineage records.">
 <style>
 /* shared:begin (identical on every framed page) */
 :root{color-scheme:light dark;
@@ -305,41 +305,41 @@ const REC = new Map();
 const add = (id, kind, type, title, area, extra) => REC.set(id, Object.assign({id, kind, type, title, area, up: [], down: []}, extra));
 SC.forEach(([id, t]) => add(id, 0, 'goal', t, null, {day: 0}));
 const qByArea = {};
-for (let i = 1; i <= 30; i++) {
+for (let i = 1; i <= 24; i++) {
   const area = AREAS[(i - 1) % 7], list = Q_BASE[area], k = Math.floor((i - 1) / 7);
   add(`Q-${pad(i)}`, 0, 'question', list[k % list.length], area, {day: int(0, 20), sc: area === 'OUT' && i % 2 === 0 ? 'SC-2' : AREA_SC[area]});
   (qByArea[area] = qByArea[area] || []).push(`Q-${pad(i)}`);
 }
 const dByArea = {};
-for (let i = 1; i <= 320; i++) {
+for (let i = 1; i <= 270; i++) {
   const area = AREAS[(i - 1) % 7], base = REQ_BASE[area][int(0, 7)].replace(/^(a|an|the) /, '');
   const id = `D-${pad(i, 3)}`;
-  add(id, 1, 'decision', `${D_VERB[int(0, 7)]}: ${base}`, area, {day: Math.min(TODAY - 2, Math.floor(i * 66 / 320) + int(0, 4))});
+  add(id, 1, 'decision', `${D_VERB[int(0, 7)]}: ${base}`, area, {day: Math.min(TODAY - 2, Math.floor(i * 66 / 270) + int(0, 4))});
   if (rnd() < 0.45) REC.get(id).up.push(qByArea[area][int(0, qByArea[area].length - 1)]);
   (dByArea[area] = dByArea[area] || []).push(id);
 }
 const REQS = [];
-for (let n = 1; n <= 50; n++) for (const area of AREAS) {
+for (let n = 1; n <= 45; n++) for (const area of AREAS) {
   const id = `REQ-${area}-${pad(n)}`, title = REQ_BASE[area][(n - 1) % 8] + QUAL[Math.floor((n - 1) / 8) % QUAL.length];
-  const ds = dByArea[area], at = Math.min(ds.length - 1, Math.floor((n - 1) / 50 * ds.length) + int(0, 3));
+  const ds = dByArea[area], at = Math.min(ds.length - 1, Math.floor((n - 1) / 45 * ds.length) + int(0, 3));
   const sc = area === 'OUT' && n % 2 === 0 ? 'SC-2' : AREA_SC[area];
   const up = rnd() < 0.1 ? [sc] : [ds[at]].concat(rnd() < 0.35 ? [ds[Math.max(0, at - int(1, 4))]] : []);
-  add(id, 2, 'requirement', title, area, {up: [...new Set(up)], beads: [], deferred: false, sc, day: Math.floor((n - 1) * 66 / 50) + int(0, 4)});
+  add(id, 2, 'requirement', title, area, {up: [...new Set(up)], beads: [], deferred: false, sc, day: Math.floor((n - 1) * 66 / 45) + int(0, 4)});
   REQS.push(REC.get(id));
 }
 REQS.sort((a, b) => a.id.localeCompare(b.id, 'en', {numeric: true}));
-/* broken links: two ids that no record defines, 116 references between them */
+/* broken links: two ids that no record defines, each referenced by many records */
 const order = shuffle(REQS.slice());
-const toQ59 = order.slice(0, 35), toD330 = order.slice(35, 90), deferred = order.slice(90, 108), rest = order.slice(108);
-toQ59.forEach(r => r.up.push('Q-59'));
-toD330.forEach(r => r.up.push('D-330'));
+const toQ = order.slice(0, 32), toD = order.slice(32, 81), deferred = order.slice(81, 97), rest = order.slice(97);
+toQ.forEach(r => r.up.push('Q-31'));
+toD.forEach(r => r.up.push('D-284'));
 deferred.forEach(r => { r.deferred = true; });
-shuffle([...REC.values()].filter(x => x.kind === 1 && !x.up.length)).slice(0, 26).forEach(d => d.up.push('Q-59'));
-const newRefs = new Set(toD330.slice(0, 4).map(r => r.id));
+shuffle([...REC.values()].filter(x => x.kind === 1 && !x.up.length)).slice(0, 22).forEach(d => d.up.push('Q-31'));
+const newRefs = new Set(toD.slice(0, 4).map(r => r.id));
 /* work packages and evidence */
 const plan = new Map();
-rest.forEach((r, i) => plan.set(r.id, i < 125 ? 'done' : i < 170 ? 'progress' : 'none'));
-order.slice(0, 90).forEach((r, i) => plan.set(r.id, i % 2 ? 'progress' : 'none'));
+rest.forEach((r, i) => plan.set(r.id, i < 112 ? 'done' : i < 152 ? 'progress' : 'none'));
+order.slice(0, 81).forEach((r, i) => plan.set(r.id, i % 2 ? 'progress' : 'none'));
 const failingReq = rest.find(r => r.area === 'ENC');
 plan.set(failingReq.id, 'fail');
 const startOf = r => { const ds = r.up.filter(u => REC.has(u) && REC.get(u).kind === 1).map(u => REC.get(u).day); return ds.length ? Math.min(...ds) : r.day; };
@@ -356,7 +356,7 @@ for (const r of REQS) {
   else if (p === 'fail') addBead(r, 'fail', null);
 }
 const doneReqs = REQS.filter(r => plan.get(r.id) === 'done');
-while (beadNo < 310) { const r = doneReqs[int(0, doneReqs.length - 1)]; addBead(r, 'pass', Math.min(TODAY - 1, startOf(r) + int(1, 9))); }
+while (beadNo < 260) { const r = doneReqs[int(0, doneReqs.length - 1)]; addBead(r, 'pass', Math.min(TODAY - 1, startOf(r) + int(1, 9))); }
 for (const x of REC.values()) for (const u of x.up) if (REC.has(u)) REC.get(u).down.push(x.id);
 const MISSING = new Map();
 for (const x of REC.values()) for (const u of x.up) if (!REC.has(u)) (MISSING.get(u) || MISSING.set(u, []).get(u)).push(x.id);
@@ -494,6 +494,7 @@ const FLOW = [
     ({key: 'wp-' + e, word: w, cls: c, items: WPS.filter(b => b.ev === e).map(b => b.id), label: `Requirements with a ${w} work package`, test: r => r.beads.some(b => REC.get(b).ev === e)}))}];
 const FILTERS = {};
 FLOW.forEach(col => col.segs.forEach(s => { if (s.test) FILTERS[s.key] = {key: s.key, label: s.label, test: s.test}; }));
+const BY_MISSING = REQS.filter(r => r.up.some(u => !REC.has(u))).length;
 function renderFlow() {
   const W = 960, H = 340, top = 34, colX = [130, 390, 650, 900], colW = 14, gap = 6;
   const tot = FLOW.map(c => c.segs.reduce((n, s) => n + s.items.length, 0)), unit = (H - top - 12 - gap * 4) / Math.max(...tot);
@@ -537,8 +538,8 @@ function renderFlow() {
   $('sankey').innerHTML = bands + g;
   const cited = FLOW[1].segs[0].items.length;
   $('sankey-cap').textContent = `${cited} of ${DS.length} decisions are cited by a requirement; ${NOW.done} of ${REQS.length} requirements are done; ` +
-    `${FLOW[3].segs[0].items.length} of ${WPS.length} work packages pass. ${missingOf(0).length + missingOf(1).length} missing ids feed ${NOW.broken} broken requirements. The table below lists any block you pick.`;
-  $('flow-pick').innerHTML = `<option value="">Rows not done (default)</option>` + FLOW.flatMap(col => col.segs.filter(s => s.test && s.items.length).map(s => `<option value="${s.key}">${col.stage}: ${s.word} (${s.items.length})</option>`)).join('');
+    `${FLOW[3].segs[0].items.length} of ${WPS.length} work packages pass. ${plural(BY_MISSING, 'requirement points', 'requirements point')} to a missing id${NOW.broken > BY_MISSING ? `; ${NOW.broken - BY_MISSING} more ${NOW.broken - BY_MISSING === 1 ? 'is' : 'are'} broken by failing evidence` : ''}. The table below lists any block you pick.`;
+  $('flow-pick').innerHTML = `<option value="">Rows not done (default)</option>` + FLOW.flatMap(col => col.segs.filter(s => s.test && s.items.length).map(s => `<option value="${s.key}">${col.stage}: ${s.word} → ${plural(REQS.filter(s.test).length, 'requirement')}</option>`)).join('');
 }
 
 /* ---------- lineage: every record; hover previews a chain, select keeps it ---------- */
@@ -753,7 +754,7 @@ function renderMatrix() {
 /* ---------- friction log (tally story) ---------- */
 const FRICTION = [['2026-11-12', 'close', 'acceptance for tally-4 tried one input class only', 'give every acceptance command one unusual input', 'tally-6'],
   ['2026-11-30', 'claim', 'a work package without a requirement could be claimed', 'claim refuses a work package without spec_id', 'tally-131'],
-  ['2026-12-09', 'trace', 'TRACE.html took a minute to tab through at 350 requirements', 'TRACE groups ids behind one tab stop per list', '—']];
+  ['2026-12-09', 'close', 'the CRLF fixture was saved with LF endings and passed by accident', 'a check that fixtures keep their line endings', 'tally-212']];
 
 /* ---------- wiring ---------- */
 const say = m => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = m; }, 30); };

@@ -31,7 +31,7 @@ Type scale: `--fs-h1` clamp(30-44 px), `--fs-h2` 22, `--fs-h3` 17, `--fs-body` 1
   For each component it gives the anatomy, states, accessibility line, do/don't pair and a copyable snippet.
 - `assets/design/flow-reference.html`, `review-page-reference.html`:
   the approved look of the flow views and the question/review pages, with sample data.
-- `assets/design/trace-reference.html`: the approved TRACE page (accepted 2026-12-14),
+- `assets/design/trace-reference.html`: the TRACE reference page,
   with a synthetic tally project at scale.
 - `assets/design/metrics-reference.html`: the approved METRICS page and page frame (accepted 2026-12-14),
   with a synthetic tally run at scale.
@@ -77,8 +77,8 @@ One frame makes every report page read as one product. It lives once in `assets/
 It asks what needs a person now, where the requirements are, and how records move from goal to evidence.
 - One state per requirement, from one function (`trace.req_state`), feeds the bar, the counts, the table, the chains and the lead times.
   Broken comes first: a link to a missing id, or a bead whose evidence fails. Then deferred, done (every bead passes), in progress, waiting.
-- Under the H1, one line: "N things need you: 2 missing records (116 references), 1 failing evidence." Then the Needs-you cards:
-  - Broken links group by the missing id, most referenced first: "Q-59 is a question that does not exist, referenced by 61 records".
+- Under the H1, one line: "3 things need you: 2 missing records (103 references), 1 failing evidence." Then the Needs-you cards:
+  - Broken links group by the missing id, most referenced first: "Q-31 is a question that does not exist, referenced by 54 records".
     Five referrers show as chips; the rest fold under "Show the other n".
   - Failing evidence: the bead, its requirement and `/loom:loom-close <id>`.
   - Each row has its own Copy beside it. A card shows three rows, and the rest fold under one "Show n more" line.
@@ -91,7 +91,7 @@ It asks what needs a person now, where the requirements are, and how records mov
 - One chain per goal, the first missing link marked "next step here", or "broken here" when it holds a missing id or failing evidence.
   Every dot has a tooltip; a click on a dot opens that step's first record under "One record".
 - "How records flow from stage to stage": questions, decisions, requirements and beads, each split by state, with bands for the links between them.
-  Hover gives the counts ("118 of 241 decisions (cited by a requirement) → 104 of 124 requirements (done)"). Selecting a block filters the table.
+  Hover gives the counts ("111 of 213 decisions (cited by a requirement) → 106 of 111 requirements (done)"). Selecting a block filters the table.
   The keyboard route is the select "Show in the requirements table", so the figure has no tab stop.
   Each option says how many requirements it lists.
   The caption counts the requirements a missing id breaks apart from those broken by failing evidence.

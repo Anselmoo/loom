@@ -154,10 +154,10 @@ def test_evidence_loose_ends_split_failed_from_open_and_parked(repo: Path) -> No
     ("ident", "kind"),
     [
         ("SC-1", 0),
-        ("Q-59", 0),
+        ("Q-31", 0),
         ("PM-3", 0),
         ("F-2", 0),
-        ("D-330", 1),
+        ("D-284", 1),
         ("REQ-OUT-01", 2),
         ("tally-1", 3),
         ("tl-b1n.1", 3),

@@ -1,4 +1,4 @@
-"""TRACE.html in the accepted standard: the shared page frame and the TRACE reference page.
+"""TRACE.html in the shared page frame, checked against the reference page.
 
 The page is rendered from the synthetic tally project (tally_trace.py) at scale 1 (21
 requirements: the strip) and scale 10 (210: the segmented bar), so the tab-stop count can be
@@ -133,7 +133,10 @@ def test_frame_shared_block_matches_the_trace_reference_page_byte_for_byte() -> 
         return text[text.index("/* shared:begin") : text.index("/* shared:end */")]
 
     assert shared(frame) == shared(ref)
-    assert "prototype" not in ref.lower() and "owner" not in ref.lower()
+    assert "<title>loom trace (reference page)</title>" in ref
+    assert '<meta name="claude:search" content="Reference page for loom' in ref
+    assert '<span class="sample">reference · synthetic tally data at scale</span>' in ref
+    assert "owner" not in ref.lower()
     assert '<a href="metrics-reference.html">Metrics</a>' in ref
 
 
@@ -336,20 +339,20 @@ def test_table_shows_rows_not_done_first_and_hides_done_rows(repo: Path) -> None
     ("ups", "beads", "deferred", "edges"),
     [
         (["SC-1", "D-001"], ["tally-1"], False, [("SC-1", "linked"), ("D-001", "linked"), ("tally-1", "linked")]),
-        (["SC-1", "D-330"], [], False, [("D-330", "missing"), ("SC-1", "linked"), (None, "expected")]),
+        (["SC-1", "D-284"], [], False, [("D-284", "missing"), ("SC-1", "linked"), (None, "expected")]),
         (["SC-1"], [], True, [("SC-1", "linked"), (None, "expected")]),
         (["A-1", "A-2", "A-3", "A-4"], ["b-1", "b-2", "b-3", "b-4"], False, None),
         (
-            ["SC-1", "A-1", "A-2", "D-330"],
+            ["SC-1", "A-1", "A-2", "D-284"],
             ["b-1"],
             False,
-            [("D-330", "missing"), ("SC-1", "linked"), ("A-1", "linked"), ("b-1", "linked")],
+            [("D-284", "missing"), ("SC-1", "linked"), ("A-1", "linked"), ("b-1", "linked")],
         ),
         (
-            ["A-1", "D-404", "A-2", "A-3", "D-330"],
+            ["A-1", "D-404", "A-2", "A-3", "D-284"],
             [],
             False,
-            [("D-404", "missing"), ("D-330", "missing"), ("A-1", "linked"), (None, "expected")],
+            [("D-404", "missing"), ("D-284", "missing"), ("A-1", "linked"), (None, "expected")],
         ),
     ],
 )

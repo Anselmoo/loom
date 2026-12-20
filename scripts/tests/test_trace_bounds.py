@@ -1,4 +1,4 @@
-"""TRACE.html: the verifier's findings and every threshold of the page, tested on both sides.
+"""TRACE.html: clicks, captions and every threshold of the page, tested on both sides.
 
 Thresholds: the strip up to 60 requirements, three Needs-you rows, five referrers, fifteen open
 lead times, the slowest ten, a bar label above 12 % of the bar, amber lead times above 21 days,
@@ -33,9 +33,6 @@ def scaled(repo: Path, scale: int, **kw: int) -> tuple[str, dict]:
     return report.render_trace(repo.name, "loom", data, None, TODAY), data
 
 
-# C3 and C11: the bar and the chains answer a click, as the audit says
-
-
 def test_bar_segments_carry_their_state_and_the_click_filters_the_table(repo: Path) -> None:
     html, data = scaled(repo, 4)
     segs = re.findall(r'<span class="s-(\w+)" data-state="(\w+)" style="--n:\d+"', html)
@@ -58,9 +55,6 @@ def test_chain_dots_name_their_first_record_and_the_click_opens_it_in_one_record
         and "setView('one')" in branch.group(1)
         and "setChain(dot.dataset.pick, {scroll: true})" in branch.group(1)
     )
-
-
-# C5: the caption counts what a missing id breaks
 
 
 def test_flow_caption_counts_only_requirements_a_missing_id_breaks(repo: Path) -> None:
@@ -86,9 +80,6 @@ def test_flow_select_says_how_many_requirements_each_choice_lists(repo: Path) ->
     assert options["q-answered"].startswith("Questions: answered → ")
 
 
-# C8: no break hides in a mini graph, and the highlight shows
-
-
 def test_mini_graph_draws_missing_ids_first_and_counts_hidden_missing_ones() -> None:
     ups = ["SC-1", "D-901", "D-902", "D-903", "D-904"]
     svg = report.mini_svg("REQ-OUT-01", ups, [], False, {"SC-1": (0, "goal", "goal", [])})
@@ -110,7 +101,7 @@ def test_mini_graph_overflow_names_hidden_missing_ids_only_when_there_are_some(u
 
 def test_highlight_stroke_is_not_overridden_by_inline_styles() -> None:
     rec = {"SC-1": (0, "t", "goal", []), "tally-1": (3, "t", "pass", [])}
-    svg = report.mini_svg("REQ-OUT-01", ["SC-1", "D-330"], ["tally-1"], False, rec)
+    svg = report.mini_svg("REQ-OUT-01", ["SC-1", "D-284"], ["tally-1"], False, rec)
     for rect in re.findall(r"<rect [^>]*>", svg):
         style = re.search(r'style="([^"]*)"', rect)
         assert not style or "stroke" not in style.group(1), rect
@@ -127,9 +118,6 @@ def test_histogram_tooltip_is_singular_for_one_requirement() -> None:
     hist = report.lead_html([row], 0)["HIST"]
     assert 'data-tip="1 done requirement took 0 to 3 days"' in hist
     assert 'data-tip="0 done requirements took 4 to 7 days"' in hist
-
-
-# thresholds, each on both sides
 
 
 def rows(n: int, state: str = "done") -> list[dict]:
@@ -158,8 +146,8 @@ def test_three_rows_per_needs_card(n: int, fold: bool) -> None:
 @pytest.mark.parametrize(("n", "more"), [(5, False), (6, True)])
 def test_five_referrers_then_a_fold(n: int, more: bool) -> None:
     refs = [f"REQ-OUT-{i:02d}" for i in range(1, n + 1)]
-    html = report.target_row(EMPTY, "D-330", refs, 0, "")
-    assert ("and 1 more" in html) is more and ("Show the other 1 for D-330" in html) is more
+    html = report.target_row(EMPTY, "D-284", refs, 0, "")
+    assert ("and 1 more" in html) is more and ("Show the other 1 for D-284" in html) is more
     assert html.split('<div class="refs"')[1].split("</div>")[0].count("data-id=") == 1 + 5
 
 
@@ -227,3 +215,43 @@ def test_page_script_limits() -> None:
     assert re.search(r"\bPER_COL = 7\b", SCRIPT_JS) and "c.slice(0, PER_COL)" in SCRIPT_JS
     assert "t.length > 28 ? t.slice(0, 27) + '…' : t" in SCRIPT_JS
     assert re.search(r"\bLABEL_EVERY = 6\b", SCRIPT_JS) and "i % LABEL_EVERY === 0" in SCRIPT_JS
+
+
+def test_every_loose_end_kind_shows_on_the_page() -> None:
+    """Each kind trace reports is a Needs-you card, in progress (open evidence, waiting work) or a quiet line."""
+    cards = {"dangling", "evidence-not-passing", "decision-review-open"}
+    shown = cards | {"req-without-bead"} | set(report.QUIET)
+    kinds = set(re.findall(r'add\(\s*"([a-z-]+)"', (SCRIPT.parent / "loomlib" / "trace.py").read_text()))
+    assert kinds and kinds <= shown, kinds - shown
+    assert "decision-review-open" not in report.QUIET, "a claim refuses these decisions: it is a blocker"
+
+
+def review_data(ids: list[str]) -> dict:
+    ends = [{"kind": "decision-review-open", "id": d, "detail": "decision changed after confirmation"} for d in ids]
+    return {"states": dict.fromkeys(report.STATES, 0), "loose_ends": ends, "matrix": []}
+
+
+def test_a_decision_changed_after_confirmation_is_a_needs_you_card() -> None:
+    ix = report.Index({"records": [["D-004", 1, "Count CRLF as one line end", "cited", []]], "missing": {}})
+    line, cards = report.needs_html(ix, review_data(["D-004"]), None)
+    assert line == "<b>1 thing needs you:</b> 1 decision changed after confirmation."
+    card = re.search(r'<section class="need" aria-labelledby="g-review">(.*?)</section>', cards, re.S)
+    assert card and '<h3 id="g-review">1 decision changed after confirmation</h3>' in card.group(1)
+    assert 'data-id="D-004" tabindex="0"' in card.group(1)
+    assert 'data-copy="/loom:loom-decide" aria-label="Copy /loom:loom-decide"' in card.group(1)
+    assert "Also open" not in cards
+
+
+@pytest.mark.parametrize(("n", "fold"), [(3, False), (4, True)])
+def test_review_card_shows_three_rows_then_folds(n: int, fold: bool) -> None:
+    ids = [f"D-{i:03d}" for i in range(1, n + 1)]
+    _line, cards = report.needs_html(EMPTY, review_data(ids), None)
+    assert ("<summary>Show 1 more decisions changed after confirmation</summary>" in cards) is fold
+
+
+def test_review_items_get_new_since_marks() -> None:
+    data = review_data(["D-004", "D-005"])
+    assert report.need_keys(data) == ["review|D-004", "review|D-005"]
+    previous = {"generated": "2026-12-10T08:00:00Z", "states": {}, "needs": ["review|D-004"]}
+    _line, cards = report.needs_html(EMPTY, data, previous)
+    assert cards.count('<span class="new">new since 2026-12-10</span>') == 1

@@ -250,7 +250,7 @@ def _esc(text: object) -> str:
 
 
 def _count(n: int, one: str, many: str = "") -> str:
-    """`1 record`, `2 records`, `1,016 records`; `many` when the plural is not `one + s`."""
+    """`1 record`, `2 records`, `1,250 records`; `many` when the plural is not `one + s`."""
     return f"{n:,} {one if n == 1 else many or one + 's'}"
 
 
@@ -270,13 +270,15 @@ def stamp(at: str) -> str:
 
 
 def need_keys(data: dict) -> list[str]:
-    """One key per Needs-you item: `<missing id>|<referrer>` per broken link, `fail|<bead>` per failing record."""
+    """One key per Needs-you item: `<missing id>|<referrer>` per broken link, `fail|<bead>` per failing record,
+    `review|<decision>` per decision changed after confirmation."""
     keys = {f"{e['target']}|{e['id']}" for e in data["loose_ends"] if e["kind"] == "dangling" and "target" in e}
     keys |= {
         f"fail|{e['id']}"
         for e in data["loose_ends"]
         if e["kind"] == "evidence-not-passing" and e.get("state") == "failed"
     }
+    keys |= {f"review|{d}" for d in review_decisions(data)}
     return sorted(keys)
 
 
@@ -368,6 +370,21 @@ def failing_beads(data: dict) -> list[str]:
     return sorted({e["id"] for e in ends}, key=_natural)
 
 
+def review_decisions(data: dict) -> list[str]:
+    """Decisions whose text changed after the owner confirmed them; a claim refuses them until confirmed again."""
+    return sorted({e["id"] for e in data["loose_ends"] if e["kind"] == "decision-review-open"}, key=_natural)
+
+
+def review_row(ix: Index, decision: str, new: bool, since: str) -> str:
+    """One decision changed after confirmation: its chip, its plain text and the command to settle it."""
+    title = ix.rec[decision][1] if decision in ix.rec else ""
+    text = f"<b>{_esc(decision)}</b> changed after the owner confirmed it" + (f": {_esc(title)}" if title else "")
+    return (
+        f'<li class="row"><div class="what"><div>{text}{_new_mark(int(new), since)}</div>'
+        f'<div class="refs" data-rove>{ix.chip(decision, first=True)}</div></div>{copy_cmd("/loom:loom-decide")}</li>'
+    )
+
+
 def _new_mark(n: int, date: str) -> str:
     """The "new since <date>" mark, with the count when more than one item is new; empty for none."""
     return f'<span class="new">{f"{n} " if n > 1 else ""}new since {_esc(date)}</span>' if n else ""
@@ -433,13 +450,14 @@ def failing_row(ix: Index, bead: str, new: bool, since: str) -> str:
 
 def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
     """The "N things need you" line and the Needs-you cards: broken links by missing id, failing evidence,
-    then everything else folded under "Also open, not urgent".
+    decisions changed after confirmation, then everything else folded under "Also open, not urgent".
 
     Returns:
         tuple[str, str]: the inner HTML of the needs line and of the cards.
     """
     targets = list(ix.missing.items())
     failing = failing_beads(data)
+    reviews = review_decisions(data)
     before = set(previous["needs"]) if previous else None
     since = previous["generated"][:10] if previous else ""
 
@@ -452,7 +470,11 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
         parts.append(f"{_count(len(targets), 'missing record')} ({_count(ref_total, 'reference')})")
     if failing:
         parts.append(_count(len(failing), "failing evidence", "failing evidence records"))
-    n = len(targets) + len(failing)
+    if reviews:
+        parts.append(
+            _count(len(reviews), "decision changed after confirmation", "decisions changed after confirmation")
+        )
+    n = len(targets) + len(failing) + len(reviews)
     line = (
         f"<b>{_count(n, 'thing needs', 'things need')} you:</b> {', '.join(parts)}."
         if n
@@ -477,6 +499,16 @@ def needs_html(ix: Index, data: dict, previous: dict | None) -> tuple[str, str]:
             f"{_count(len(failing), 'failing evidence', 'failing evidence records')}</h3><p>A work package whose "
             "acceptance command no longer passes. Rerun close after the fix.</p></div></div>"
             f"{fold_rows(rows, 'rows-failing', 'failing evidence records')}</section>"
+        )
+    if reviews:
+        rows = [review_row(ix, d, fresh(f"review|{d}"), since) for d in reviews]
+        said = _count(len(reviews), "decision changed after confirmation", "decisions changed after confirmation")
+        cards += (
+            '<section class="need" aria-labelledby="g-review"><div class="need-head">'
+            f'<span class="n" aria-hidden="true">{len(reviews)}</span><div><h3 id="g-review">{said}</h3>'
+            "<p>A claim refuses work that rests on these decisions until the owner confirms the new text.</p>"
+            "</div></div>"
+            f"{fold_rows(rows, 'rows-review', 'decisions changed after confirmation')}</section>"
         )
     cards += quiet_html(data)
     return line, cards
