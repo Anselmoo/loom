@@ -26,7 +26,7 @@ next: /loom:loom-trace
 
 `python3 scripts/loom.py bead list --status in_progress`: (none)
 `python3 scripts/loom.py bead list --status open`: (none)
-`python3 scripts/loom.py bead list --label owner --status open`: (none)
+`python3 scripts/loom.py waiting`: `waiting for the owner: 0 item(s) in 0 bundle(s)`
 `python3 scripts/loom.py metrics`: `run    code 0 · tests 0 · prose 0 · records 0 (records 0.0 %)`
 
 `git merge-base HEAD main`: `4f2c9a1e`

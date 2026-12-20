@@ -70,7 +70,7 @@ A bead's `lines` count only its own files; the `run` line counts every change si
 
 Beads with no blocking edge form one group. `L bead dep` adds an edge and `L bead list --order dgraph` lists the order.
 In the example below, `tally-1` and `tally-3` are one group:
-- Each bead runs in its own git worktree on the branch `bead/<id>`.
+- Each bead runs in its own git worktree on the branch `bead/<id>`. When a checkout already holds another bead's claim, `L claim` prints a note with the `git worktree add .claude/worktrees/<id> -b bead/<id>` command; it never refuses, and loom does not create the worktree.
 - Each bead has its own test file, one test file per bead (`tests/test_tally_1.py`), so the branches do not collide.
 - Claim and close stay one per bead: each worktree holds its own claim, evidence record and verdict.
 - Merges go back one at a time: rebase the branch onto main, rerun the bead's acceptance, merge, then close the bead in main's store.
@@ -173,8 +173,14 @@ and verification.
 - When close refuses a changed locked test and every lock of that file matches the file at
   `[before] sha`, it names `git checkout <before.sha> -- <file>`; otherwise it asks to
   restore the locked functions, since a whole-file checkout would drop tests locked by amend.
-- An owner-confirmed decision can carry a review hash. Run
-  `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval of its final text.
+- An owner-confirmed decision can carry a review hash. Show `loom.py decision-question D-NNN`
+  to the owner unchanged; it quotes every field the review hash covers, `review:` lines included,
+  and the research `## Basis`, so the owner confirms only text they saw.
+  Run `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval; it refuses
+  when no question was generated or the entry changed since.
+- `loom.py waiting` lists everything that waits for the owner as direct questions, bundled
+  by shared D, Q, REQ or bead, with the beads an answer reaches (closed ones too). A bundle
+  that blocks the claimed bead is marked urgent. `L status` prints the list.
   Changed entries surface as `decision-review-open` and block claims that depend on them.
 - `loom.py checkpoint` writes a local checkpoint for the active claim. `loom.py resume`
   derives the next action from the current sealed claim, evidence and Git state, not a

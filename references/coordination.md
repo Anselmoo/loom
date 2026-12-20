@@ -73,7 +73,8 @@ A source checkout is read from committed Git blobs, never the working tree.
 The copy preserves existing loom trace and acceptance workflows. Direct edits to
 managed documents through the file hooks are refused in block mode; edit the
 source repository with normal Git review instead. For a content-bound confirmation,
-run `loom.py --root projects/tally decision-confirm D-001 --by <owner>` from the
+run `loom.py --root projects/tally decision-question D-001`, show it to the owner, then
+`loom.py --root projects/tally decision-confirm D-001 --by <owner>` from the
 source checkout with its owner configured; commit the result there. Update the product snapshot only
 when no local claim exists. Claim and evidence records store the same pin; changing
 it invalidates the continuation of an existing record. Keep its original product

@@ -15,6 +15,7 @@ A bead is one unit of work with an acceptance command. To claim it marks it your
 | its acceptance is a test under watch, not written yet | `L claim <id> --spike`, write the test, then `L claim <id>` again |
 | the mechanism is unknown | claim with `--spike` alone: edits allowed, watched commits blocked, no record |
 | a merge-train branch over several closed beads | pass `--beads a,b,c` |
+| claim prints `loom: note:` that this checkout holds another bead's claim | the claim stands; tell the user, and run the `git worktree add` it prints only if the user agrees |
 
 1. Read the bead's title, type and acceptance -> verify: `L bead show <id>` prints an acceptance with one backticked command
 2. Tell the person the plan in at most ten lines: what a user types today, where it breaks, and the smallest change. Add the files you expect to touch (`--predict`) and one behaviour to keep (`--neighbour`).

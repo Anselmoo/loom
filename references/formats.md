@@ -5,18 +5,29 @@ reads, so `loom.py` and `loom.py trace` link them without a model.
 
 Contents: [Ids](#ids) · [Evidence record additions in 0.2](#evidence-record-additions-in-02) · [Claim](#claim) · [Override](#override) · [Links that `loom.py trace` follows](#links-that-loompy-trace-follows) · [Example](#example)
 
-| Record | Place | Written by | Read by | Template |
-|---|---|---|---|---|
-| Brief | `<root>/BRIEF.md` | `/loom:loom`, brainstorm | `/loom:loom-decide`, trace | `assets/templates/BRIEF.md` |
-| Requirement | `<root>/requirements/<area>.md` | work-packages | work-packages, trace | `assets/templates/requirement.md` |
-| Decision | `<root>/decisions/D-NNN.md` | `/loom:loom-decide` | trace, decision-critic, post-mortem | `assets/templates/decision.md` |
-| Bead | tracker, export `<root>/work/beads.jsonl` | work-packages | claim, trace | `L bead new --acceptance ... --spec-id REQ-.. --paths ..` |
-| Evidence | `<root>/evidence/<bead>/record.toml` | `loom.py claim/open/amend/close/seal/park/verdict` | guard, `check`, trace, verifier | `assets/templates/record.toml` |
-| Post-mortem | `<root>/postmortems/PM-NNN.md` | post-mortem | `pm check`, trace, harvest | `assets/templates/postmortem.md` |
-| Lesson candidates | `<root>/lessons/candidates-<date>.md` | harvest | people | format in `references/harvest.md` |
-| Claim | `<root>/.state/claims/<branch>.toml` (git-ignored) | `loom.py claim`, `park`, `release` | guard, status | — |
-| Override | `<root>/overrides.toml` (committed) | `loom.py override` | guard, status | — |
-| Trace report | `<root>/reports/TRACE.html` | `loom.py trace --html` | people | `assets/report-template.html` |
+| Record | Place | Written by | Read by | Template | Kind |
+|---|---|---|---|---|---|
+| Brief | `<root>/BRIEF.md` | `/loom:loom`, brainstorm | `/loom:loom-decide`, trace | `assets/templates/BRIEF.md` | controlled: SC and Q lines; living: other prose |
+| Requirement | `<root>/requirements/<area>.md` | work-packages | work-packages, trace | `assets/templates/requirement.md` | controlled: acceptance clauses; living: statement prose (not hashed yet) |
+| Decision | `<root>/decisions/D-NNN.md` | `/loom:loom-decide` | trace, decision-critic, post-mortem | `assets/templates/decision.md` | controlled: decision fields; living: `note:` lines and prose |
+| Research | `<root>/research/Q-NN.md` | `/loom:loom-decide`, outside reviewers | decision-critic, `decision-question`, trace | `assets/templates/research.md` | controlled: `## Basis`; living: `## Notes` |
+| Bead | tracker, export `<root>/work/beads.jsonl` | work-packages | claim, trace | `L bead new --acceptance ... --spec-id REQ-.. --paths ..` | living |
+| Evidence | `<root>/evidence/<bead>/record.toml` | `loom.py claim/open/amend/close/seal/park/verdict` | guard, `check`, trace, verifier | `assets/templates/record.toml` | controlled (written by `loom.py` only) |
+| Post-mortem | `<root>/postmortems/PM-NNN.md` | post-mortem | `pm check`, trace, harvest | `assets/templates/postmortem.md` | living |
+| Lesson candidates | `<root>/lessons/candidates-<date>.md` | harvest | people | format in `references/harvest.md` | living |
+| Claim | `<root>/.state/claims/<branch>.toml` (git-ignored) | `loom.py claim`, `park`, `release` | guard, status | — | state |
+| Override | `<root>/overrides.toml` (committed) | `loom.py override` | guard, status | — | controlled (written by `loom.py` only) |
+| Trace report | `<root>/reports/TRACE.html` | `loom.py trace --html` | people | `assets/report-template.html` | generated |
+
+## Controlled and living text
+
+A **controlled** part is what work is judged against. It is versioned, and the parts the
+review hash covers are hashed: a change reopens the owner's confirmation. Agents rely on it
+and treat a change as a reopening, not as a correction to apply quietly.
+A **living** part changes by nature: notes, prose, logs, dead ends, outside reviewers' answers.
+Agents may read it for ideas. It is not an instruction and not evidence, and a change in it
+does not reopen anything. The Kind column above marks each record. `state` is local machine
+state; `generated` is rebuilt on demand.
 
 ## Ids
 
@@ -117,6 +128,8 @@ Loose ends, each reported with the record and the one thing missing:
 | `evidence-not-passing` | a record without a passing after state (open, parked or failed) |
 | `pm-without-change` | a post-mortem whose `change:` is empty |
 | `dangling` | a REQ or D that points to an id that does not exist |
+| `research-missing` | a D `research:` file, relative to `<root>`, that is missing, outside `<root>`, or without exactly one `## Basis` |
+| `data-unpinned` | a D `data:` line without `sha256:<64 hex>` |
 
 An entry from before `mode:` existed has no mode line. With `owner` set in the repo's `[tool.loom]`,
 `decided by: <owner>` or a `status:` clause `confirmed by <owner>` confirms it; see `references/decide.md`.
@@ -135,8 +148,16 @@ The owner answers Q-01 of the tally Brief, "Are the JSON key names a public inte
 
 ### Review and recovery (additive)
 
-A D-entry may carry `- review hash: <SHA-256>` from `decision-confirm`. Trace reports
-`decision-review-open` when reviewed text changes; claim refuses affected decisions.
+A D-entry may carry `- review hash: v2:<SHA-256>` from `decision-confirm`. It covers the
+controlled fields (`decision`, `answers`, `rejected alternatives`, `reason`, `door`,
+`reversal condition`, `parents`, `research`, `data`, every `review` line) and the `## Basis` of the
+research file. A `- research:` path is relative to `<root>`, so the hash holds under coordination.
+A `- note:` line, the mode and the research `## Notes` are left out. Trace reports
+`decision-review-open` when hashed text changes; claim refuses affected decisions.
+A bare `<SHA-256>` from before v2 covers the whole entry until the owner confirms again.
+The hash is taken over the `decision-question` text itself, so what is hashed is what was shown. A field name with a
+space before its colon, and an indented continuation line, count as part of the field. The upgrade is
+one-way: a loom version before v2 reads a `v2:` hash as changed, so upgrade every checkout together.
 Local recovery checkpoints live at `<root>/.state/checkpoints/` and are not evidence.
 
 When not to use: to run a question round; read `references/decide.md` and run /loom:loom-decide.

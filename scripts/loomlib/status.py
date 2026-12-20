@@ -110,10 +110,14 @@ def brief_lines(repo: Path, root: Path, days: int = 14) -> list[str]:
     lines += watch_matches_nothing(repo)
     try:
         from .trace import build
+        from .waiting import bundles, count_line
 
-        loose = build(repo, root).loose
-        if loose:
-            lines.append(f"loom: {len(loose)} loose end(s) in the chain -> {TRACE_HINT}")
+        g = build(repo, root)
+        if g.loose:
+            lines.append(f"loom: {len(g.loose)} loose end(s) in the chain -> {TRACE_HINT}")
+        waiting = bundles(repo, root, g)
+        if waiting:
+            lines.append(f"loom: {count_line(waiting)} -> loom.py waiting")
     except Exception as error:  # status must never fail a session start
         lines.append(f"loom: trace skipped ({type(error).__name__}: {error})")
     return lines
@@ -124,6 +128,10 @@ def next_command(repo: Path, root: Path) -> str:
         return "/loom:loom"
     claim = current_claim(repo, root)
     if claim:
+        from .waiting import bundles as waiting_bundles
+
+        if any(b["urgent"] for b in waiting_bundles(repo, root)):
+            return "/loom:loom-decide"  # the claimed bead waits on the owner: ask before closing
         record_file = root / "evidence" / claim["bead"] / "record.toml"
         if claim.get("mode") == "spike":
             return f"/loom:loom-claim {claim['bead']}   (turn the spike into a bead with a failing acceptance command)"
@@ -133,7 +141,9 @@ def next_command(repo: Path, root: Path) -> str:
 
     g = build(repo, root)
     kinds = {end["kind"] for end in g.loose}
-    if "question-unanswered" in kinds or "decision-review-open" in kinds:
+    from .waiting import bundles
+
+    if "question-unanswered" in kinds or "decision-review-open" in kinds or bundles(repo, root, g):
         return "/loom:loom-decide"
     if kinds:
         return TRACE_HINT
@@ -304,7 +314,8 @@ def cmd_status(args: argparse.Namespace, repo: Path, root: Path) -> int:
     try:
         from .trace import as_dict, build
 
-        data = as_dict(build(repo, root))
+        g = build(repo, root)
+        data = as_dict(g)
         areas: dict[str, list[str]] = {}
         for row in data["matrix"]:
             mark = "ok" if row["beads"] and not row["loose"] else ("deferred" if row["deferred"] else "LOOSE")
@@ -313,6 +324,11 @@ def cmd_status(args: argparse.Namespace, repo: Path, root: Path) -> int:
             print(f"area {area}: " + ", ".join(items))
         for end in data["loose_ends"]:
             print(f"LOOSE {end['kind']}: {end['id']}: {end['detail']}")
+        from .waiting import bundles, text_lines
+
+        waiting = bundles(repo, root, g)
+        if waiting:
+            print("\n".join(text_lines(waiting)))
     except Exception as error:
         print(f"trace skipped: {error}")
     print(f"next: {next_command(repo, root)}")

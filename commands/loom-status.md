@@ -5,7 +5,7 @@ Response template: `${CLAUDE_PLUGIN_ROOT}/assets/templates/responses/status-repo
 Edit no file under `<root>/`; this command reports. Terms: a bead is one unit of work; a loose end is a trace link with no target.
 Writes: nothing. `L trace --html` regenerates TRACE.html.
 
-1. Run `L status`, `L bead list --status in_progress`, `L bead list --status open`, `L bead list --label owner --status open` and `L metrics` -> verify: `L status` ends with a `next:` line
+1. Run `L status`, `L bead list --status in_progress`, `L bead list --status open`, `L waiting` and `L metrics` -> verify: `L status` ends with a `next:` line
 2. Show the `progress` and `streams` lines of `L status` first, as printed, then the `L metrics` lines: they say where the work went.
 3. **User can now**: one line on what a user of the product can do that was not possible before.
 4. **Drift**: write the `drift:` line of `L status` as the first table below says.
@@ -23,6 +23,7 @@ Writes: nothing. `L trace --html` regenerates TRACE.html.
 | status shows | do |
 |---|---|
 | five or more open owner questions | stop new work; `Next: /loom:loom-decide` |
+| `waiting for the owner:` with a bundle marked `(urgent)` | `Next: /loom:loom-decide`: the claimed bead waits on it |
 | a `next:` other than `/loom:loom-trace` | `Next:` is that command |
 | `next: /loom:loom-trace`, first `LOOSE` line `req-without-bead` | the `work-packages` skill creates the bead with `--spec-id <REQ>` |
 | first `LOOSE` line `question-unanswered` | `/loom:loom-decide` |

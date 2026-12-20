@@ -146,6 +146,41 @@ def mark_resumed(record: dict) -> None:
         record["resumed"] = {"at": now()}
 
 
+def worktree_hint(repo: Path, root: Path, bead: str) -> list[str]:
+    """A note, never a refusal, when this checkout already holds a claim for another bead.
+
+    Claim files live in the checkout's own `<root>/.state/claims/`, so each one was made here.
+    Two beads in one checkout share its files, and the verifier then sees the other bead's
+    edits as another writer. The note names the command that gives the new bead its own
+    worktree; creating it stays outside loom.
+    """
+    branch = current_branch(repo)
+    here = current_claim(repo, root)
+    lines = []
+    if here and here.get("bead") != bead:
+        lines.append(f"loom: note: {branch} holds the claim for {here['bead']}; this claim replaces it.")
+    others = []
+    git_dir = seal_path(repo, branch).parent
+    for path in sorted((root / ".state" / "claims").glob("*.toml")):
+        if path.name.casefold() == claim_path(root, branch).name.casefold():
+            continue  # this branch, in any letter case
+        seal = git_dir / f"{path.stem}.sha256"
+        try:
+            data = path.read_bytes()
+            if not seal.is_file() or seal.read_text(encoding="utf-8").strip() != _digest(data):
+                continue  # not written by `loom.py claim`, or edited since: not a claim
+            other = tomllib.loads(data.decode("utf-8")).get("bead")
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError):
+            continue
+        if isinstance(other, str) and other and other != bead:
+            others.append(other)
+    if others:
+        lines.append(f"loom: note: this checkout also holds the claim for {', '.join(sorted(set(others)))}.")
+    if lines:
+        lines.append(f"  to keep the beads apart: git worktree add .claude/worktrees/{bead} -b bead/{bead}")
+    return lines
+
+
 def cmd_claim(args: argparse.Namespace, repo: Path, root: Path) -> int:
     pin = binding(repo, root)
     bead = read_bead(repo, args.bead, root)
@@ -192,8 +227,11 @@ def cmd_claim(args: argparse.Namespace, repo: Path, root: Path) -> int:
     verify_record(repo, root, claim)
     if gate_note:
         claim["override"] = gate_note
+    hint = worktree_hint(repo, root, args.bead)  # before write_claim, which replaces this branch's claim
     write_claim(repo, root, claim)
     print(f"claimed {args.bead} ({mode}) on {claim['branch']}; {note}")
+    for line in hint:
+        print(line)
     if mode == "spike":
         print(
             "spike: edits under watch are allowed, commits of watched files are not. "

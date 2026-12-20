@@ -30,8 +30,8 @@ from .beads import all_beads, duplicate_ids
 from .config import settings
 from .evidence import after_passes
 from .pm import parse_pm
+from .review import basis, research_paths, review_open
 from .review import blocks as decision_blocks
-from .review import review_open
 
 ID = re.compile(r"\b(SC-\d+|Q-\d+|REQ-[A-Z0-9]+-\d+|D-\d+|PM-\d+|F-\d+)\b")
 FIELD = re.compile(r"^- ([a-z][a-z -]*):\s*(.*)$")
@@ -50,6 +50,9 @@ class Graph:
     friction: dict[str, dict] = field(default_factory=dict)
     duplicates: list[str] = field(default_factory=list)
     loose: list[dict] = field(default_factory=list)
+
+
+PINNED = re.compile(r"\bsha256:[0-9a-f]{64}\b")
 
 
 def ids_in(text: str) -> list[str]:
@@ -101,8 +104,12 @@ def build(repo: Path, root: Path) -> Graph:
 
         raw = decision_blocks(path.read_text(encoding="utf-8"))
         for key, entry in entries.items():
-            if confirmed(entry, settings(repo).owner) and key in raw and review_open(repo, path, key, raw[key]):
+            if confirmed(entry, settings(repo).owner) and key in raw and review_open(repo, root, path, key, raw[key]):
                 entry["review status"] = "open"
+            missing = [rel for rel in research_paths(raw.get(key, "")) if basis(root, rel) is None]
+            if missing:
+                entry["research status"] = "missing"
+                entry["research"] = ", ".join(missing)
         g.decisions.update(entries)
     for bead in all_beads(repo, root):
         if bead.get("id") and bead.get("issue_type") != "epic":
@@ -163,6 +170,12 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
                 d_id,
                 f"decision changed after confirmation; owner runs decision-confirm {d_id} --by <name>",
             )
+
+    for d_id, dec in g.decisions.items():
+        if dec.get("research status") == "missing":
+            add("research-missing", d_id, f"{dec['research']} is missing or has no `## Basis` section")
+        if dec.get("data") and not PINNED.search(dec["data"]):
+            add("data-unpinned", d_id, "`data:` names no `sha256:<64 hex>`, so the data cannot be checked")
 
     cited: set[str] = set()
     for req in g.reqs.values():

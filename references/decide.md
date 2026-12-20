@@ -12,7 +12,7 @@ A door is one-way when it is hard to undo, two-way when it is cheap to undo.
 ## The answers setting
 Read `answers =` in the `settings:` line of `loom.py status`; the stricter of /config and repo wins.
 - `ask` (default): every one-way or unknown door goes to the owner.
-- `suggest`: write the question page with your recommendation per question. Write no D-entry until the owner accepts it.
+- `suggest`: draft each answer as a `mode: provisional` D-entry with your recommendation, and write the question page. Nothing is confirmed until the owner accepts the entry's `decision-question` text.
 - `overnight`: answer each question yourself as `mode: provisional (agent)` with a reversal condition.
   For a one-way or unknown door, pick the most reversible option and flag it.
   Work on your own branch. Do not merge, push, release or delete, because the owner has not seen the answers.
@@ -44,7 +44,11 @@ Write each D-entry from `${CLAUDE_PLUGIN_ROOT}/assets/templates/decision.md` in 
 Take the next free number. `${CLAUDE_PLUGIN_ROOT}/references/formats.md` lists every field and the links trace follows.
 - `answers:` and `parents:` name ids (`SC-n`, `Q-nn`, `REQ-..`, `D-NNN`), not section titles, because trace follows ids only.
 - `reason:` is evidence, measured or cited. Write "judgement" only together with its reason.
-- A D-entry fits on one screen. Put longer reasoning in a report in `<root>/reports/` and link it.
+- A D-entry fits on one screen. Put the research behind a question in `<root>/research/Q-NN.md` and name it as `- research: research/Q-NN.md`.
+  Its `## Basis` holds the short derivation, sources and measured result; the review hash covers it.
+  Its `## Notes` holds dead ends, ideas and outside answers. Only add to it, because a rewrite loses the paths that were dropped.
+  It holds no finished code: code belongs in the bead, with its acceptance test.
+- Name where raw data and probe scripts live in `- data: <location> sha256:<hash>`.
 
 ## Critic
 Dispatch `decision-critic` only for one-way doors.
@@ -59,7 +63,7 @@ Dispatch `decision-critic` only for one-way doors.
 
 ## After the round
 - A criterion found while a bead is open goes into its evidence with `loom.py amend`.
-- A new question goes into the next round (`loom.py bead list --label owner`).
+- A new question goes into the next round: `loom.py waiting` lists it with everything else that waits for the owner.
 - Run `loom.py trace` (CI: `trace --strict`). Resolve or report every `question-unanswered`, `decision-uncited` and `dangling` entry.
 - Hand a REQ that needs the new D id in its `source:` to work-packages.
 - Run `loom.py questions --force`, which writes `<root>/reports/QUESTIONS.html`. Print its path last, as `open: <path>`.

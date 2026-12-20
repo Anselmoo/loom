@@ -13,7 +13,7 @@ Read the installed plugin directory that contains this skill. Its root is three 
 - Use `commands/loom-close.md` for close, review, commit and seal. For independent review, use a separate read-only agent only if the user's instructions allow delegation. Give it the shared `agents/verifier.md` (or `agents/decision-critic.md`) and the minimum evidence. Never send the builder's reasoning. If no independent review is possible, state that rather than inventing a verdict.
 - If a verifier reports INTERRUPTED, wait for the writer to stop and retry that round; do not spend another close.
 - Before a planned interruption, run `checkpoint`. On return, run `resume`. Never reset a claim, redo an acceptance, or seal based on a checkpoint alone.
-- If the owner approves a decision explicitly, bind the approval with `decision-confirm D-NNN --by <owner>` after the critic and objections. A changed confirmed decision needs a new approval.
+- Collect owner questions with `waiting --json` and ask them in one round; ask an `urgent` bundle alone. To confirm a decision, show the output of `decision-question D-NNN` unchanged, then, after explicit approval, run `decision-confirm D-NNN --by <owner>` after the critic and objections. A changed confirmed decision needs a new approval.
 - Shared station files contain Claude-specific syntax. Adapt tool names, user-question mechanisms and paths to Codex. Keep the process and evidence rules identical.
 - No access to external credentials is required. Do not request or read password-vault contents.
 

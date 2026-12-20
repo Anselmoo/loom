@@ -22,10 +22,11 @@ from .pages import cmd_clusters, cmd_morning, cmd_questions
 from .pm import cmd_pm_check, cmd_pm_new
 from .progress import cmd_statusline
 from .resume import cmd_checkpoint, cmd_resume
-from .review import cmd_confirm, cmd_snapshot, cmd_snapshot_compare
+from .review import cmd_confirm, cmd_question, cmd_snapshot, cmd_snapshot_compare
 from .setup import cmd_setup
 from .status import cmd_status
 from .trace import cmd_trace
+from .waiting import cmd_waiting
 
 USAGE = """\
     loom.py claim <bead> [--run CMD] [--neighbour CMD] [--predict P ...] [--spike] [--beads A,B]
@@ -234,6 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("resume", help="inspect the current bead and recovery checkpoint without running acceptance")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_resume)
+
+    p = sub.add_parser("waiting", help="everything waiting for the owner, as direct questions in bundles")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_waiting)
+
+    p = sub.add_parser("decision-question", help="the confirmation question, quoted from the D-entry itself")
+    p.add_argument("decision")
+    p.set_defaults(func=cmd_question)
 
     p = sub.add_parser("decision-confirm", help="bind owner confirmation to the current decision text")
     p.add_argument("decision")
