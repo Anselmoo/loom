@@ -20,6 +20,7 @@ Imports only common, config and locks, so metrics and evidence can both import i
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -93,6 +94,26 @@ def _named(repo: Path, record: dict) -> set[str]:
     return {path for command in record_commands(record) for path in named_files(repo, command)}
 
 
+def generated_outside(repo: Path, root: Path, record: dict) -> Callable[[str], bool]:
+    """The test close and `check` share: a configured generated output outside the bead's scope.
+
+    A path the acceptance or a criterion names, a predicted file and anything under the loom
+    root stay in scope even when a `generated` glob matches them.
+
+    Args:
+        repo: the repository root.
+        root: the loom root.
+        record: the loaded record.toml.
+
+    Returns:
+        Callable[[str], bool]: True for a repo-relative path close leaves out of the fingerprint.
+    """
+    cfg = settings(repo)
+    loom_prefix = root_prefix(repo, root)
+    named = _named(repo, record) | set(record.get("predicted_files", []))
+    return lambda path: cfg.is_generated(path) and path not in named and not under(path, loom_prefix)
+
+
 def classify(repo: Path, root: Path, record: dict, paths: list[str] | None) -> Scope:
     """Split the record's changed files into attributed, own and outside.
 
@@ -113,11 +134,12 @@ def classify(repo: Path, root: Path, record: dict, paths: list[str] | None) -> S
     watched = cfg.watched
     claimed = [*(paths or []), loom_prefix]
     named = _named(repo, record) | set(record.get("predicted_files", []))
+    generated = generated_outside(repo, root, record)
     found: dict[str, list[str]] = {"attributed": [], "own": [], "outside": []}
     for path in changed_files(repo, base):
         if path == export or path.startswith(evidence_prefix):
             found["own"].append(path)
-        elif cfg.is_generated(path) and path not in named and not under(path, loom_prefix):
+        elif generated(path):
             found["outside"].append(path)
         elif path in committed or path in named or watched(path) or any(under(path, p) for p in claimed):
             found["attributed"].append(path)

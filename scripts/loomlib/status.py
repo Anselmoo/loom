@@ -115,7 +115,7 @@ def brief_lines(repo: Path, root: Path, days: int = 14) -> list[str]:
         if loose:
             lines.append(f"loom: {len(loose)} loose end(s) in the chain -> {TRACE_HINT}")
     except Exception as error:  # status must never fail a session start
-        lines.append(f"loom: trace skipped ({type(error).__name__})")
+        lines.append(f"loom: trace skipped ({type(error).__name__}: {error})")
     return lines
 
 

@@ -216,3 +216,30 @@ def test_locked_test_acceptance_without_test_files_has_no_locks(repo: Path, mark
 def test_locked_test_keys_survive_a_toml_round_trip() -> None:
     data = {"bead": "x", "locks": {"scripts/tests/test_x.py::test_a": "0" * 64, "plain_key": "v"}}
     assert tomllib.loads(loom.dump_toml(data)) == data
+
+
+def test_locked_test_edited_names_the_byte_for_byte_restore(
+    repo: Path, shared: Path, marker: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#9: every lock of the file was taken at claim, so a whole-file checkout restores it."""
+    assert loom.main(["open", BEAD, "--run", acceptance(marker)]) == 0
+    sha = record(repo)["before"]["sha"]
+    shared.write_text(SHARED.replace("assert helper() == 1", "assert helper() == 1\n    assert helper() > 0"))
+    finish(repo)
+    err = refused(repo, marker, capsys)
+    assert f"git checkout {sha} -- {TESTS}" in err
+    assert "tests/test_feat_extra.py" in err
+
+
+def test_locked_test_edited_after_amend_never_suggests_a_destructive_checkout(
+    repo: Path, shared: Path, marker: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#9: a test locked by amend is not in before.sha; a whole-file checkout would delete it."""
+    assert loom.main(["open", BEAD, "--run", acceptance(marker)]) == 0
+    shared.write_text(SHARED + "\n\ndef test_added_later():\n    assert True\n")
+    assert loom.main(["amend", BEAD, "--run", acceptance(marker), "--why", "test-first"]) == 0
+    shared.write_text(shared.read_text().replace("assert helper() == 1", "assert True"))
+    finish(repo)
+    err = refused(repo, marker, capsys)
+    assert "git checkout" not in err or "test_added_later" in err
+    assert "restore" in err

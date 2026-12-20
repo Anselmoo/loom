@@ -163,10 +163,16 @@ and verification.
 - Configure `generated = ["docs/tree.txt"]` in the repo's loom settings for generated
   outputs. They go to `outside_files`, even if committed. Watched paths, named Python test inputs and predicted
   evidence inputs and files under the loom root remain covered. Do not use this for source
-  or other inputs that affect an acceptance command.
-- The store reader and commit guard reject merge conflict markers with line numbers.
+  or other inputs that affect an acceptance command. `check` does not count a generated
+  output that changed after close as stale.
+- The store reader, `check` and the commit guard reject merge conflict markers with line
+  numbers; `status --brief` names the lines but never fails a session start.
 - The verifier captures a read-only tree snapshot. An interrupted review gets no verdict,
-  does not consume a close, and is retried on a stable worktree.
+  does not consume a close, and is retried on a stable worktree. When the other writer
+  committed, the report names the paths the new commits changed.
+- When close refuses a changed locked test and every lock of that file matches the file at
+  `[before] sha`, it names `git checkout <before.sha> -- <file>`; otherwise it asks to
+  restore the locked functions, since a whole-file checkout would drop tests locked by amend.
 - An owner-confirmed decision can carry a review hash. Run
   `loom.py decision-confirm D-NNN --by <owner>` only after explicit approval of its final text.
   Changed entries surface as `decision-review-open` and block claims that depend on them.
