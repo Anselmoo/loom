@@ -70,7 +70,7 @@ A bead's `lines` count only its own files; the `run` line counts every change si
 
 Beads with no blocking edge form one group. `L bead dep` adds an edge and `L bead list --order dgraph` lists the order.
 In the example below, `tally-1` and `tally-3` are one group:
-- Each bead runs in its own git worktree on the branch `bead/<id>`.
+- Each bead runs in its own git worktree on the branch `bead/<id>`. When a checkout already holds another bead's claim, `L claim` prints a note with the `git worktree add .claude/worktrees/<id> -b bead/<id>` command; it never refuses, and loom does not create the worktree.
 - Each bead has its own test file, one test file per bead (`tests/test_tally_1.py`), so the branches do not collide.
 - Claim and close stay one per bead: each worktree holds its own claim, evidence record and verdict.
 - Merges go back one at a time: rebase the branch onto main, rerun the bead's acceptance, merge, then close the bead in main's store.
