@@ -3,6 +3,10 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.6.0 (2026-12-20)
+
+- feat(research): research station and a gate on unmeasured one-way decisions (#22)
+
 ## 0.5.0 (2026-12-20)
 
 - feat: owner round, loom-written confirmation questions, controlled text and a worktree hint (#21)

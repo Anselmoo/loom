@@ -1,6 +1,6 @@
 {
   "name": "loom",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Decide before you build: turns open questions into written decisions, then works one task at a time, each closed by a test that failed before and passes after. Hooks act only in repos with a .loom.toml; local only, no network calls.",
   "author": {
     "name": "Anselm Hahn"
