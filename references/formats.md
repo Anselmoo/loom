@@ -155,7 +155,7 @@ research file. A `- research:` path is relative to `<root>`, so the hash holds u
 A `- note:` line, the mode and the research `## Notes` are left out. Trace reports
 `decision-review-open` when hashed text changes; claim refuses affected decisions.
 A bare `<SHA-256>` from before v2 covers the whole entry until the owner confirms again.
-`decision-question` quotes every hashed field, so nothing hashed goes unseen. A field name with a
+The hash is taken over the `decision-question` text itself, so what is hashed is what was shown. A field name with a
 space before its colon, and an indented continuation line, count as part of the field. The upgrade is
 one-way: a loom version before v2 reads a `v2:` hash as changed, so upgrade every checkout together.
 Local recovery checkpoints live at `<root>/.state/checkpoints/` and are not evidence.

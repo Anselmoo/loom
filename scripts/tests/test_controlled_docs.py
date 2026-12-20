@@ -225,3 +225,48 @@ def test_a_changed_or_dropped_objection_reopens(repo: Path, change: tuple[str, s
     assert change[0] in text
     entry(repo).write_text(text.replace(change[0], change[1], 1))
     assert review_status(repo) == "open"
+
+
+# ---------------------------------------------------------------- fenced headings and the question hash
+
+
+def test_a_heading_inside_a_code_fence_does_not_end_the_basis(repo: Path) -> None:
+    from loomlib.review import basis
+
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    fenced = RESEARCH.replace("## Notes", "```\n## Example\n```\n- retain data for 7 days\n\n## Notes")
+    research(repo).write_text(fenced)
+    found = basis(repo / "loom", "research/Q-02.md")
+    assert found is not None and "retain data for 7 days" in found
+
+
+def test_every_research_file_is_hashed_and_checked(repo: Path) -> None:
+    confirmed_d002(repo)
+    second = repo / "loom" / "research" / "Q-03.md"
+    second.write_text(RESEARCH)
+    text = (
+        entry(repo)
+        .read_text()
+        .replace("- research: research/Q-02.md\n", "- research: research/Q-02.md\n- research: research/Q-03.md\n")
+    )
+    from loomlib.review import blocks, controlled_digest
+
+    block = blocks(text)["D-002"]
+    before = controlled_digest(repo / "loom", block)
+    second.write_text(RESEARCH.replace("0 renames", "9 renames"))
+    assert controlled_digest(repo / "loom", block) != before
+    second.unlink()
+    entry(repo).write_text(text)
+    assert build(repo, repo / "loom").decisions["D-002"].get("research status") == "missing"
+
+
+def test_the_hash_covers_exactly_the_question(repo: Path) -> None:
+    import hashlib
+
+    from loomlib.review import blocks, controlled_digest, question_text
+
+    research(repo).parent.mkdir(parents=True, exist_ok=True)
+    research(repo).write_text(RESEARCH)
+    block = blocks(D002)["D-002"]
+    shown = question_text("D-002", block, repo / "loom")
+    assert controlled_digest(repo / "loom", block) == hashlib.sha256(shown.encode()).hexdigest()

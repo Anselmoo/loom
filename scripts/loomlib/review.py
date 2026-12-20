@@ -54,6 +54,7 @@ CONTROLLED = (
 FIELD = re.compile(r"^- ([a-z][a-z -]*):")  # the same field names `trace.parse_blocks` reads, stripped
 HEADING = re.compile(r"^ {0,3}##(?:\s|$)")  # a level-two heading in CommonMark: up to three leading spaces
 BASIS = re.compile(r"^ {0,3}## Basis\s*$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 V2 = "v2:"
 
 
@@ -75,10 +76,9 @@ def field_lines(block: str, field: str) -> list[str]:
     return [text for key, text in fields(block) if key == field]
 
 
-def research_path(block: str) -> str | None:
-    """The research file a D-entry names in `- research:`, if any."""
-    lines = field_lines(block, "research")
-    return lines[0].splitlines()[0].split(":", 1)[1].strip() or None if lines else None
+def research_paths(block: str) -> list[str]:
+    """Every research file a D-entry names in a `- research:` line; each is quoted, hashed and checked."""
+    return [text.splitlines()[0].split(":", 1)[1].strip() for text in field_lines(block, "research")]
 
 
 def basis(root: Path, rel: str) -> str | None:
@@ -98,22 +98,27 @@ def basis(root: Path, rel: str) -> str | None:
     starts = [n for n, line in enumerate(lines) if BASIS.match(line)]
     if len(starts) != 1:
         return None
-    start = starts[0]
-    end = next((n for n in range(start + 1, len(lines)) if HEADING.match(lines[n])), len(lines))
-    return "\n".join(lines[start + 1 : end]).strip()
+    end, fence = len(lines), None
+    for n in range(starts[0] + 1, len(lines)):
+        marker = FENCE.match(lines[n])
+        if marker and (fence is None or marker[1][0] == fence[0] and len(marker[1]) >= len(fence)):
+            fence = None if fence else marker[1]  # a heading inside a code fence is not a heading
+        elif fence is None and HEADING.match(lines[n]):
+            end = n
+            break
+    return "\n".join(lines[starts[0] + 1 : end]).strip()
 
 
 def controlled_digest(root: Path, block: str) -> str:
-    """Hash what the decision rests on: its controlled fields and the research Basis.
+    """Hash exactly the confirmation question: the controlled fields and every research Basis.
 
+    Hashing the question itself keeps the hashed and the quoted text identical by construction.
     A `- note:` line, other prose, the mode and the research Notes are living text and are left out,
     so a typo fix or a new note never reopens a confirmation.
     """
-    lines = [text for field in CONTROLLED for text in field_lines(block, field)]
-    rel = research_path(block)
-    if rel is not None:
-        lines.append(f"basis: {basis(root, rel)}")
-    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+    heading = HEADER.match(block.splitlines()[0]) if block else None
+    shown = question_text(heading[1] if heading else "", block, root)
+    return hashlib.sha256(shown.encode()).hexdigest()
 
 
 def legacy_content(block: str) -> tuple[list[str], list[str]]:
@@ -182,10 +187,11 @@ def quoted_lines(block: str) -> list[str]:
 def question_text(d_id: str, block: str, root: Path | None = None) -> str:
     """The confirmation question for one D-entry, built from the entry and its research Basis only."""
     lines = [f"Confirm {d_id} as written below?", *quoted_lines(block)]
-    rel = research_path(block)
-    if rel is not None and root is not None:
+    if root is None:
+        return "\n".join(lines) + "\n"
+    for rel in research_paths(block):
         found = basis(root, rel)
-        lines += [f"Basis from {rel}:", *(found.splitlines() if found else ["(missing: no `## Basis` section)"])]
+        lines += [f"Basis from {rel}:", *(found.splitlines() if found else ["(missing: no single `## Basis` section)"])]
     return "\n".join(lines) + "\n"
 
 
