@@ -18,8 +18,17 @@ A person who can rewrite the history can also rewrite the order. Push each step,
 
 ## Before the first box
 - Install `age` (<https://age-encryption.org>). Loom calls it on this machine and sends nothing anywhere.
-- Pick a holder who does not do the blind run. The holder runs `age-keygen` and keeps the private key in a password manager.
+- Pick a holder, best a person who does not do the blind run. If the analyst holds the key, read the next section first. The holder runs `age-keygen` and keeps the private key in a password manager.
 - The holder gives you the public key, which starts with `age1`. A private key stays out of the chat and the repo, because either copy can open the box.
+
+## When the analyst holds the key
+The box still shows that nothing changed after packing and that the result came before the logged opening.
+It does not show that the analyst was blind: they could open a copy at any time, and no check would see it.
+- Name it in the record: `--holder "<who>, also the analyst"`. The text is fixed at packing, so a reader sees it later.
+- Let another person or a separate session choose and pack the answer, because an analyst who packed it knows it.
+- Write the rule so that it leaves no choice after the opening: a number, a tolerance and what counts as a miss.
+- Keep the key in a password manager and pipe it in with `--identity -`, so that opening is a deliberate step.
+- Report "self-held key, result fixed before the logged opening". Do not report it as an independent blind test.
 
 ## Steps
 1. Keep the readable answer outside the repo; pack refuses one inside it.
