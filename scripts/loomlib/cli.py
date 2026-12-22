@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .beads import cmd_bead
+from .box import cmd_box_check, cmd_box_open, cmd_box_pack
 from .claims import cmd_claim, cmd_release
 from .common import LoomError, repo_root
 from .config import loom_root
@@ -41,6 +42,9 @@ USAGE = """\
     loom.py check [--bead ID] [--base REF] [--paths src/] [--types bug,feature]
     loom.py trace [--json] [--html] [--strict] [--ignore-in-progress]
     loom.py override --who W --why Y (--expires ISO | --hours N) (--paths P ... | --branch B | --all)
+    loom.py box pack <id> --answer FILE --question Q --rule R --holder WHO --recipient age1...
+    loom.py box open <id> --result FILE --identity FILE|- --by WHO --why Y --out FILE
+    loom.py box check
     loom.py guard session-start|user-prompt-submit|pre-tool-use|stop   (hook JSON on stdin)
     loom.py pm new --trigger fix-on-fix --beads ID[,ID] [--observation TEXT]
     loom.py pm check
@@ -157,6 +161,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--branch")
     p.add_argument("--all", action="store_true")
     p.set_defaults(func=cmd_override)
+
+    box = sub.add_parser("box", help="blind boxes: an answer packed before the work, opened after the result")
+    box = box.add_subparsers(dest="action", required=True)
+    p = box.add_parser("pack", help="encrypt an answer for its holder and record its hash and rule")
+    p.add_argument("box")
+    p.add_argument("--answer", required=True, help="the readable answer, a file outside the repo")
+    p.add_argument("--question", required=True, help="what the blind run answers")
+    p.add_argument("--rule", required=True, help="when a result passes, fixed now")
+    p.add_argument("--holder", required=True, help="who keeps the private key")
+    p.add_argument("--recipient", required=True, help="the holder's public key (age1...)")
+    p.set_defaults(func=cmd_box_pack)
+    p = box.add_parser("open", help="decrypt a box once the result is committed, and log it")
+    p.add_argument("box")
+    p.add_argument("--result", required=True, help="the committed result file")
+    p.add_argument("--identity", required=True, help="the holder's key file, or - to read it from stdin")
+    p.add_argument("--by", required=True)
+    p.add_argument("--why", required=True)
+    p.add_argument("--out", required=True, help="where the readable answer goes; a file that does not exist yet")
+    p.set_defaults(func=cmd_box_open)
+    p = box.add_parser("check", help="CI gate: boxes unchanged, and every result committed before its opening")
+    p.set_defaults(func=cmd_box_check)
 
     p = sub.add_parser("guard", help="hook entry point; reads the hook JSON on stdin")
     p.add_argument("event", choices=("session-start", "user-prompt-submit", "pre-tool-use", "stop"))

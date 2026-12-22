@@ -9,6 +9,7 @@ Contents: [Requirements](#requirements) · [The path](#the-path) · [How it prov
 - Claude Code with plugin support (checked with 2.1.346).
 - `python3` 3.12 or newer on the `PATH` Claude Code starts with; standard library only.
 - macOS or Linux (Windows only through WSL), and `git`.
+- Optional: [age](https://age-encryption.org), only for blind boxes (`references/box.md`).
 - Optional: [beads](https://github.com/steveyegge/beads) (`bd`). Without it loom keeps tasks in `<root>/work/store.jsonl`.
 - A repo opts in with `.loom.toml`, a `[tool.loom]` table in `pyproject.toml`, or a `loom/` folder.
   Other keys: `root` (default `loom`), `answers` (`ask`, `suggest`, `overnight`), `base` (see `references/formats.md`), `[metrics]`.
@@ -46,6 +47,7 @@ Contents: [Requirements](#requirements) · [The path](#the-path) · [How it prov
   python3 <loom checkout>/scripts/loom.py check --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --paths src/ --types bug,feature
   python3 <loom checkout>/scripts/loom.py pm check
   python3 <loom checkout>/scripts/loom.py trace --strict
+  python3 <loom checkout>/scripts/loom.py box check   # only with blind boxes; needs the full history
   ```
 - **The plugin's own pipeline** is `tox` at the repo root (tox-uv supplies Python 3.12 to 3.15).
   It runs lint, type (ty), tests with coverage on py312..py315, mutation, plugin-validate and chain.
@@ -120,6 +122,7 @@ The rules for a merge are in `commands/loom-close.md`; the limits of the guard a
 | record | `<root>/evidence/<bead>/record.toml`: before, after, criteria, verdict |
 | park | stop work on a bead with a reason; the claim is released, the record kept |
 | seal | move a closed record's `after.sha` to the commit that holds exactly what close saw |
+| blind box | an encrypted answer, packed before the work and opened after the result is committed |
 | watch | path prefixes the guard protects |
 | loose end | a record nothing points to, or that points to something missing |
 | override | a logged, scoped, expiring exception to the guard |
@@ -135,6 +138,7 @@ The rules for a merge are in `commands/loom-close.md`; the limits of the guard a
 | `hooks/hooks.json` | SessionStart, UserPromptSubmit, PreToolUse (file tools, Bash), Stop → `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/loom.py guard <event>`; silent in repos that never opted in |
 | `scripts/loom.py` | CLI entry; code in `scripts/loomlib/`, tests in `scripts/tests/`; `scripts/make_art.py` rebuilds `assets/loom-art.svg` |
 | `assets/` | `report-template.html` (TRACE and flow views), `review-page.html` (questions, morning review), `loom.css`, `loom-art.svg`, `templates/`, `design/` (design handbook, reference pages, a11y audit, critique) |
+| `references/box.md` | blind boxes: what they show, the steps, the CI gate |
 | `references/formats.md` | every record format, its place, writer and reader, and the trace rules |
 | `references/DESIGN.md`, `references/PHILOSOPHY.md` | page design tokens and components; the Selvedge visual philosophy |
 

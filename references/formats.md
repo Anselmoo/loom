@@ -17,6 +17,7 @@ Contents: [Ids](#ids) · [Evidence record additions in 0.2](#evidence-record-add
 | Lesson candidates | `<root>/lessons/candidates-<date>.md` | harvest | people | format in `references/harvest.md` | living |
 | Claim | `<root>/.state/claims/<branch>.toml` (git-ignored) | `loom.py claim`, `park`, `release` | guard, status | — | state |
 | Override | `<root>/overrides.toml` (committed) | `loom.py override` | guard, status | — | controlled (written by `loom.py` only) |
+| Blind box | `<root>/boxes/<id>.age` and `<id>.toml` (committed) | `loom.py box pack`, `box open` | `loom.py box check` | format in `references/box.md` | controlled (written by `loom.py` only) |
 | Trace report | `<root>/reports/TRACE.html` | `loom.py trace --html` | people | `assets/report-template.html` in `assets/page-frame.html` | generated |
 | Trace counts | `<root>/reports/.trace-counts.json` | `loom.py trace --html` | the next `trace --html` | none (JSON: `generated`, `states`, `needs`) | generated |
 

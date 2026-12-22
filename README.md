@@ -77,6 +77,11 @@ Three tasks follow from D-001, and each one closes on its own test.
 Use a separate Git repository for shared decisions, requirements and lessons while
 keeping product evidence local. See [the coordination guide](references/coordination.md).
 
+## Blind boxes
+
+Pack an answer before the work, open it after the result is committed. Loom shows that
+the box, its rule and the result did not change afterwards; it cannot show that nobody looked. See [the blind box guide](references/box.md).
+
 ## More
 
 [references/manual.md](references/manual.md) covers proof, CI gate, parallel tasks, safety

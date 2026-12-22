@@ -51,6 +51,7 @@ and keep probe scripts under `<root>/research/probes/Q-NN/`.
 |---|---|
 | the Basis and Notes sections are unclear | `${CLAUDE_PLUGIN_ROOT}/assets/templates/research.md` |
 | the door or mode of the D-entry is unclear | `${CLAUDE_PLUGIN_ROOT}/references/decide.md` |
+| the owner knows the answer and wants a blind test | `${CLAUDE_PLUGIN_ROOT}/references/box.md` |
 | a probe needs edits to watched files | `${CLAUDE_PLUGIN_ROOT}/skills/debug/SKILL.md` |
 
 ## Files you write
