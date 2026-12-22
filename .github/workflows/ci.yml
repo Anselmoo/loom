@@ -1,7 +1,8 @@
 # loom's CI:
 # - pushes to main and pull requests: lint, types, tests on Python 3.12 to 3.15, plugin validation,
 #   and the chain gate run against the complete fixture chain in scripts/tests/fixtures
-# - nightly and on demand: `tox -e mutation`, every mutant of scripts/loomlib against the floor
+# - nightly and on demand: every mutant of scripts/loomlib, split over parallel jobs
+#   (`tox -e mutation-shard`), then the sum against the floor (`tox -e mutation-score`)
 # - pushes to main after tox: release-on-merge releases a merged pull request labelled release:*
 # - v* tags: the GitHub release of a tag pushed by hand
 name: ci
@@ -39,18 +40,41 @@ jobs:
       - name: tox (the full interpreter matrix runs here; locally `tox` runs py312 only)
         run: tox -e lint,type,py312,py313,py314,py315,plugin-validate,chain
 
-  mutation:
+  mutation-shard:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv tool install tox --with tox-uv
+      - name: judge every 8th mutant
+        run: tox -e mutation-shard -- --shard ${{ matrix.shard }}/8 --json "$PWD/mutation-${{ matrix.shard }}.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.shard }}
+          path: mutation-${{ matrix.shard }}.json
+
+  mutation:
+    needs: mutation-shard  # skipped when a shard failed or was cancelled: no score without all parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 2
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv tool install tox --with tox-uv
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutation-*
+          merge-multiple: true
       - name: mutation score against the floor
-        run: tox -e mutation
+        run: tox -e mutation-score -- mutation-*.json
 
   # Release on merge: for a push to main whose commit is a merged pull request labelled
   # release:patch, release:minor or release:major, release.py raises the version, adds a CHANGELOG

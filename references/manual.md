@@ -149,7 +149,7 @@ No third-party code: TRACE.html draws its graphs with its own script, so it work
 ```
 tox                          # lint, type, tests with coverage, plugin-validate, chain (fixture chain)
 tox -e py312 -- -k <name>    # one test env, a subset of tests
-tox -e mutation              # every mutant (nightly in CI); tox -e eval calls a model
+tox -e eval                  # calls a model; the mutation envs run nightly in CI
 ```
 
 The process rules a repo can adopt are in `assets/templates/STANDARD.md`.

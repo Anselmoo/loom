@@ -2,7 +2,7 @@
 """Shrink-only floors for coverage and mutation score.
 
     python ratchet.py coverage [pytest args]   # reads `coverage report --format=total`
-    python ratchet.py mutation <killed> <total> | <mutation_score.py --json file>
+    python ratchet.py mutation <killed> <total> | <mutation_score.py --json file of every shard>
     python ratchet.py floors                   # no floor lower than in HEAD or HEAD^
 
 The floors live in `ratchets.toml` at the repo root. A check fails when the measured value is
@@ -50,6 +50,18 @@ def below(name: str, measured: float, current: dict[str, float]) -> str | None:
     return None
 
 
+def missing_shards(shards: list[str]) -> str | None:
+    """A problem unless the results are shards 1/N to N/N, each once: a part alone proves no score."""
+    counts = {shard.partition("/")[2] for shard in shards}
+    if len(counts) != 1:
+        return f"mutation results of one run expected, got shards {', '.join(shards) or 'none'}"
+    count = int(counts.pop())
+    expected = [f"{i}/{count}" for i in range(1, count + 1)]
+    if sorted(shards) != sorted(expected):
+        return f"mutation results incomplete: got shards {', '.join(shards)} of {count}"
+    return None
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
@@ -68,9 +80,13 @@ def main(argv: list[str]) -> int:
         out = subprocess.run(["coverage", "report", "--format=total"], capture_output=True, text=True, check=True)
         measured = float(out.stdout.strip())
     elif kind == "mutation":
-        if len(rest) == 1:  # the --json file of mutation_score.py
-            result = json.loads(Path(rest[0]).read_text(encoding="utf-8"))
-            killed, total = int(result["killed"]), int(result["total"])
+        if not all(arg.isdigit() for arg in rest) or not rest:  # --json files of mutation_score.py
+            results = [json.loads(Path(name).read_text(encoding="utf-8")) for name in rest]
+            problem = missing_shards([result.get("shard", "1/1") for result in results])
+            if problem:
+                print(f"ratchet: {problem}", file=sys.stderr)
+                return 1
+            killed, total = (sum(int(result[key]) for result in results) for key in ("killed", "total"))
         else:
             killed, total = int(rest[0]), int(rest[1])
         measured = 100.0 * killed / total if total else 0.0

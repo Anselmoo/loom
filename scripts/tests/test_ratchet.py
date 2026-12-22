@@ -40,3 +40,15 @@ def test_ratchet_mutation_score_from_json(tmp_path, capsys) -> None:
     result = tmp_path / "mutation.json"
     result.write_text('{"killed": 7, "total": 10, "seconds": 1}')
     assert ratchet.main(["mutation", str(result)]) == 0
+
+
+def test_ratchet_adds_all_mutation_shards_and_refuses_a_missing_one(tmp_path, capsys) -> None:
+    names = []
+    for part, killed in ((1, 9), (2, 4)):
+        names.append(str(tmp_path / f"{part}.json"))
+        Path(names[-1]).write_text(f'{{"killed": {killed}, "total": 10, "shard": "{part}/2"}}')
+    assert ratchet.main(["mutation", *names]) == 0
+    assert "65.0 %" in capsys.readouterr().out
+    assert ratchet.main(["mutation", names[0]]) == 1
+    assert "incomplete" in capsys.readouterr().err
+    assert ratchet.main(["mutation"]) == 1
