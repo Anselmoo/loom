@@ -3,6 +3,12 @@
 Each release gets a new number in `.claude-plugin/plugin.json`; Claude Code only offers an
 update when that number changes.
 
+## 0.8.0 (2026-12-23)
+
+- feat(box): blind boxes. `loom.py box pack | open | check` encrypts an answer before the work, opens it after the result is committed, and checks in CI that nothing changed. Needs `age`. See `references/box.md`.
+- feat(decide): `- superseded by: D-NNN` on a replaced decision. A claim refuses the replaced decision and names the one in force, trace reports `decision-superseded`, and replacing a decision the owner confirmed needs the owner's confirmation. A `- note:` line still has no effect.
+- ci(mutation): the nightly mutation run is split over eight jobs and its floor is 75 percent.
+
 ## 0.7.0 (2026-12-20)
 
 - feat(trace): TRACE in the new standard, inside the shared page frame (#23)
