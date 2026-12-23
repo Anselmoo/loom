@@ -8,6 +8,7 @@ Loose ends (each one names the record and the one thing missing):
   sc-without-req        Brief SC that no REQ names in its `source:`
   req-without-bead      REQ with no bead whose spec_id is the REQ, and not deferred
   decision-uncited      D that no REQ source, D parents, bead or PM points to
+  decision-superseded   REQ whose source names a replaced D, or a replaced D that leads to no D in force
   question-unanswered   Q in the Brief that no D `answers`
   bead-without-req      bead of a watched type (bead_types) whose spec_id names no REQ
   evidence-not-passing  record without a passing after state
@@ -164,17 +165,45 @@ def decisions_for(g: Graph, req_id: str) -> list[str]:
     return sorted((cited | answering) & set(g.decisions))
 
 
+def superseded(dec: dict) -> bool:
+    """A D-entry whose `superseded by:` holds more than a dash is no longer in force."""
+    return dec.get("superseded by", "").strip() not in ("", "—", "-")
+
+
+def in_force(g: Graph, d_id: str) -> list[str]:
+    """The decisions that stand for `d_id` today: itself, or the ends of its `superseded by:` chain.
+
+    Returns:
+        list[str]: ids in first-seen order. An id that no file defines is kept, so the caller can
+        name it. Empty when the chain runs in a circle or a `superseded by:` names no D id.
+    """
+    ends: list[str] = []
+    seen: set[str] = set()
+    todo = [d_id]
+    while todo:
+        current = todo.pop(0)
+        if current in seen:
+            continue
+        seen.add(current)
+        dec = g.decisions.get(current, {})
+        if superseded(dec):
+            todo += [ref for ref in ids_in(dec["superseded by"]) if ref.startswith("D-")]
+        else:
+            ends.append(current)
+    return ends
+
+
 def known_ids(g: Graph) -> set[str]:
     """Every id a link may point to: success criteria, questions, requirements, decisions, post-mortems."""
     return set(g.sc) | set(g.questions) | set(g.reqs) | set(g.decisions) | set(g.pms)
 
 
 def links_of(g: Graph, record: str) -> list[str]:
-    """The ids a requirement (`source`, `depends-on`) or a decision (`answers`, `parents`) points to."""
+    """The ids a requirement (`source`, `depends-on`) or a decision (`answers`, `parents`, `superseded by`) names."""
     if record in g.reqs:
         block, names = g.reqs[record], ("source", "depends-on")
     else:
-        block, names = g.decisions.get(record, {}), ("answers", "parents")
+        block, names = g.decisions.get(record, {}), ("answers", "parents", "superseded by")
     return [ref for name in names for ref in ids_in(block.get(name, ""))]
 
 
@@ -299,7 +328,18 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
             if ref not in known:
                 add("dangling", req_id, f"points to {ref}, which does not exist", target=ref)
 
+    for req_id, req in g.reqs.items():
+        for ref in dict.fromkeys(ids_in(req.get("source", ""))):
+            ends = in_force(g, ref) if superseded(g.decisions.get(ref, {})) else []
+            if ends and not _deferred(req):
+                new = ", ".join(ends)
+                add("decision-superseded", req_id, f"`source:` names {ref}, superseded by {new}; cite {new} instead")
     for d_id, dec in g.decisions.items():
+        if superseded(dec) and not in_force(g, d_id):
+            add("decision-superseded", d_id, "`superseded by:` names no decision in force; name the D that replaces it")
+
+    standing = {d_id: dec for d_id, dec in g.decisions.items() if not superseded(dec)}  # a replaced D blocks nothing
+    for d_id, dec in standing.items():
         if dec.get("review status") == "open":
             add(
                 "decision-review-open",
@@ -307,7 +347,7 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
                 f"decision changed after confirmation; owner runs decision-confirm {d_id} --by <name>",
             )
 
-    for d_id, dec in g.decisions.items():
+    for d_id, dec in standing.items():
         if dec.get("research status") == "missing":
             add("research-missing", d_id, f"{dec['research']} is missing or has no `## Basis` section")
         if dec.get("research status") == "unmeasured":
@@ -324,10 +364,10 @@ def loose_ends(g: Graph, bead_types: tuple[str, ...]) -> list[dict]:
         cited.update(ids_in(" ".join(str(bead.get(k, "")) for k in ("spec_id", "description", "notes"))))
     for pm in g.pms.values():
         cited.update(ids_in(pm.get("decision at fault", "")))
-    for d_id, dec in g.decisions.items():
-        if d_id not in cited:
+    for d_id in g.decisions:
+        if d_id not in cited and d_id in standing:
             add("decision-uncited", d_id, "no REQ, decision, bead or post-mortem cites it")
-        for ref in ids_in(dec.get("answers", "")) + ids_in(dec.get("parents", "")):
+        for ref in links_of(g, d_id):
             if ref not in known:
                 add("dangling", d_id, f"points to {ref}, which does not exist", target=ref)
 

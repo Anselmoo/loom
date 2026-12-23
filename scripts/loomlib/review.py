@@ -15,6 +15,7 @@ from .coordination import configuration
 
 HEADER = re.compile(r"^#{2,3} (D-\d+)\b")
 REVIEW_HASH = re.compile(r"^- review hash:.*$")
+SUPERSEDED = re.compile(r"^- superseded by:.*$")  # a pointer, not decision text: adding it reopens nothing
 MODE = re.compile(r"^- mode:.*$")
 CONFIRM_FIELD = re.compile(r"^- (?:mode|decided by|status):.*$")
 DIGEST = re.compile(r"^- review hash:\s*(\S+)\s*$", re.MULTILINE)
@@ -34,8 +35,9 @@ def blocks(text: str) -> dict[str, str]:
 
 
 def digest(block: str) -> str:
-    """Hash all reviewed text, excluding the self-referential hash field."""
-    body = "\n".join(line for line in block.splitlines() if not REVIEW_HASH.match(line)).rstrip()
+    """Hash all reviewed text, excluding the self-referential hash field and the `superseded by:` pointer."""
+    kept = (line for line in block.splitlines() if not (REVIEW_HASH.match(line) or SUPERSEDED.match(line)))
+    body = "\n".join(kept).rstrip()
     return hashlib.sha256(body.encode()).hexdigest()
 
 
@@ -171,7 +173,8 @@ def controlled_digest(root: Path, block: str) -> str:
 
 def legacy_content(block: str) -> tuple[list[str], list[str]]:
     """Legacy records had no content hash; field ordering alone was not a new decision."""
-    fields = [line for line in block.splitlines() if line.startswith("- ") and not REVIEW_HASH.match(line)]
+    skipped = (REVIEW_HASH, SUPERSEDED)
+    fields = [x for x in block.splitlines() if x.startswith("- ") and not any(rule.match(x) for rule in skipped)]
     prose = [line for line in block.splitlines() if not line.startswith("- ")]
     return sorted(fields), prose
 

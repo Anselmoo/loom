@@ -28,6 +28,7 @@ Writes: nothing. `L trace --html` regenerates TRACE.html.
 | `next: /loom:loom-trace`, first `LOOSE` line `req-without-bead` | the `work-packages` skill creates the bead with `--spec-id <REQ>` |
 | first `LOOSE` line `question-unanswered` | `/loom:loom-decide` |
 | first `LOOSE` line `decision-uncited` | cite it in the REQ `source:` it settles |
+| first `LOOSE` line `decision-superseded` | cite the D it names in the REQ `source:`, or fix `superseded by:` |
 | first `LOOSE` line `bead-without-req` | `L bead update <id> --spec-id REQ-..` |
 | first `LOOSE` line `evidence-not-passing` | `/loom:loom-close <id>` or `/loom:loom-close park <id> <reason>` |
 | first `LOOSE` line `pm-without-change` | fill `change:` with a gate, test or STANDARD line |

@@ -205,6 +205,12 @@ QUIET = {
         "Cite each in a requirement, or drop it.",
         "/loom:loom-decide",
     ),
+    "decision-superseded": (
+        "link to a replaced decision",
+        "links to a replaced decision",
+        "Cite the decision in force, or name it in `superseded by:`.",
+        "/loom:loom-decide",
+    ),
     "question-unanswered": (
         "question without a decision",
         "questions without a decision",

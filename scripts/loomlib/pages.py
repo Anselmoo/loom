@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .chain import one_way
 from .common import now
-from .trace import Graph, build, ids_in
+from .trace import Graph, build, ids_in, superseded
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 GROUPS = [
@@ -90,7 +90,7 @@ def morning_items(g: Graph, root: Path) -> list[dict]:
         raw.update(decision_blocks(path.read_text(encoding="utf-8")))
     items = []
     for d_id, dec in sorted(g.decisions.items()):
-        if not dec.get("mode", "").strip().lower().startswith("provisional (agent)"):
+        if superseded(dec) or not dec.get("mode", "").strip().lower().startswith("provisional (agent)"):
             continue
         questions = ids_in(dec.get("answers", ""))
         reqs = sorted(set(reqs_citing(g, d_id)).union(*(reqs_citing(g, q) for q in questions)))

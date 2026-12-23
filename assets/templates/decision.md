@@ -10,4 +10,5 @@
 - data: <location> sha256:<hash>   (optional: where raw data and probe scripts live)
 - note: <anything>   (optional, any number: living text, never hashed)
 - review: <objection> -> <accepted|rejected|open>   (one line per decision-critic objection, with its check; one-way doors only)
+- superseded by: D-NNN   (only on a replaced entry: the D that replaces it; a claim then refuses this one and names the new one; never hashed)
 - mode: provisional | provisional (agent) | confirmed (<who>)   (provisional (agent): answered by the agent under `answers = overnight`; the claim gate treats it as provisional)

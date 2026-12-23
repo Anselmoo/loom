@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .config import settings
 from .review import one_way_door
-from .trace import Graph, build, ids_in
+from .trace import Graph, build, ids_in, in_force, superseded
 
 NONE_ACCEPTANCE = {"", "none", "n/a"}
 
@@ -73,6 +73,15 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str =
     if dec is None:
         verdict.gaps.append(f"{d_id} ({why}) does not exist: write it with /loom:loom-decide")
         return
+    if superseded(dec):
+        ends = ", ".join(in_force(g, d_id))
+        fix = (
+            f"is superseded by {ends}: name {ends} in the `source:` line instead, if the requirement still holds"
+            if ends
+            else "is superseded, but its `superseded by:` names no decision in force: name the D that replaces it"
+        )
+        verdict.gaps.append(f"{d_id} ({why}) {fix}")
+        return
     if dec.get("research status") == "unmeasured":
         verdict.gaps.append(  # before the confirmed check: an owner's yes does not turn a hypothesis into a result
             f"{d_id} ({why}) rests on unmeasured research: {dec['research gap']}; "
@@ -90,6 +99,13 @@ def check_decision(d_id: str, g: Graph, why: str, verdict: Verdict, owner: str =
         verdict.gaps.append(
             f"{d_id} ({why}) is {dec.get('mode') or 'without a mode'} but its door is {door}: "
             f"the owner confirms it (`mode: confirmed (<who>)`) in a /loom:loom-decide round"
+        )
+        return
+    overruled = [d for d, old in g.decisions.items() if d != d_id and confirmed(old, owner) and d_id in in_force(g, d)]
+    if overruled:
+        verdict.gaps.append(
+            f"{d_id} ({why}) replaces {', '.join(overruled)}, which the owner confirmed: "
+            f"the owner confirms {d_id} too in a /loom:loom-decide round"
         )
     else:
         verdict.notes.append(f"{d_id} ({why}) is provisional, two-way: claim allowed")
@@ -129,7 +145,7 @@ def gaps(repo: Path, root: Path, bead_id: str, bead: dict, g: Graph | None = Non
                     beside = [r for r in refs if r.startswith("D-") and r in g.decisions]
                     hint = f"add `answers: {ref}` to {beside[0]} if it answers it, or " if beside else ""
                     verdict.gaps.append(f"{ref} (source of {req}) has no decision: {hint}/loom:loom-decide")
-                for d_id in answering:
+                for d_id in dict.fromkeys(end for d in answering for end in in_force(g, d) or [d]):
                     check_decision(d_id, g, f"answers {ref}", verdict, owner)
             elif ref.startswith("D-"):
                 check_decision(ref, g, f"source of {req}", verdict, owner)

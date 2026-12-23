@@ -26,7 +26,7 @@ from .chain import confirmed, one_way
 from .config import settings
 from .review import blocks as decision_blocks
 from .review import question_text
-from .trace import Graph, build, ids_in
+from .trace import Graph, build, ids_in, superseded
 
 # objections first: settling one changes a quoted `review:` line, so the confirmation question comes after
 KIND_ORDER = ("question-one-way", "objection-open", "review-open", "unconfirmed-one-way", "agent-answer", "owner-bead")
@@ -77,6 +77,8 @@ def items(repo: Path, root: Path, g: Graph) -> list[dict]:
         )
 
     for d_id, dec in sorted(g.decisions.items()):
+        if superseded(dec):
+            continue  # the owner is asked about the decision in force, not the replaced one
         links, beads = _decision_links(g, d_id)
         block = raw.get(d_id, "")
         if dec.get("review status") == "open":

@@ -72,6 +72,8 @@ Dispatch `decision-critic` only for one-way doors.
 - A criterion found while a bead is open goes into its evidence with `loom.py amend`.
 - A new question goes into the next round: `loom.py waiting` lists it with everything else that waits for the owner.
 - Run `loom.py trace` (CI: `trace --strict`). Resolve or report every `question-unanswered`, `decision-uncited` and `dangling` entry.
+- A new D-entry that replaces an older one: keep the older file and add `- superseded by: D-NNN` to it.
+  The claim gate then refuses the older one and names the new one. A `- note:` line does not do this.
 - Hand a REQ that needs the new D id in its `source:` to work-packages.
 - Run `loom.py questions --force`, which writes `<root>/reports/QUESTIONS.html`. Print its path last, as `open: <path>`.
 

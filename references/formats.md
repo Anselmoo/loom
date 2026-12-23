@@ -116,7 +116,7 @@ created = "<ISO time>"
 
 ## Links that `loom.py trace` follows
 
-Brief `SC-n` / `Q-nn` → REQ `source:` → D `answers:` / `parents:` → bead `spec_id`
+Brief `SC-n` / `Q-nn` → REQ `source:` → D `answers:` / `parents:` / `superseded by:` → bead `spec_id`
 → evidence `bead` → PM `beads:` / `decision at fault:`.
 
 Loose ends, each reported with the record and the one thing missing:
@@ -125,6 +125,7 @@ Loose ends, each reported with the record and the one thing missing:
 |---|---|
 | `req-without-bead` | no bead has the REQ as `spec_id`, and the REQ is not deferred |
 | `decision-uncited` | no REQ `source:`, D `parents:`, bead (`spec_id`, description, notes) or PM `decision at fault:` names the D |
+| `decision-superseded` | a REQ `source:` names a D whose `superseded by:` names another, or a replaced D leads to no D in force. Claim refuses both |
 | `question-unanswered` | no D `answers:` names a Q of the Brief |
 | `bead-without-req` | a bead of a type in `bead_types` whose `spec_id` names no existing REQ (epics excluded) |
 | `evidence-not-passing` | a record without a passing after state (open, parked or failed) |
@@ -163,7 +164,7 @@ A D-entry may carry `- review hash: v2:<SHA-256>` from `decision-confirm`. It co
 controlled fields (`decision`, `answers`, `rejected alternatives`, `reason`, `door`,
 `reversal condition`, `parents`, `research`, `data`, every `review` line) and the `## Basis` of the
 research file. A `- research:` path is relative to `<root>`, so the hash holds under coordination.
-A `- note:` line, the mode and the research `## Notes` are left out. Trace reports
+A `- note:` line, a `- superseded by:` line, the mode and the research `## Notes` are left out. Trace reports
 `decision-review-open` when hashed text changes; claim refuses affected decisions.
 A bare `<SHA-256>` from before v2 covers the whole entry until the owner confirms again.
 The hash is taken over the `decision-question` text itself, so what is hashed is what was shown. A field name with a
@@ -175,5 +176,16 @@ Upgrade to the research gate: a one-way D-entry without a measured research file
 that depend on it, also when it was confirmed. Add `research/Q-NN.md` with a `measured:` result, or
 `measured: none: <reason>`. Adding the line changes the hashed text, so run `decision-question`
 and let the owner confirm again.
+
+### Replaced decisions (additive)
+
+Keep a replaced D-entry and add `- superseded by: D-NNN` to it. The line is a pointer, so adding it
+reopens no confirmation. Several ids mean the decision was split. A chain is followed to its end.
+- A REQ that names the replaced D in `source:` cannot be claimed; the refusal names the D in force.
+- A REQ that names the Q needs no edit: the D in force is judged in place of the replaced one.
+- A D that replaces one the owner confirmed needs the owner's confirmation too, also behind a two-way door.
+- `waiting`, `morning` and the review and research loose ends skip a replaced D.
+
+A `- note: superseded by ..` line is living text and no command reads it; use the field.
 
 When not to use: to run a question round; read `references/decide.md` and run /loom:loom-decide.
