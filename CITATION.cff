@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use loom, please cite it as below."
 title: "loom: one task at a time, with evidence, for Claude Code"
 type: software
-version: 0.8.0
+version: 0.7.0
 license: MIT
 repository-code: "https://github.com/Anselmoo/loom"
 authors:
